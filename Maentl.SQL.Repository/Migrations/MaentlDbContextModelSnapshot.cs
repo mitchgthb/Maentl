@@ -89,6 +89,11 @@ namespace Maentl.SQL.Repository.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
@@ -101,10 +106,18 @@ namespace Maentl.SQL.Repository.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
                     b.Property<string>("FilePath")
                         .IsRequired()
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
+
+                    b.Property<int>("FileSize")
+                        .HasColumnType("int");
 
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("datetime2");
@@ -114,8 +127,18 @@ namespace Maentl.SQL.Repository.Migrations
                         .HasMaxLength(256)
                         .HasColumnType("nvarchar(256)");
 
+                    b.Property<string>("PreviewUrl")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
                     b.Property<int?>("ProjectId")
                         .HasColumnType("int");
+
+                    b.Property<string>("SharePointId")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
 
                     b.Property<int>("SourceSystem")
                         .HasColumnType("int");
@@ -150,6 +173,10 @@ namespace Maentl.SQL.Repository.Migrations
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
@@ -209,6 +236,51 @@ namespace Maentl.SQL.Repository.Migrations
                     b.HasIndex("WorkEntryId");
 
                     b.ToTable("EmailActivities");
+                });
+
+            modelBuilder.Entity("Maentl.SQL.Model.EmailAttachment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<Guid>("EmailActivityId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.Property<int>("FileSize")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ModifiedBy")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EmailActivityId");
+
+                    b.ToTable("EmailAttachment");
                 });
 
             modelBuilder.Entity("Maentl.SQL.Model.Project", b =>
@@ -406,6 +478,17 @@ namespace Maentl.SQL.Repository.Migrations
                     b.Navigation("RelatedWorkEntry");
                 });
 
+            modelBuilder.Entity("Maentl.SQL.Model.EmailAttachment", b =>
+                {
+                    b.HasOne("Maentl.SQL.Model.EmailActivity", "EmailActivity")
+                        .WithMany("Attachments")
+                        .HasForeignKey("EmailActivityId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("EmailActivity");
+                });
+
             modelBuilder.Entity("Maentl.SQL.Model.WorkEntry", b =>
                 {
                     b.HasOne("Maentl.SQL.Model.Project", "RelatedProject")
@@ -417,6 +500,11 @@ namespace Maentl.SQL.Repository.Migrations
                         .HasForeignKey("UserId");
 
                     b.Navigation("RelatedProject");
+                });
+
+            modelBuilder.Entity("Maentl.SQL.Model.EmailActivity", b =>
+                {
+                    b.Navigation("Attachments");
                 });
 
             modelBuilder.Entity("Maentl.SQL.Model.Project", b =>
