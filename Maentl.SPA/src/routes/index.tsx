@@ -11,55 +11,29 @@ import LoginView from "@/pages/LoginView"
 const AuthenticatedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const isAuthenticated = useIsAuthenticated()
 
-  // if (!isAuthenticated) {
-  //   return <Navigate to="/login" replace />
-  // }
+  if (!isAuthenticated) {
+    return <Navigate to="/login" replace />
+  }
 
   return <>{children}</>
 }
 
+import DashboardLayout from "../components/DashboardLayout";
+
 const AppRoutes: React.FC = () => {
   return (
     <Routes>
-      <Route path="/" element={<Navigate to="/documents" replace />} />
-
-      <Route
-        path="/documents"
-        element={
-          <AuthenticatedRoute>
-            <DocumentsView />
-          </AuthenticatedRoute>
-        }
-      />
-
-      <Route
-        path="/customers"
-        element={
-          <AuthenticatedRoute>
-            <CustomersView />
-          </AuthenticatedRoute>
-        }
-      />
-
-      <Route
-        path="/projects"
-        element={
-          <AuthenticatedRoute>
-            <ProjectsView />
-          </AuthenticatedRoute>
-        }
-      />
-
-      <Route
-        path="/login"
-        element={
-          <AuthenticatedRoute>
-            <WorksView />
-          </AuthenticatedRoute>
-        }
-      />
+      <Route path="/login" element={<LoginView />} />
+      <Route element={<AuthenticatedRoute><DashboardLayout /></AuthenticatedRoute>}>
+        <Route path="/" element={<Navigate to="/documents" replace />} />
+        <Route path="/documents" element={<DocumentsView />} />
+        <Route path="/customers" element={<CustomersView />} />
+        <Route path="/projects" element={<ProjectsView />} />
+        <Route path="/works" element={<WorksView />} />
+      </Route>
     </Routes>
-  )
+  );
 }
+
 
 export default AppRoutes

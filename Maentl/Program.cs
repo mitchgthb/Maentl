@@ -16,7 +16,8 @@ using BL.Strategy;
 using BL.Processors;
 using DTO;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.Identity.Web; // SignalRWorkObserver lives here
+using Microsoft.Identity.Web;
+using BL.Strategy.Email; // SignalRWorkObserver lives here
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -41,8 +42,9 @@ builder.Services.AddScoped<IEffortService, EffortService>();
 builder.Services.AddScoped<IEmailAttachmentService, EmailAttachmentService>();
 builder.Services.AddScoped<IEmailClassifierService, EmailClassifierService>();
 builder.Services.AddScoped<IActivityProcessor<EmailActivityDto>, EmailActivityProcessor>();
-
-
+builder.Services.AddScoped<IEmailWorkTypeClassifierStrategy, KeywordBasedWorkTypeClassifier>();
+builder.Services.AddScoped<IEmailComplexityEvaluatorStrategy, BasicComplexityEvaluator>();
+builder.Services.AddScoped<IGraphServiceFactory, GraphServiceFactory>();
 
 // Register Repository
 builder.Services.AddScoped<IUserRepository, UserRepository>();
@@ -50,8 +52,6 @@ builder.Services.AddScoped<IWorkEntryRepository, WorkEntryRepository>();
 builder.Services.AddScoped<IRepository<Document, Guid>, Repository<Document, Guid>>();
 builder.Services.AddScoped<IRepository<Project, int>, Repository<Project, int>>();
 builder.Services.AddScoped<IRepository<WorkEntry, int>, Repository<WorkEntry, int>>();
-
-
 
 // SignalR Observer pattern
 builder.Services.AddScoped<IWorkObserver, SignalRWorkObserver>();
@@ -64,9 +64,14 @@ builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
-    .AddMicrosoftIdentityWebApi(builder.Configuration.GetSection("AzureAd"));
+    .AddMicrosoftIdentityWebApi(builder.Configuration.GetSection("AzureAd"))
+    .EnableTokenAcquisitionToCallDownstreamApi()
+    .AddMicrosoftGraph()
+    .AddInMemoryTokenCaches();
 
-//builder.Services.AddAuthorization();
+builder.Services.AddAuthorization();
+builder.Services.AddHttpContextAccessor();
+
 
 //builder.Services.AddAuthentication("FakeScheme")
 //    .AddScheme<AuthenticationSchemeOptions, FakeAuthenticationHandler>("FakeScheme", null);

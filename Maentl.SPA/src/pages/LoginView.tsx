@@ -8,33 +8,17 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Loader2, LogIn, Shield } from "lucide-react"
-import { login } from "../services/authService"
+import LoginButton from "../components/LoginButton";
+import { useMsal } from "@azure/msal-react";
 
 const LoginView: React.FC = () => {
-  const isAuthenticated = useIsAuthenticated()
-  const [isLoading, setIsLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const isAuthenticated = useIsAuthenticated();
+  const { accounts, instance } = useMsal();
+  const user = accounts[0];
 
-  // Redirect if already authenticated
+  //Redirect if already authenticated
   if (isAuthenticated) {
-    return <Navigate to="/dashboard" replace />
-  }
-
-  const handleLogin = async () => {
-    try {
-      setIsLoading(true)
-      setError(null)
-
-      const result = await login()
-
-      if (!result) {
-        setError("Login failed. Please try again.")
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "An unexpected error occurred")
-    } finally {
-      setIsLoading(false)
-    }
+    return <Navigate to="/documents" replace />;
   }
 
   return (
@@ -48,25 +32,18 @@ const LoginView: React.FC = () => {
           <CardDescription>Sign in to your account using Microsoft authentication</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          {error && (
-            <Alert variant="destructive">
-              <AlertDescription>{error}</AlertDescription>
-            </Alert>
+          {/* Show user info if authenticated (for future use) */}
+          {user && (
+            <div className="text-center text-base text-blue-700">
+              Signed in as: {user.name || user.username}
+            </div>
           )}
 
-          <Button onClick={handleLogin} disabled={isLoading} className="w-full" size="lg">
-            {isLoading ? (
-              <>
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                Signing in...
-              </>
-            ) : (
-              <>
-                <LogIn className="mr-2 h-4 w-4" />
-                Sign in with Microsoft
-              </>
-            )}
-          </Button>
+          {/* Login button */}
+          <LoginButton />
+
+          {/* Placeholder for logout (future) */}
+          {/* <Button onClick={handleLogout}>Logout</Button> */}
 
           <div className="text-center text-sm text-muted-foreground">
             <p>
@@ -83,7 +60,7 @@ const LoginView: React.FC = () => {
         </CardContent>
       </Card>
     </div>
-  )
-}
+  );
+};
 
 export default LoginView

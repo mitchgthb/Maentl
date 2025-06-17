@@ -3,6 +3,7 @@ using BL.Interfaces;
 using Microsoft.AspNetCore.Mvc;
 using BL.Processors;
 using Microsoft.AspNetCore.Authorization;
+using System.Security.Claims;
 
 namespace Maentl.WebApi.Controllers
 {
@@ -56,5 +57,26 @@ namespace Maentl.WebApi.Controllers
             await _processor.ProcessAsync(email);
             return Ok("Processed.");
         }
+
+        [Authorize]
+        [HttpPost("fetch")]
+        public async Task<IActionResult> FetchEmailsForUser()
+        {
+            var userEmail = User.FindFirst(ClaimTypes.Upn)?.Value
+                         ?? User.FindFirst("preferred_username")?.Value;
+
+            if (string.IsNullOrEmpty(userEmail))
+                return BadRequest("Cannot determine logged-in user.");
+
+            var emails = await _emailActivityService.FetchSentEmailsFromGraph(User);
+
+            foreach (var email in emails)
+            {
+                await _processor.ProcessAsync(email);
+            }
+
+            return Ok(new { processed = emails.Count });
+        }
+
     }
 }

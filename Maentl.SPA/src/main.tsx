@@ -9,9 +9,8 @@ const root = ReactDOM.createRoot(document.getElementById("root") as HTMLElement)
 
 root.render(
   <React.StrictMode>
-    {/*<MsalProvider instance={pca}>*/}
+    <MsalProvider instance={pca}>
       <App />
-      <div>Hello</div>
-    {/*</MsalProvider>*/}
+    </MsalProvider>
   </React.StrictMode>,
 )
