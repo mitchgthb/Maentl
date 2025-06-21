@@ -1,4 +1,4 @@
-﻿using BL.Interfaces;
+using BL.Interfaces;
 using DTO;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -17,9 +17,13 @@ namespace Maentl.WebApi.Controllers
         }
 
         [HttpGet]
-        public async Task<IActionResult> GetAll(string userEmail)
+        public async Task<IActionResult> GetAll(
+            string userEmail,
+            int? projectId = null,
+            Enums.WorkTypeEnum? workType = null,
+            Enums.WorkState? status = null)
         {
-            var entries = await _workEntryService.GetAllByUserAsync(userEmail);
+            var entries = await _workEntryService.GetFilteredAsync(userEmail, projectId, workType, status);
             return Ok(entries);
         }
 

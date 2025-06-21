@@ -1,4 +1,4 @@
-﻿using BL.DTOAdapters;
+using BL.DTOAdapters;
 using BL.Interfaces;
 using BL.Observers;
 using DTO;
@@ -25,6 +25,12 @@ namespace BL.Services
         public async Task<IEnumerable<WorkEntryDto>> GetAllByUserAsync(string userEmail)
         {
             var entries = await _repository.GetByUserAsync(userEmail);
+            return entries.Select(WorkEntryMapper.ToDto);
+        }
+
+        public async Task<IEnumerable<WorkEntryDto>> GetFilteredAsync(string userEmail, int? projectId, Enums.WorkTypeEnum? workType, Enums.WorkState? status)
+        {
+            var entries = await _repository.GetFilteredAsync(userEmail, projectId, workType, status);
             return entries.Select(WorkEntryMapper.ToDto);
         }
 

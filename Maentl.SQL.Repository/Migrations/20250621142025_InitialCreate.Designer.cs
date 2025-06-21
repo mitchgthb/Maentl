@@ -12,8 +12,8 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace Maentl.SQL.Repository.Migrations
 {
     [DbContext(typeof(MaentlDbContext))]
-    [Migration("20250606094859_SeededDataAddedEmail")]
-    partial class SeededDataAddedEmail
+    [Migration("20250621142025_InitialCreate")]
+    partial class InitialCreate
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -306,7 +306,6 @@ namespace Maentl.SQL.Repository.Migrations
                         .HasColumnType("datetime2");
 
                     b.Property<string>("ApprovedBy")
-                        .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<DateTime>("CreatedAt")
@@ -341,7 +340,6 @@ namespace Maentl.SQL.Repository.Migrations
                         .HasColumnType("nvarchar(256)");
 
                     b.Property<string>("Notes")
-                        .IsRequired()
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
 

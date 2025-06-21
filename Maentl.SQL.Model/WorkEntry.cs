@@ -36,13 +36,13 @@ namespace Maentl.SQL.Model
         public WorkState Status { get; set; } = WorkState.Draft;
 
         [MaxLength(1000)]
-        public string Notes { get; set; }
+        public string? Notes { get; set; }
 
         public bool IsBillable { get; set; } = true;
 
         public bool IsApproved { get; set; } = false;
 
-        public string ApprovedBy { get; set; }
+        public string? ApprovedBy { get; set; }
 
         public DateTime? ApprovedAt { get; set; }
 
