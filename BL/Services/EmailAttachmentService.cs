@@ -27,6 +27,8 @@ namespace BL.Services
 
             foreach (var attachment in attachments)
             {
+                if (attachment == null || attachment.ContentBytes == null)
+                    continue;
                 var document = new Document
                 {
                     Title = attachment.FileName,

@@ -375,7 +375,6 @@ namespace Maentl.SQL.Repository.Migrations
                         .HasColumnType("datetime2");
 
                     b.Property<string>("ApprovedBy")
-                        .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<DateTime>("CreatedAt")
@@ -410,7 +409,6 @@ namespace Maentl.SQL.Repository.Migrations
                         .HasColumnType("nvarchar(256)");
 
                     b.Property<string>("Notes")
-                        .IsRequired()
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
 
@@ -418,7 +416,6 @@ namespace Maentl.SQL.Repository.Migrations
                         .HasColumnType("int");
 
                     b.Property<string>("SourceReference")
-                        .IsRequired()
                         .HasMaxLength(256)
                         .HasColumnType("nvarchar(256)");
 

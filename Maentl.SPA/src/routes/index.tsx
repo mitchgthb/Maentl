@@ -6,6 +6,7 @@ import CustomersView from "@/pages/CustomersView"
 import ProjectsView from "@/pages/ProjectsView"
 import WorksView from "@/pages/WorksView"
 import LoginView from "@/pages/LoginView"
+import EmailActivityLog from "../pages/EmailActivityLog"
 
 // Protected Route wrapper component
 const AuthenticatedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -30,6 +31,7 @@ const AppRoutes: React.FC = () => {
         <Route path="/customers" element={<CustomersView />} />
         <Route path="/projects" element={<ProjectsView />} />
         <Route path="/works" element={<WorksView />} />
+        <Route path="/email-activity" element={<EmailActivityLog />} />
       </Route>
     </Routes>
   );

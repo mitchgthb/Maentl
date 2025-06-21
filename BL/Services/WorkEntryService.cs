@@ -1,4 +1,4 @@
-﻿using BL.DTOAdapters;
+using BL.DTOAdapters;
 using BL.Interfaces;
 using BL.Observers;
 using DTO;
@@ -22,10 +22,11 @@ namespace BL.Services
         private readonly MaentlDbContext _context;
 
 
-        public WorkEntryService(IWorkEntryRepository repository, WorkObserverHubBridge observer)
+        public WorkEntryService(IWorkEntryRepository repository, WorkObserverHubBridge observer, MaentlDbContext context)
         {
             _repository = repository;
             _observer = observer;
+            _context = context;
         }
 
         public async Task<IEnumerable<WorkEntryDto>> GetAllByUserAsync(string userEmail)
@@ -82,6 +83,10 @@ namespace BL.Services
                 existing.ProjectId = projectId;
                 existing.EffortMethod = effortMethod;
 
+                // Audit
+                existing.ModifiedAt = DateTime.UtcNow;
+                existing.ModifiedBy = userEmail;
+
                 await _context.SaveChangesAsync();
                 return existing;
             }
@@ -101,7 +106,13 @@ namespace BL.Services
                 ProjectId = projectId,
                 Status = WorkState.Draft,
                 IsBillable = true,
-                IsApproved = false
+                IsApproved = false,
+
+                // Audit
+                CreatedAt = DateTime.UtcNow,
+                CreatedBy = userEmail,
+                ModifiedAt = DateTime.UtcNow,
+                ModifiedBy = userEmail
             };
 
             _context.WorkEntries.Add(entry);
@@ -109,6 +120,7 @@ namespace BL.Services
 
             return entry;
         }
+
 
         public async Task<bool> SaveAsync(WorkEntryDto dto)
         {

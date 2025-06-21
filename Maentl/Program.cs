@@ -72,6 +72,18 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 builder.Services.AddAuthorization();
 builder.Services.AddHttpContextAccessor();
 
+// CORS: Allow frontend dev server
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("DevPolicy", builder =>
+    {
+        builder.WithOrigins("http://localhost:5173")
+               .AllowAnyMethod()
+               .AllowAnyHeader()
+               .AllowCredentials();
+    });
+});
+
 
 //builder.Services.AddAuthentication("FakeScheme")
 //    .AddScheme<AuthenticationSchemeOptions, FakeAuthenticationHandler>("FakeScheme", null);
@@ -178,14 +190,12 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
+// CORS: Allow frontend dev server
+app.UseCors("DevPolicy");
+
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
-
-app.UseCors(builder => builder
-    .AllowAnyOrigin()
-    .AllowAnyMethod()
-    .AllowAnyHeader());
 
 // Map SignalR hubs (optional)
 app.MapHub<WorkObserverHub>("/hubs/work");

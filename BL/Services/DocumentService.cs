@@ -88,6 +88,8 @@ namespace BL.Services
 
         public async Task SaveDocumentAsync(Document document, byte[] contentBytes)
         {
+            if (document == null) throw new ArgumentNullException(nameof(document));
+            if (contentBytes == null) throw new ArgumentNullException(nameof(contentBytes));
             // 1. Upload to SharePoint
             var uploadResult = await _sharePointService.UploadFileAsync(
                 contentBytes,

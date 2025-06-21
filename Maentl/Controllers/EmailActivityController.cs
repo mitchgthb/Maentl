@@ -75,7 +75,7 @@ namespace Maentl.WebApi.Controllers
                 await _processor.ProcessAsync(email);
             }
 
-            return Ok(new { processed = emails.Count });
+            return Ok(emails);
         }
 
     }

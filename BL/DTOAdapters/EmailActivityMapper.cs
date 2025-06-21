@@ -1,4 +1,4 @@
-﻿using DTO;
+using DTO;
 using Maentl.SQL.Model;
 using System;
 using System.Collections.Generic;
@@ -27,7 +27,12 @@ namespace BL.DTOAdapters
                 Tags = entity.Tags,
                 UserEmail = entity.UserEmail,
                 Body = entity.Body,
-                Attachments = (ICollection<EmailAttachmentDto>)entity.Attachments,
+                Attachments = entity.Attachments?.Select(a => new EmailAttachmentDto {
+    FileName = a.FileName,
+    ContentType = a.ContentType,
+    FileSize = a.FileSize
+    // ContentBytes is not available on EmailAttachment, so skip
+}).ToList(),
                 WorkEntryId = entity.WorkEntryId
             };
         }
@@ -49,7 +54,12 @@ namespace BL.DTOAdapters
                 Tags = dto.Tags,
                 UserEmail = dto.UserEmail,
                 Body = dto.Body,
-                Attachments = (ICollection<EmailAttachment>)dto.Attachments,
+                Attachments = dto.Attachments?.Select(a => new EmailAttachment {
+    FileName = a.FileName,
+    ContentType = a.ContentType,
+    FileSize = a.FileSize
+    // You may need to set EmailActivityId and Id elsewhere if needed
+}).ToList(),
                 WorkEntryId = dto.WorkEntryId
             };
         }

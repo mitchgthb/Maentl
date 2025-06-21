@@ -12,7 +12,9 @@ export const msalConfig: Configuration = {
   }
 };
 
+import { API_SCOPE } from "./services/msalConfig";
+
 export const loginRequest = {
-  scopes: ["api://0330a3bc-7414-4474-afed-37b566cf2cb8/Employees.Read.All"],
+  scopes: [API_SCOPE],
   prompt: "login"
 };

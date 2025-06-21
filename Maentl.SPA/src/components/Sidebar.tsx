@@ -6,6 +6,7 @@ const navItems = [
   { path: "/customers", label: "Customers" },
   { path: "/projects", label: "Projects" },
   { path: "/works", label: "Works" },
+  { path: "/email-activity", label: "Email Activity" },
 ];
 
 const Sidebar: React.FC = () => {

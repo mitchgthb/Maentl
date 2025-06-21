@@ -14,7 +14,7 @@ namespace DTO
         public string UserEmail { get; set; }
 
         public WorkSource SourceType { get; set; }
-        public string SourceReference { get; set; }
+        public string? SourceReference { get; set; }
 
         public WorkTypeEnum WorkType { get; set; }
         public WorkState Status { get; set; }
@@ -28,11 +28,14 @@ namespace DTO
         public bool IsBillable { get; set; }
         public bool IsApproved { get; set; }
 
-        public string ApprovedBy { get; set; }
+        public string? ApprovedBy { get; set; }
         public DateTime? ApprovedAt { get; set; }
 
         public int? ProjectId { get; set; }
         public string? ProjectName { get; set; }
-        public string Notes { get; set; }
+        public string? Notes { get; set; }
+        public List<DocumentDto> Documents { get; set; } = new();
+        public List<EmailActivityDto> EmailActivities { get; set; } = new();
+
     }
 }

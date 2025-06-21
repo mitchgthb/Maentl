@@ -1,5 +1,6 @@
 ﻿using Enums;
 using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Serialization;
 
 namespace Maentl.SQL.Model
 {
@@ -26,7 +27,9 @@ namespace Maentl.SQL.Model
         public bool IsArchived { get; set; } = false;
 
         // Reverse Navigation
+        [JsonIgnore]
         public ICollection<WorkEntry> WorkEntries { get; set; } = new List<WorkEntry>();
+        [JsonIgnore]
         public ICollection<Document> Documents { get; set; } = new List<Document>();
     }
 }

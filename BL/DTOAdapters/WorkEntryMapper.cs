@@ -30,9 +30,17 @@ namespace BL.DTOAdapters
                 ApprovedBy = entity.ApprovedBy,
                 ApprovedAt = entity.ApprovedAt,
                 ProjectId = entity.ProjectId,
-                ProjectName = entity.RelatedProject?.Name
+                ProjectName = entity.RelatedProject?.Name,
+                Notes = entity.Notes,
+                Documents = entity.Documents?
+                    .Select(DocumentMapper.ToDto)
+                    .ToList() ?? new List<DocumentDto>(),
+                EmailActivities = entity.EmailActivities?
+                    .Select(EmailActivityMapper.ToDto)
+                    .ToList() ?? new List<EmailActivityDto>()
             };
         }
+
 
         public static WorkEntry ToEntity(WorkEntryDto dto)
         {
