@@ -10,7 +10,9 @@ export interface Document {
   status: "active" | "archived" | "draft"
 }
 
-export const useDocuments = () => {
+import { getDocuments } from "../services/api"
+
+export const useDocuments = (userEmail: string) => {
   const [documents, setDocuments] = useState<Document[]>([])
   const [loading, setLoading] = useState<boolean>(true)
   const [error, setError] = useState<string | null>(null)
@@ -19,46 +21,15 @@ export const useDocuments = () => {
     try {
       setLoading(true)
       setError(null)
-
-      // Simulate API call - replace with actual API endpoint
-      const response = await fetch("/api/documents")
-
-      if (!response.ok) {
-        throw new Error(`HTTP error! status: ${response.status}`)
-      }
-
-      const data: Document[] = await response.json()
+      const data = await getDocuments(userEmail)
       setDocuments(data)
     } catch (err) {
       setError(err instanceof Error ? err.message : "An error occurred")
-      // Fallback stub data for development
-      setDocuments([
-        {
-          id: "1",
-          name: "Project Proposal.pdf",
-          type: "PDF",
-          createdDate: "2024-01-15T10:00:00Z",
-          status: "active",
-        },
-        {
-          id: "2",
-          name: "Meeting Notes.docx",
-          type: "Word",
-          createdDate: "2024-01-14T14:30:00Z",
-          status: "draft",
-        },
-        {
-          id: "3",
-          name: "Financial Report.xlsx",
-          type: "Excel",
-          createdDate: "2024-01-13T09:15:00Z",
-          status: "archived",
-        },
-      ])
+      setDocuments([])
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [userEmail])
 
   useEffect(() => {
     fetchDocuments()

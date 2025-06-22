@@ -10,6 +10,8 @@ export interface Customer {
   status: "active" | "inactive" | "pending"
 }
 
+import { getCustomers } from "../services/api"
+
 export const useCustomers = () => {
   const [customers, setCustomers] = useState<Customer[]>([])
   const [loading, setLoading] = useState<boolean>(true)
@@ -19,42 +21,11 @@ export const useCustomers = () => {
     try {
       setLoading(true)
       setError(null)
-
-      // Simulate API call - replace with actual API endpoint
-      const response = await fetch("/api/customers")
-
-      if (!response.ok) {
-        throw new Error(`HTTP error! status: ${response.status}`)
-      }
-
-      const data: Customer[] = await response.json()
+      const data = await getCustomers()
       setCustomers(data)
     } catch (err) {
       setError(err instanceof Error ? err.message : "An error occurred")
-      // Fallback stub data for development
-      setCustomers([
-        {
-          id: "1",
-          name: "John Doe",
-          email: "john.doe@example.com",
-          company: "Acme Corp",
-          status: "active",
-        },
-        {
-          id: "2",
-          name: "Jane Smith",
-          email: "jane.smith@techsolutions.com",
-          company: "Tech Solutions Inc",
-          status: "pending",
-        },
-        {
-          id: "3",
-          name: "Bob Johnson",
-          email: "bob.johnson@globaltech.com",
-          company: "Global Tech Ltd",
-          status: "inactive",
-        },
-      ])
+      setCustomers([])
     } finally {
       setLoading(false)
     }

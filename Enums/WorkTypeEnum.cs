@@ -12,6 +12,12 @@ namespace Enums
         Internal,
         Billable,
         Holiday,
-        SickLeave
+        SickLeave,
+        Meeting,
+        Reporting,
+        Billing,
+        Review,
+        General,
+        Other
     }
 }

@@ -12,6 +12,6 @@ namespace Enums
         Submited = 10,
         Approved = 100,
         Billed = 200,
-        Rejected = -100
+        Rejected = -100,
     }
 }

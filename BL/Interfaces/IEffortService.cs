@@ -1,4 +1,4 @@
-﻿using Maentl.SQL.Model;
+using Maentl.SQL.Model;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -11,9 +11,10 @@ namespace BL.Interfaces
     {
         double EstimateEffortHours(object source); // general fallback
 
-        double EstimateEffortFromEmail(EmailActivity email);
+        double EstimateEffortFromEmail(Email email);
         double EstimateEffortFromCalendar(CalendarEvent evt);
         double EstimateEffortFromDocument(Document doc);
+        int EstimateEffort(Email email); // returns minutes
 
         decimal CalculateEffortCost(WorkEntry workEntry);
 

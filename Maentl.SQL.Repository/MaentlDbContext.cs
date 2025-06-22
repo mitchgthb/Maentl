@@ -19,7 +19,7 @@ namespace Maentl.SQL.Repository
         public DbSet<Document> Documents { get; set; }
         public DbSet<CalendarEvent> CalendarEvents { get; set; }
         public DbSet<User> Users { get; set; }
-        public DbSet<EmailActivity> EmailActivities { get; set; }
+        public DbSet<Email> Emails { get; set; }
         public DbSet<Project> Projects { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)

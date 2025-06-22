@@ -8,7 +8,7 @@ import { RefreshCw } from "lucide-react"
 import { useDocuments } from "../hooks/useDocuments"
 
 const DocumentsView: React.FC = () => {
-  const { documents, loading, error, refetch } = useDocuments()
+  const { documents, loading, error, refetch } = useDocuments("manager@example.com")
 
   const handleRefresh = () => {
     refetch()

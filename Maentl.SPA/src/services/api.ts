@@ -22,8 +22,8 @@ async function apiRequest<T>(path: string): Promise<T> {
   return res.json() as Promise<T>
 }
 
-export const getDocuments = (): Promise<Document[]> =>
-  apiRequest<Document[]>("/documents")
+export const getDocuments = (userEmail: string): Promise<Document[]> =>
+  apiRequest<Document[]>(`/documents?userEmail=${encodeURIComponent(userEmail)}`)
 
 export const getCustomers = (): Promise<Customer[]> =>
   apiRequest<Customer[]>("/customers")
@@ -31,5 +31,5 @@ export const getCustomers = (): Promise<Customer[]> =>
 export const getProjects = (): Promise<Project[]> =>
   apiRequest<Project[]>("/projects")
 
-export const getWorks = (): Promise<Work[]> =>
-  apiRequest<Work[]>("/workentries")
+export const getWorks = (userEmail: string): Promise<Work[]> =>
+  apiRequest<Work[]>(`/workentries?userEmail=${encodeURIComponent(userEmail)}`)

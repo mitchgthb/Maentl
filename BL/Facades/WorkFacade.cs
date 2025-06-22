@@ -1,4 +1,4 @@
-﻿using DTO;
+using DTO;
 using Enums;
 using BL.Interfaces;
 using BL.Services;
@@ -23,18 +23,18 @@ namespace BL.Facade
             _effortStrategy = effortStrategy;
         }
 
-        public async Task<WorkEntryDto> ParseAndCreateWorkFromEmailAsync(EmailActivity email)
+        public async Task<WorkEntryDto> ParseAndCreateWorkFromEmailAsync(Email email)
         {
             var effort = _effortStrategy.CalculateEffortMinutes(email);
 
             var dto = new WorkEntryDto
             {
-                UserEmail = email.UserEmail,
-                StartTime = email.SentAt,
-                EndTime = email.SentAt.AddMinutes(effort),
+                UserEmail = email.Sender,
+                StartTime = email.SentTime,
+                EndTime = email.SentTime.AddMinutes(effort),
                 EffortHours = effort / 60.0,
                 SourceType = WorkSource.Email,
-                SourceReference = email.MessageId,
+                SourceReference = email.ItemId,
                 Notes = email.Subject,
                 WorkType = WorkTypeEnum.Billable,
                 Status = WorkState.Draft

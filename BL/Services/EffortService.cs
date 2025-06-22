@@ -1,11 +1,19 @@
-﻿using BL.Interfaces;
+using BL.Interfaces;
 using Maentl.SQL.Model;
 
 namespace BL.Strategy
 {
     public class EffortService : IEffortService
     {
-        public double EstimateEffortFromEmail(EmailActivity email)
+        public int EstimateEffort(Email email)
+        {
+            // 1 minute per 20 words, minimum 1 minute, rounded
+            if (string.IsNullOrWhiteSpace(email.Subject)) return 1;
+            int wordCount = email.Subject.Split(' ').Length;
+            return Math.Max(1, wordCount / 20);
+        }
+
+        public double EstimateEffortFromEmail(Email email)
         {
             // Default logic: 1 minute per 20 words in subject
             if (string.IsNullOrWhiteSpace(email.Subject)) return 1.0;
@@ -29,7 +37,7 @@ namespace BL.Strategy
         {
             return source switch
             {
-                EmailActivity email => EstimateEffortFromEmail(email),
+                Email email => EstimateEffortFromEmail(email),
                 CalendarEvent cal => EstimateEffortFromCalendar(cal),
                 Document doc => EstimateEffortFromDocument(doc),
                 _ => 0.0

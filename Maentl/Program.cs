@@ -29,7 +29,11 @@ builder.Services.AddScoped<IWorkEntryService, WorkEntryService>();
 builder.Services.AddScoped<IDocumentService, DocumentService>();
 builder.Services.AddScoped<IProjectService, ProjectService>();
 builder.Services.AddScoped<ICalendarService, CalendarService>();
-builder.Services.AddScoped<IEmailActivityService, EmailActivityService>();
+builder.Services.AddScoped<IEmailService, EmailService>();
+builder.Services.AddScoped<IWorkTypeClassifier, WorkTypeClassifierService>();
+builder.Services.AddScoped<IComplexityScorer, ComplexityScorerService>();
+builder.Services.AddScoped<IEffortService, EffortService>();
+//builder.Services.AddScoped<IEmailActivityService, EmailActivityService>();
 
 
 // Register Repository
@@ -126,22 +130,21 @@ using (var scope = app.Services.CreateScope())
         });
     }
 
-    // Seed email activity
-    if (!db.EmailActivities.Any())
+    // Seed emails (new model)
+    if (!db.Emails.Any())
     {
-        db.EmailActivities.Add(new EmailActivity
+        db.Emails.Add(new Email
         {
             Id = Guid.NewGuid(),
-            MessageId = "MSG-001",
-            Sender = "manager@example.com",
-            Recipient = "alice@example.com",
             Subject = "Final report submission required",
-            SentAt = DateTime.UtcNow.AddDays(-2),
-            EstimatedEffortMinutes = 45,
-            ParsingStrategy = "KeywordWeighted",
-            Tags = "report,deadline,finance",
-            UserEmail = "alice@example.com",
-            WorkEntryId = null, // or set to a valid work entry id
+            Body = "Dear Alice, please submit the final report by Friday.",
+            HtmlBody = "<p>Dear Alice, please submit the <b>final report</b> by Friday.</p>",
+            Recipient = "alice@example.com",
+            Sender = "manager@example.com",
+            CC = "bob@example.com",
+            SentTime = DateTime.UtcNow.AddDays(-2),
+            ItemId = "MSG-001",
+            WorkId = null,
             CreatedAt = DateTime.UtcNow,
             ModifiedAt = DateTime.UtcNow,
             CreatedBy = "seed",
@@ -244,22 +247,21 @@ using (var scope = app.Services.CreateScope())
         }
         await db.SaveChangesAsync();
 
-        // Seed Emails linked to WorkEntries
-        if (!db.EmailActivities.Any(e => e.MessageId == "MSG-002"))
+        // Seed Emails linked to WorkEntries (new model)
+        if (!db.Emails.Any(e => e.ItemId == "MSG-002"))
         {
-            db.EmailActivities.Add(new EmailActivity
+            db.Emails.Add(new Email
             {
                 Id = Guid.NewGuid(),
-                MessageId = "MSG-002",
-                Sender = bob?.Email ?? "bob@example.com",
-                Recipient = alice?.Email ?? "alice@example.com",
                 Subject = "Please review documentation",
-                SentAt = DateTime.UtcNow.AddHours(-3),
-                EstimatedEffortMinutes = 30,
-                ParsingStrategy = "Manual",
-                Tags = "review,documentation",
-                UserEmail = alice?.Email ?? "alice@example.com",
-                WorkEntryId = workEntry2.Id,
+                Body = "Hi Alice, could you please review the attached documentation before our meeting?",
+                HtmlBody = "<p>Hi Alice, could you please review the attached <b>documentation</b> before our meeting?</p>",
+                Recipient = alice?.Email ?? "alice@example.com",
+                Sender = bob?.Email ?? "bob@example.com",
+                CC = "manager@example.com",
+                SentTime = DateTime.UtcNow.AddHours(-3),
+                ItemId = "MSG-002",
+                WorkId = workEntry2.Id,
                 CreatedAt = DateTime.UtcNow,
                 ModifiedAt = DateTime.UtcNow,
                 CreatedBy = "seed",

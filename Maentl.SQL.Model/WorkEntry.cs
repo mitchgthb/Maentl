@@ -51,6 +51,6 @@ namespace Maentl.SQL.Model
         [ForeignKey("ProjectId")]
         public Project RelatedProject { get; set; }
         public ICollection<Document> Documents { get; set; }
-        public ICollection<EmailActivity> EmailActivities { get; set; }
+        public ICollection<Email> Emails { get; set; }
     }
 }

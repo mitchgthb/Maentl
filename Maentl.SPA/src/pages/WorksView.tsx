@@ -8,7 +8,7 @@ import { RefreshCw } from "lucide-react"
 import { useWorks } from "../hooks/useWorks"
 
 const WorksView: React.FC = () => {
-  const { works, loading, error, refetch } = useWorks()
+  const { works, loading, error, refetch } = useWorks("manager@example.com")
 
   const handleRefresh = () => {
     refetch()
