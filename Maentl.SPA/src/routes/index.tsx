@@ -4,7 +4,7 @@ import { useIsAuthenticated } from "@azure/msal-react"
 import DocumentsView from "@/pages/DocumentsView"
 import CustomersView from "@/pages/CustomersView"
 import ProjectsView from "@/pages/ProjectsView"
-import WorksView from "@/pages/WorksView"
+import WorkEntriesView from "@/pages/WorkEntriesView"
 import LoginView from "@/pages/LoginView"
 import EmailActivityLog from "../pages/EmailActivityLog"
 
@@ -30,7 +30,7 @@ const AppRoutes: React.FC = () => {
         <Route path="/documents" element={<DocumentsView />} />
         <Route path="/customers" element={<CustomersView />} />
         <Route path="/projects" element={<ProjectsView />} />
-        <Route path="/works" element={<WorksView />} />
+        <Route path="/workentries" element={<WorkEntriesView />} />
         <Route path="/email-activity" element={<EmailActivityLog />} />
       </Route>
     </Routes>

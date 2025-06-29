@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 
 namespace Maentl.SQL.Model
 {
@@ -15,5 +15,6 @@ namespace Maentl.SQL.Model
 
         [MaxLength(256)]
         public string ModifiedBy { get; set; }
+        // Soft delete is inherited from EntityBase
     }
 }

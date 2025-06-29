@@ -11,7 +11,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Enums\Enums.csproj" />
+    <ProjectReference Include="..\Maentl.Enums\Maentl.Enums.csproj" />
   </ItemGroup>
 
 </Project>

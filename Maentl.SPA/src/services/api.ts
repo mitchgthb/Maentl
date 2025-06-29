@@ -1,4 +1,4 @@
-import type { Document, Customer, Project, Work } from "../utils/types";
+import type { Document, Customer, Project, WorkEntry } from "../utils/types";
 import type { EmailActivityDto } from "../types/email";
 import { getAccessToken } from "./authService";
 
@@ -56,9 +56,31 @@ export const getCustomers = (): Promise<Customer[]> =>
 export const getProjects = (): Promise<Project[]> =>
   apiRequest<Project[]>("/projects");
 
-export const getWorks = (): Promise<Work[]> =>
-  apiRequest<Work[]>("/workentries");
+export const getWorkEntries = (): Promise<WorkEntry[]> =>
+  apiRequest<WorkEntry[]>("/workentries");
 
-// 📩 Fetched + processed Outlook emails as work entries
-export const getEmailActivities = (): Promise<EmailActivityDto[]> =>
-  apiPost<EmailActivityDto[]>("/emailactivity/fetch");
+// 📩 Fetch emails from Graph API and process them to create WorkEntries
+export const fetchAndProcessEmails = async (): Promise<{totalEmails: number, processedItems: any[]}> => {
+  return apiPost<{totalEmails: number, processedItems: any[]}>(`/emailactivity/fetch`);
+};
+
+// 📩 Get saved email activities for the logged-in user
+// If fetchFirst is true, it will first fetch new emails from Graph API
+export const getEmailActivities = async (fetchFirst = false): Promise<EmailActivityDto[]> => {
+  const userEmail = localStorage.getItem("userEmail");
+  if (!userEmail) throw new Error("No user email in localStorage");
+  
+  // Optionally fetch emails from Graph API before getting activities
+  if (fetchFirst) {
+    try {
+      const fetchResult = await fetchAndProcessEmails();
+      console.log(`Fetched ${fetchResult.totalEmails} emails, processed ${fetchResult.processedItems.length} items`);
+    } catch (error) {
+      console.error("Error fetching emails from Graph:", error);
+      // Continue with loading existing activities even if fetch fails
+    }
+  }
+  
+  // Get existing email activities
+  return apiRequest<EmailActivityDto[]>(`/emailactivity/user/${encodeURIComponent(userEmail)}`);
+};

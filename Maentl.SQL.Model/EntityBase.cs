@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 
 namespace Maentl.SQL.Model
 {
@@ -6,5 +6,8 @@ namespace Maentl.SQL.Model
     {
         [Key]
         public TKey Id { get; set; }
+
+        // Soft delete
+        public bool IsDeleted { get; set; } = false;
     }
 }

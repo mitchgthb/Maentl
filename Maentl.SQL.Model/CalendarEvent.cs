@@ -1,4 +1,4 @@
-﻿using Enums;
+﻿using Maentl.Enums;
 using System.ComponentModel.DataAnnotations;
 
 namespace Maentl.SQL.Model
@@ -22,7 +22,7 @@ namespace Maentl.SQL.Model
         public string OrganizerEmail { get; set; }
 
         [EmailAddress]
-        public string AttendeeEmail { get; set; }
+        public string? AttendeeEmail { get; set; }
 
         public bool IsPrivate { get; set; } = false;
 
@@ -33,6 +33,5 @@ namespace Maentl.SQL.Model
         [EmailAddress]
         public string UserEmail { get; set; } // Owner of this calendar event
 
-        public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     }
 }

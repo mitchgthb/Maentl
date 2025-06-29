@@ -5,7 +5,7 @@ const navItems = [
   { path: "/documents", label: "Documents" },
   { path: "/customers", label: "Customers" },
   { path: "/projects", label: "Projects" },
-  { path: "/works", label: "Works" },
+  { path: "/workentries", label: "Work Entries" },
   { path: "/email-activity", label: "Email Activity" },
 ];
 

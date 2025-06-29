@@ -6,6 +6,17 @@ import { loginRequest } from "../authConfig";
 export const login = async (): Promise<AuthenticationResult | null> => {
   try {
     const response = await pca.loginPopup(loginRequest);
+    // Set user email in localStorage for downstream API calls
+    if (response && response.account) {
+      // Try preferred_username, fallback to username, fallback to email
+      const email =
+        (response.account as any).idTokenClaims?.preferred_username ||
+        response.account.username ||
+        (response.account as any).email;
+      if (email) {
+        localStorage.setItem("userEmail", email);
+      }
+    }
     return response;
   } catch (error) {
     console.error("Login failed:", error);

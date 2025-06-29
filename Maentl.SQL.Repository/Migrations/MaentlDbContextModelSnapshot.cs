@@ -22,6 +22,99 @@ namespace Maentl.SQL.Repository.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("Maentl.SQL.Model.Activity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ModifiedBy")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Activities");
+                });
+
+            modelBuilder.Entity("Maentl.SQL.Model.CalendarEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.PrimitiveCollection<string>("Attendees")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<DateTime>("EndDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("ItemId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Location")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ModifiedBy")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<DateTime>("StartDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Subject")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("CalendarEntries");
+                });
+
             modelBuilder.Entity("Maentl.SQL.Model.CalendarEvent", b =>
                 {
                     b.Property<Guid>("Id")
@@ -29,7 +122,6 @@ namespace Maentl.SQL.Repository.Migrations
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("AttendeeEmail")
-                        .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<DateTime>("CreatedAt")
@@ -42,6 +134,9 @@ namespace Maentl.SQL.Repository.Migrations
 
                     b.Property<DateTime>("EndTime")
                         .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
 
                     b.Property<bool>("IsPrivate")
                         .HasColumnType("bit");
@@ -83,6 +178,132 @@ namespace Maentl.SQL.Repository.Migrations
                     b.ToTable("CalendarEvents");
                 });
 
+            modelBuilder.Entity("Maentl.SQL.Model.Contact", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<Guid?>("CustomerId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ModifiedBy")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CustomerId");
+
+                    b.ToTable("Contacts");
+                });
+
+            modelBuilder.Entity("Maentl.SQL.Model.Customer", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Company")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<Guid?>("GroupId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ModifiedBy")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<string>("Note")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("TaxId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("WebPageUrl")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GroupId");
+
+                    b.ToTable("Customers");
+                });
+
+            modelBuilder.Entity("Maentl.SQL.Model.CustomerGroup", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ModifiedBy")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("CustomerGroups");
+                });
+
             modelBuilder.Entity("Maentl.SQL.Model.Document", b =>
                 {
                     b.Property<Guid>("Id")
@@ -99,12 +320,18 @@ namespace Maentl.SQL.Repository.Migrations
 
                     b.Property<string>("CreatedBy")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<Guid?>("CustomerId")
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("Description")
-                        .IsRequired()
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
+
+                    b.Property<Guid?>("EmployeeId")
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("FileName")
                         .IsRequired()
@@ -119,6 +346,9 @@ namespace Maentl.SQL.Repository.Migrations
                     b.Property<int>("FileSize")
                         .HasColumnType("int");
 
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("datetime2");
 
@@ -128,7 +358,6 @@ namespace Maentl.SQL.Repository.Migrations
                         .HasColumnType("nvarchar(256)");
 
                     b.Property<string>("PreviewUrl")
-                        .IsRequired()
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
 
@@ -136,7 +365,6 @@ namespace Maentl.SQL.Repository.Migrations
                         .HasColumnType("int");
 
                     b.Property<string>("SharePointId")
-                        .IsRequired()
                         .HasMaxLength(255)
                         .HasColumnType("nvarchar(255)");
 
@@ -159,6 +387,10 @@ namespace Maentl.SQL.Repository.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("CustomerId");
+
+                    b.HasIndex("EmployeeId");
+
                     b.HasIndex("ProjectId");
 
                     b.HasIndex("UserId");
@@ -168,6 +400,72 @@ namespace Maentl.SQL.Repository.Migrations
                     b.ToTable("Documents");
                 });
 
+            modelBuilder.Entity("Maentl.SQL.Model.Email", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Body")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("CC")
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<string>("HtmlBody")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("ItemId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ModifiedBy")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<string>("Recipent")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.Property<string>("Sender")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.Property<DateTime>("SentTime")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Subject")
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.Property<int?>("WorkEntryId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("WorkEntryId");
+
+                    b.ToTable("Emails");
+                });
+
             modelBuilder.Entity("Maentl.SQL.Model.EmailActivity", b =>
                 {
                     b.Property<Guid>("Id")
@@ -175,7 +473,6 @@ namespace Maentl.SQL.Repository.Migrations
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("Body")
-                        .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<DateTime>("CreatedAt")
@@ -188,6 +485,9 @@ namespace Maentl.SQL.Repository.Migrations
 
                     b.Property<int>("EstimatedEffortMinutes")
                         .HasColumnType("int");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
 
                     b.Property<string>("MessageId")
                         .IsRequired()
@@ -202,7 +502,6 @@ namespace Maentl.SQL.Repository.Migrations
                         .HasColumnType("nvarchar(256)");
 
                     b.Property<string>("ParsingStrategy")
-                        .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("Recipient")
@@ -221,7 +520,6 @@ namespace Maentl.SQL.Repository.Migrations
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("Tags")
-                        .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("UserEmail")
@@ -268,6 +566,9 @@ namespace Maentl.SQL.Repository.Migrations
                     b.Property<int>("FileSize")
                         .HasColumnType("int");
 
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("datetime2");
 
@@ -280,7 +581,167 @@ namespace Maentl.SQL.Repository.Migrations
 
                     b.HasIndex("EmailActivityId");
 
-                    b.ToTable("EmailAttachment");
+                    b.ToTable("EmailAttachments");
+                });
+
+            modelBuilder.Entity("Maentl.SQL.Model.Employee", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ADUserID")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<decimal>("BillingRate")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<int>("Currency")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ModifiedBy")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.PrimitiveCollection<string>("Notes")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Employees");
+                });
+
+            modelBuilder.Entity("Maentl.SQL.Model.Expense", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<int>("Currency")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)");
+
+                    b.Property<DateTime>("ExpenseDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ModifiedBy")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<Guid?>("ProjectId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("ProjectId1")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("WorkEntryId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProjectId1");
+
+                    b.HasIndex("WorkEntryId");
+
+                    b.ToTable("Expenses");
+                });
+
+            modelBuilder.Entity("Maentl.SQL.Model.Payment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<float>("Amount")
+                        .HasColumnType("real");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<int>("Currency")
+                        .HasColumnType("int");
+
+                    b.Property<Guid?>("ExpenseId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("Method")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ModifiedBy")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<DateTime>("PaymentDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("WorkId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int?>("WorkId1")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExpenseId");
+
+                    b.HasIndex("WorkId1");
+
+                    b.ToTable("Payments");
                 });
 
             modelBuilder.Entity("Maentl.SQL.Model.Project", b =>
@@ -299,6 +760,9 @@ namespace Maentl.SQL.Repository.Migrations
                         .HasMaxLength(256)
                         .HasColumnType("nvarchar(256)");
 
+                    b.Property<Guid?>("CustomerId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<DateTime?>("Deadline")
                         .HasColumnType("datetime2");
 
@@ -308,6 +772,9 @@ namespace Maentl.SQL.Repository.Migrations
                         .HasColumnType("nvarchar(1000)");
 
                     b.Property<bool>("IsArchived")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsDeleted")
                         .HasColumnType("bit");
 
                     b.Property<DateTime?>("ModifiedAt")
@@ -332,7 +799,62 @@ namespace Maentl.SQL.Repository.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("CustomerId");
+
                     b.ToTable("Projects");
+                });
+
+            modelBuilder.Entity("Maentl.SQL.Model.SharePointUploadResult", b =>
+                {
+                    b.Property<string>("DocId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("FileUrl")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.ToTable("SharePointUploadResult");
+                });
+
+            modelBuilder.Entity("Maentl.SQL.Model.Tag", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<Guid?>("CustomerId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ModifiedBy")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CustomerId");
+
+                    b.ToTable("Tags");
                 });
 
             modelBuilder.Entity("Maentl.SQL.Model.User", b =>
@@ -353,6 +875,9 @@ namespace Maentl.SQL.Repository.Migrations
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsDeleted")
                         .HasColumnType("bit");
 
                     b.Property<int>("Role")
@@ -385,19 +910,36 @@ namespace Maentl.SQL.Repository.Migrations
                         .HasMaxLength(256)
                         .HasColumnType("nvarchar(256)");
 
+                    b.Property<Guid?>("CustomerId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)");
+
                     b.Property<double>("EffortHours")
                         .HasColumnType("float");
 
                     b.Property<int>("EffortMethod")
                         .HasColumnType("int");
 
+                    b.Property<Guid?>("EmployeeId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<DateTime>("EndTime")
                         .HasColumnType("datetime2");
+
+                    b.Property<string>("InternalComment")
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)");
 
                     b.Property<bool>("IsApproved")
                         .HasColumnType("bit");
 
                     b.Property<bool>("IsBillable")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsDeleted")
                         .HasColumnType("bit");
 
                     b.Property<DateTime?>("ModifiedAt")
@@ -407,10 +949,6 @@ namespace Maentl.SQL.Repository.Migrations
                         .IsRequired()
                         .HasMaxLength(256)
                         .HasColumnType("nvarchar(256)");
-
-                    b.Property<string>("Notes")
-                        .HasMaxLength(1000)
-                        .HasColumnType("nvarchar(1000)");
 
                     b.Property<int?>("ProjectId")
                         .HasColumnType("int");
@@ -435,10 +973,17 @@ namespace Maentl.SQL.Repository.Migrations
                     b.Property<int?>("UserId")
                         .HasColumnType("int");
 
+                    b.Property<int?>("WordCount")
+                        .HasColumnType("int");
+
                     b.Property<int>("WorkType")
                         .HasColumnType("int");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CustomerId");
+
+                    b.HasIndex("EmployeeId");
 
                     b.HasIndex("ProjectId");
 
@@ -447,8 +992,49 @@ namespace Maentl.SQL.Repository.Migrations
                     b.ToTable("WorkEntries");
                 });
 
+            modelBuilder.Entity("TagWorkEntry", b =>
+                {
+                    b.Property<Guid>("TagsId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("WorkEntriesId")
+                        .HasColumnType("int");
+
+                    b.HasKey("TagsId", "WorkEntriesId");
+
+                    b.HasIndex("WorkEntriesId");
+
+                    b.ToTable("TagWorkEntry");
+                });
+
+            modelBuilder.Entity("Maentl.SQL.Model.Contact", b =>
+                {
+                    b.HasOne("Maentl.SQL.Model.Customer", "Customer")
+                        .WithMany("Contacts")
+                        .HasForeignKey("CustomerId");
+
+                    b.Navigation("Customer");
+                });
+
+            modelBuilder.Entity("Maentl.SQL.Model.Customer", b =>
+                {
+                    b.HasOne("Maentl.SQL.Model.CustomerGroup", "Group")
+                        .WithMany("Customers")
+                        .HasForeignKey("GroupId");
+
+                    b.Navigation("Group");
+                });
+
             modelBuilder.Entity("Maentl.SQL.Model.Document", b =>
                 {
+                    b.HasOne("Maentl.SQL.Model.Customer", null)
+                        .WithMany("Attachments")
+                        .HasForeignKey("CustomerId");
+
+                    b.HasOne("Maentl.SQL.Model.Employee", null)
+                        .WithMany("Attachments")
+                        .HasForeignKey("EmployeeId");
+
                     b.HasOne("Maentl.SQL.Model.Project", "RelatedProject")
                         .WithMany("Documents")
                         .HasForeignKey("ProjectId");
@@ -464,6 +1050,15 @@ namespace Maentl.SQL.Repository.Migrations
                     b.Navigation("RelatedProject");
 
                     b.Navigation("RelatedWorkEntry");
+                });
+
+            modelBuilder.Entity("Maentl.SQL.Model.Email", b =>
+                {
+                    b.HasOne("Maentl.SQL.Model.WorkEntry", "WorkEntry")
+                        .WithMany()
+                        .HasForeignKey("WorkEntryId");
+
+                    b.Navigation("WorkEntry");
                 });
 
             modelBuilder.Entity("Maentl.SQL.Model.EmailActivity", b =>
@@ -486,8 +1081,62 @@ namespace Maentl.SQL.Repository.Migrations
                     b.Navigation("EmailActivity");
                 });
 
+            modelBuilder.Entity("Maentl.SQL.Model.Expense", b =>
+                {
+                    b.HasOne("Maentl.SQL.Model.Project", "Project")
+                        .WithMany()
+                        .HasForeignKey("ProjectId1")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Maentl.SQL.Model.WorkEntry", "WorkEntry")
+                        .WithMany("Expenses")
+                        .HasForeignKey("WorkEntryId");
+
+                    b.Navigation("Project");
+
+                    b.Navigation("WorkEntry");
+                });
+
+            modelBuilder.Entity("Maentl.SQL.Model.Payment", b =>
+                {
+                    b.HasOne("Maentl.SQL.Model.Expense", "Expense")
+                        .WithMany("Payments")
+                        .HasForeignKey("ExpenseId");
+
+                    b.HasOne("Maentl.SQL.Model.WorkEntry", "Work")
+                        .WithMany()
+                        .HasForeignKey("WorkId1");
+
+                    b.Navigation("Expense");
+
+                    b.Navigation("Work");
+                });
+
+            modelBuilder.Entity("Maentl.SQL.Model.Project", b =>
+                {
+                    b.HasOne("Maentl.SQL.Model.Customer", null)
+                        .WithMany("Projects")
+                        .HasForeignKey("CustomerId");
+                });
+
+            modelBuilder.Entity("Maentl.SQL.Model.Tag", b =>
+                {
+                    b.HasOne("Maentl.SQL.Model.Customer", null)
+                        .WithMany("Tags")
+                        .HasForeignKey("CustomerId");
+                });
+
             modelBuilder.Entity("Maentl.SQL.Model.WorkEntry", b =>
                 {
+                    b.HasOne("Maentl.SQL.Model.Customer", "Customer")
+                        .WithMany("WorkEntries")
+                        .HasForeignKey("CustomerId");
+
+                    b.HasOne("Maentl.SQL.Model.Employee", null)
+                        .WithMany("Works")
+                        .HasForeignKey("EmployeeId");
+
                     b.HasOne("Maentl.SQL.Model.Project", "RelatedProject")
                         .WithMany("WorkEntries")
                         .HasForeignKey("ProjectId");
@@ -496,12 +1145,59 @@ namespace Maentl.SQL.Repository.Migrations
                         .WithMany("WorkEntries")
                         .HasForeignKey("UserId");
 
+                    b.Navigation("Customer");
+
                     b.Navigation("RelatedProject");
+                });
+
+            modelBuilder.Entity("TagWorkEntry", b =>
+                {
+                    b.HasOne("Maentl.SQL.Model.Tag", null)
+                        .WithMany()
+                        .HasForeignKey("TagsId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Maentl.SQL.Model.WorkEntry", null)
+                        .WithMany()
+                        .HasForeignKey("WorkEntriesId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Maentl.SQL.Model.Customer", b =>
+                {
+                    b.Navigation("Attachments");
+
+                    b.Navigation("Contacts");
+
+                    b.Navigation("Projects");
+
+                    b.Navigation("Tags");
+
+                    b.Navigation("WorkEntries");
+                });
+
+            modelBuilder.Entity("Maentl.SQL.Model.CustomerGroup", b =>
+                {
+                    b.Navigation("Customers");
                 });
 
             modelBuilder.Entity("Maentl.SQL.Model.EmailActivity", b =>
                 {
                     b.Navigation("Attachments");
+                });
+
+            modelBuilder.Entity("Maentl.SQL.Model.Employee", b =>
+                {
+                    b.Navigation("Attachments");
+
+                    b.Navigation("Works");
+                });
+
+            modelBuilder.Entity("Maentl.SQL.Model.Expense", b =>
+                {
+                    b.Navigation("Payments");
                 });
 
             modelBuilder.Entity("Maentl.SQL.Model.Project", b =>
@@ -523,6 +1219,8 @@ namespace Maentl.SQL.Repository.Migrations
                     b.Navigation("Documents");
 
                     b.Navigation("EmailActivities");
+
+                    b.Navigation("Expenses");
                 });
 #pragma warning restore 612, 618
         }

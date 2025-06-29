@@ -1,4 +1,4 @@
-﻿using Enums;
+﻿using Maentl.Enums;
 using System.ComponentModel.DataAnnotations;
 
 namespace Maentl.SQL.Model

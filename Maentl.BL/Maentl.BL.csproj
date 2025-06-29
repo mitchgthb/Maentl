@@ -1,0 +1,23 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="AutoMapper" Version="14.0.0" />
+    <PackageReference Include="Microsoft.Graph" Version="4.36.0" />
+    <PackageReference Include="Microsoft.Identity.Web" Version="3.9.3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Maentl.DTO\Maentl.DTO.csproj" />
+    <ProjectReference Include="..\Maentl.Enums\Maentl.Enums.csproj" />
+    <ProjectReference Include="..\Maentl.SQL.Model\Maentl.SQL.Model.csproj" />
+    <ProjectReference Include="..\Maentl.SQL.Repository\Maentl.SQL.Repository.csproj" />
+    <ProjectReference Include="..\Maentl.AI\Maentl.AI.csproj" />
+  </ItemGroup>
+
+</Project>

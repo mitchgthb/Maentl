@@ -30,14 +30,25 @@ export interface Project {
   manager?: string
 }
 
-export interface Work {
-  id: string
-  title: string
-  description?: string
-  assignee: string
-  dueDate: string
-  priority: "low" | "medium" | "high" | "urgent"
-  status: "todo" | "in-progress" | "review" | "completed"
-  projectId?: string
-  estimatedHours?: number
+export interface WorkEntry {
+  id: number;
+  userEmail: string;
+  sourceType: string;
+  sourceReference: string;
+  startTime: string;
+  endTime: string;
+  effortHours: number;
+  effortMethod: string;
+  workType: string;
+  status: string;
+  description: string;
+  internalComment: string;
+  isBillable: boolean;
+  isApproved: boolean;
+  approvedBy: string;
+  approvedAt: string;
+  projectId: number;
+  customerId: string;
+  wordCount?: number;
+  estimatedEffortMinutes?: number;
 }
