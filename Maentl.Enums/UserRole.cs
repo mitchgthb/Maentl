@@ -12,6 +12,7 @@ namespace Maentl.Enums
         Manager = 1,
         Partner = 2,
         Assistant = 3,
-        Admin = 4
+        Admin = 4,
+        Customer =5
     }
 }
