@@ -1,4 +1,4 @@
-﻿using Maentl.Enums;
+using Maentl.Enums;
 using System.ComponentModel.DataAnnotations;
 
 namespace Maentl.SQL.Model
@@ -22,5 +22,8 @@ namespace Maentl.SQL.Model
         public ICollection<WorkEntry> WorkEntries { get; set; } = new List<WorkEntry>();
 
         public ICollection<Document> Documents { get; set; } = new List<Document>();
+        
+        // Projects owned by this user (when Role is Customer)
+        public ICollection<Project> Projects { get; set; } = new List<Project>();
     }
 }

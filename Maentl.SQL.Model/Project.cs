@@ -1,4 +1,4 @@
-﻿using Maentl.Enums;
+using Maentl.Enums;
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Serialization;
 
@@ -25,6 +25,10 @@ namespace Maentl.SQL.Model
         public DateTime? Deadline { get; set; }
 
         public bool IsArchived { get; set; } = false;
+        
+        // Reference to the customer (User with Customer role)
+        public int? CustomerId { get; set; }
+        public User Customer { get; set; }
 
         // Reverse Navigation
         [JsonIgnore]

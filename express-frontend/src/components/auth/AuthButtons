@@ -1,0 +1,24 @@
+import React from "react";
+import { useAuth } from "../../auth/AuthContext";
+
+export const AuthButtons = () => {
+  const { user, login, logout } = useAuth();
+
+  const handleLogin = () => {
+    const email = prompt("Enter your email:");
+    if (email) login(email);
+  };
+
+  return (
+    <div className="p-4">
+      {user ? (
+        <>
+          <p className="mb-2">Signed in as: {user}</p>
+          <button onClick={logout} className="px-4 py-2 bg-red-600 text-white">Logout</button>
+        </>
+      ) : (
+        <button onClick={handleLogin} className="px-4 py-2 bg-blue-600 text-white">Login</button>
+      )}
+    </div>
+  );
+};

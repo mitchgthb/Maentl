@@ -1,4 +1,4 @@
-﻿using Maentl.DTO;
+using Maentl.DTO;
 using Maentl.SQL.Model;
 using System;
 using System.Collections.Generic;
@@ -18,9 +18,12 @@ namespace Maentl.BL.DTOAdapters
             {
                 Id = entity.Id,
                 Name = entity.Name,
+                Description = entity.Description,
                 OwnerEmail = entity.OwnerEmail,
                 Status = entity.Status,
-                Deadline = entity.Deadline
+                Deadline = entity.Deadline,
+                CustomerId = entity.CustomerId,
+                CustomerName = entity.Customer?.DisplayName
             };
         }
 
@@ -32,9 +35,12 @@ namespace Maentl.BL.DTOAdapters
             {
                 Id = dto.Id,
                 Name = dto.Name,
+                Description = dto.Description,
                 OwnerEmail = dto.OwnerEmail,
                 Status = dto.Status,
-                Deadline = dto.Deadline
+                Deadline = dto.Deadline,
+                CustomerId = dto.CustomerId
+                // Note: Customer navigation property is loaded separately
             };
         }
     }

@@ -8,6 +8,7 @@ using System.Text;
 using System.Threading.Tasks;
 using Maentl.Enums;
 using Maentl.AI.Interfaces;
+using Maentl.AI.Models;
 using Microsoft.Extensions.Logging;
 
 namespace Maentl.BL.Processors
@@ -17,6 +18,8 @@ namespace Maentl.BL.Processors
         private readonly IEmailClassifierService _classifierService;
         private readonly IEmailAttachmentService _attachmentService;
         private readonly IEmailWorkEntryEnricher _emailWorkEntryEnricher;
+        private readonly IEmailRoutingService _emailRoutingService;
+        private readonly IEmailService _emailService;
         private readonly ILogger<EmailActivityProcessor> _logger;
 
         public EmailActivityProcessor(
@@ -25,12 +28,16 @@ namespace Maentl.BL.Processors
             IEmailClassifierService classifierService,
             IEmailAttachmentService attachmentService,
             IEmailWorkEntryEnricher emailWorkEntryEnricher,
+            IEmailRoutingService emailRoutingService,
+            IEmailService emailService,
             ILogger<EmailActivityProcessor> logger)
             : base(workService, effortService)
         {
             _classifierService = classifierService;
             _attachmentService = attachmentService;
             _emailWorkEntryEnricher = emailWorkEntryEnricher;
+            _emailRoutingService = emailRoutingService;
+            _emailService = emailService;
             _logger = logger;
         }
 
@@ -122,6 +129,95 @@ namespace Maentl.BL.Processors
                         var attachmentDtos = EmailAttachmentMapper.ToDtoList(emailEntity.Attachments);
                         await _attachmentService.SaveAttachmentsAsync(attachmentDtos, workEntry.ProjectId);
                         _logger.LogInformation("Attachments saved successfully");
+                    }
+                    
+                    // Handle document routing after work entry is created
+                    if (_emailRoutingService != null)
+                    {
+                        _logger.LogInformation("Starting document routing for email {MessageId}", emailDto.MessageId);
+                        
+                        // Create routing request
+                        var routingRequest = new EmailRoutingRequest
+                        {
+                            Subject = emailDto.Subject,
+                            Body = emailDto.Body,
+                            From = emailDto.Sender,
+                            To = emailDto.Recipients?.Split(';').ToList() ?? new List<string>(),
+                            SentDate = emailDto.SentAt.ToString("yyyy-MM-dd HH:mm:ss"),
+                            IsOutgoing = false,
+                            AttachmentNames = emailDto.Attachments?.Select(a => a.FileName).ToList() ?? new List<string>()
+                        };
+                        
+                        try
+                        {
+                            // Get routing decision
+                            var routingResult = await _emailRoutingService.AnalyzeEmailAsync(routingRequest);
+                            
+                            if (routingResult.ConfidenceScore > 0.6)
+                            {
+                                _logger.LogInformation("Document routing found target path with confidence {Confidence}: {Path}", 
+                                    routingResult.ConfidenceScore, routingResult.TargetPath);
+                                
+                                // Update work entry with client/project if identified
+                                if (routingResult.ClientId.HasValue && workEntry.CustomerId == null)
+                                {
+                                    workEntry.CustomerId = routingResult.ClientId.Value;
+                                    await _workService.SaveAsync(WorkEntryMapper.ToDto(workEntry));
+                                    _logger.LogInformation("Work entry updated with client ID: {ClientId}", routingResult.ClientId.Value);
+                                }
+                                
+                                if (routingResult.ProjectId.HasValue && workEntry.ProjectId == null)
+                                {
+                                    workEntry.ProjectId = routingResult.ProjectId.Value;
+                                    await _workService.SaveAsync(WorkEntryMapper.ToDto(workEntry));
+                                    _logger.LogInformation("Work entry updated with project ID: {ProjectId}", routingResult.ProjectId.Value);
+                                }
+                                
+                                // Get email content as .eml
+                                byte[] emailContent = await _emailService.GetEmailContentAsync(emailDto.MessageId);
+                                
+                                if (emailContent != null && emailContent.Length > 0)
+                                {
+                                    var success = await _emailRoutingService.SaveEmailToSharePointAsync(
+                                        emailEntity.Id,
+                                        emailContent, 
+                                        routingResult.TargetPath);
+                                    
+                                    _logger.LogInformation("Email saved to SharePoint: {Success}", success);
+                                }
+                                
+                                // Process attachments for SharePoint if present
+                                if (emailDto.Attachments?.Any() == true)
+                                {
+                                    foreach (var attachment in emailDto.Attachments)
+                                    {
+                                        byte[] attachmentContent = await _attachmentService.GetAttachmentContentAsync(attachment.Id);
+                                        
+                                        if (attachmentContent != null && attachmentContent.Length > 0)
+                                        {
+                                            var success = await _emailRoutingService.SaveAttachmentToSharePointAsync(
+                                                attachment.Id,
+                                                attachmentContent,
+                                                attachment.FileName,
+                                                routingResult.TargetPath);
+                                                
+                                            _logger.LogInformation("Attachment {FileName} saved to SharePoint: {Success}", 
+                                                attachment.FileName, success);
+                                        }
+                                    }
+                                }
+                            }
+                            else
+                            {
+                                _logger.LogInformation("Document routing skipped due to low confidence: {Confidence}", 
+                                    routingResult.ConfidenceScore);
+                            }
+                        }
+                        catch (Exception ex)
+                        {
+                            _logger.LogError(ex, "Error during document routing for email {MessageId}", emailDto.MessageId);
+                            // Don't rethrow - allow processing to continue even if routing fails
+                        }
                     }
                 }
 

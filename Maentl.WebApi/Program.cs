@@ -41,6 +41,8 @@ builder.Services.AddScoped<IWorkEntryService, WorkEntryService>();
 builder.Services.AddScoped<IDocumentService, DocumentService>();
 builder.Services.AddScoped<IProjectService, ProjectService>();
 builder.Services.AddScoped<ICalendarService, CalendarService>();
+builder.Services.AddScoped<ICustomerService, CustomerService>();
+builder.Services.AddScoped<IContactService, ContactService>();
 builder.Services.AddScoped<IEmailActivityService, EmailActivityService>();
 builder.Services.AddScoped<IDocumentService, DocumentService>();
 builder.Services.AddScoped<ISharePointService, SharePointService>();
@@ -57,6 +59,41 @@ builder.Services.AddScoped<IEmailService, EmailService>();
 builder.Services.AddScoped<IOpenAIClient, OpenAIClient>();  // Using standard OpenAI API, not Azure OpenAI
 builder.Services.AddScoped<IEmailSanitizer, EmailSanitizer>();
 builder.Services.AddScoped<IEmailWorkEntryEnricher, LlmEmailWorkEntryEnricher>();
+
+// Register SharePoint services
+if (builder.Environment.IsDevelopment())
+{
+    // Use mock client for development
+    builder.Services.AddScoped<ISharePointClient, MockSharePointClient>();
+}
+else
+{
+    // Use real Graph-based client for production
+    builder.Services.AddScoped<ISharePointClient, GraphSharePointClient>();
+}
+builder.Services.AddScoped<ISharePointSyncService, SharePointSyncService>();
+
+// Configure DocumentRouter with PostgreSQL vector store
+builder.Services.AddDocumentRouter(options => 
+{
+    options.OpenAIApiKey = builder.Configuration["OpenAI:ApiKey"];
+    
+    // In development, use in-memory vector store for simplicity
+    if (builder.Environment.IsDevelopment())
+    {
+        options.UseInMemoryVectorStore = true;
+        options.MockSharePointClient = true;
+    }
+    else 
+    {
+        // In production, use PostgreSQL vector store
+        options.PostgreSqlConnectionString = builder.Configuration.GetConnectionString("VectorDb");
+        options.UseInMemoryVectorStore = false;
+        
+        // Use the already registered SharePoint client
+        options.SharePointClientFactory = sp => sp.GetRequiredService<ISharePointClient>();
+    }
+});
 
 // Configure logging for AI services
 builder.Services.AddLogging(configure => configure.AddConsole().AddDebug());
