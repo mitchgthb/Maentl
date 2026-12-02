@@ -1,21 +1,16 @@
 // src/services/api.ts
+// Temporary hand-written client; replaced by the Orval-generated client in Phase 1 week 3.
 
 import type { Document, Customer, Project, Work } from "../utils/types"
-import { getAccessToken } from "./authService"
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:5145/api"
 
-async function createAuthHeaders(): Promise<HeadersInit> {
-  const token = await getAccessToken()
-  return {
-    "Content-Type": "application/json",
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
-  }
-}
-
 async function apiRequest<T>(path: string): Promise<T> {
-  const headers = await createAuthHeaders()
-  const res = await fetch(`${API_BASE_URL}${path}`, { headers })
+  // The session cookie set by the BFF is sent automatically; no tokens in the browser.
+  const res = await fetch(`${API_BASE_URL}${path}`, {
+    credentials: "include",
+    headers: { "Content-Type": "application/json", "X-CSRF": "1" },
+  })
   if (!res.ok) {
     throw new Error(`API error ${res.status}: ${res.statusText}`)
   }

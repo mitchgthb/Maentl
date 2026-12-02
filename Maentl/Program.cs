@@ -46,10 +46,9 @@ builder.Services.AddScoped<IWorkObserver, SignalRWorkObserver>();
 builder.Services.AddScoped<WorkObserverHubBridge>();
 builder.Services.AddSignalR();
 
-// Swagger & Auth
+// OpenAPI (built-in generator; document served in Development only) & Auth
 builder.Services.AddControllers();
-builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
+builder.Services.AddOpenApi();
 
 builder.Services.AddAuthentication("FakeScheme")
     .AddScheme<AuthenticationSchemeOptions, FakeAuthenticationHandler>("FakeScheme", null);
@@ -152,8 +151,7 @@ using (var scope = app.Services.CreateScope())
 // HTTP pipeline
 if (app.Environment.IsDevelopment())
 {
-    app.UseSwagger();
-    app.UseSwaggerUI();
+    app.MapOpenApi(); // /openapi/v1.json, source for the generated TypeScript client
 }
 
 app.UseAuthentication();

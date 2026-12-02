@@ -1,5 +1,5 @@
 import type React from "react"
-import { BrowserRouter } from "react-router-dom"
+import { BrowserRouter } from "react-router"
 import { AuthProvider } from "./context/AuthContext"
 import AppRoutes from "./routes"
 import Sidebar from "./components/Sidebar"
