@@ -1,4 +1,5 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react"
+import { createContext, useContext, type ReactNode } from "react"
+import { useQuery } from "@tanstack/react-query"
 import { getSessionUser, type SessionUser } from "../services/authService"
 
 // UI convenience only: the server enforces every permission on every request.
@@ -20,17 +21,11 @@ export const useAuth = (): AuthContextType => {
 }
 
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
-  const [user, setUser] = useState<SessionUser | null>(null)
-  const [loading, setLoading] = useState<boolean>(true)
-
-  useEffect(() => {
-    getSessionUser()
-      .then(setUser)
-      .finally(() => setLoading(false))
-  }, [])
+  const session = useQuery({ queryKey: ["session"], queryFn: getSessionUser, retry: false })
+  const user = session.data ?? null
 
   return (
-    <AuthContext.Provider value={{ isAuthenticated: user !== null, user, loading }}>
+    <AuthContext.Provider value={{ isAuthenticated: user !== null, user, loading: session.isPending }}>
       {children}
     </AuthContext.Provider>
   )

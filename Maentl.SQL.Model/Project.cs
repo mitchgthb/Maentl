@@ -19,8 +19,6 @@ namespace Maentl.SQL.Model
         [Required]
         public ProjectStatus Status { get; set; } = ProjectStatus.NotStarted;
 
-        public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
-
         public DateTime? Deadline { get; set; }
 
         public bool IsArchived { get; set; } = false;

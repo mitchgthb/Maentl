@@ -37,3 +37,7 @@ dist-ssr
 
 # typescript
 *.tsbuildinfo
+# Local environment files
+.env
+.env.*
+!.env.example
