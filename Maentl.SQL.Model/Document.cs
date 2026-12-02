@@ -7,9 +7,6 @@ namespace Maentl.SQL.Model
 {
     public class Document : AuditableEntityBase<Guid>
     {
-        [Key]
-        public Guid Id { get; set; }
-
         [Required]
         [StringLength(200)]
         public string Title { get; set; }
@@ -25,12 +22,6 @@ namespace Maentl.SQL.Model
 
         [Required]
         public DocumentType Type { get; set; }
-
-        [Required]
-        [EmailAddress]
-        public string CreatedBy { get; set; }
-
-        public DateTime? ModifiedAt { get; set; }
 
         public int? WorkEntryId { get; set; }
 

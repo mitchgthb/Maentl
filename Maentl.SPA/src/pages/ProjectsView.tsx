@@ -8,10 +8,10 @@ import { RefreshCw } from "lucide-react"
 import { useProjects } from "../hooks/useProjects"
 
 const ProjectsView: React.FC = () => {
-  const { projects, loading, error, refresh } = useProjects()
+  const { projects, loading, error, refetch } = useProjects()
 
   const handleRefresh = () => {
-    refresh()
+    refetch()
   }
 
   if (loading) {

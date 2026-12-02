@@ -1,4 +1,5 @@
-﻿using BL.Interfaces;
+﻿using BL.Effort;
+using BL.Interfaces;
 using DTO;
 using Enums;
 using System;
@@ -13,13 +14,16 @@ namespace BL.Facades
     {
         private readonly IDocumentService _documentService;
         private readonly IWorkEntryService _workService;
+        private readonly IEffortService _effortService;
 
         public DocumentFacade(
             IDocumentService documentService,
-            IWorkEntryService workService)
+            IWorkEntryService workService,
+            IEffortService effortService)
         {
             _documentService = documentService;
             _workService = workService;
+            _effortService = effortService;
         }
 
         public async Task<DocumentDto> UploadAndLinkAsync(DocumentDto documentDto, bool createWorkEntry = false)
@@ -28,14 +32,17 @@ namespace BL.Facades
 
             if (createWorkEntry)
             {
+                var minutes = _effortService.EstimateMinutes(saved);
+
                 var workDto = new WorkEntryDto
                 {
                     UserEmail = saved.CreatedBy,
                     StartTime = saved.CreatedAt,
-                    EndTime = saved.CreatedAt.AddMinutes(30), // assume default effort
+                    EndTime = saved.CreatedAt.AddMinutes(minutes),
                     SourceType = WorkSource.Document,
                     SourceReference = saved.Id.ToString(),
-                    EffortHours = 0.5,
+                    EffortHours = minutes / 60.0,
+                    EffortMethod = _effortService.MethodFor(WorkSource.Document),
                     WorkType = WorkTypeEnum.Internal,
                     Status = WorkState.Draft,
                     Notes = $"Initial upload of document: {saved.Title}"

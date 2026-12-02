@@ -1,40 +1,27 @@
-"use client"
-
 import type React from "react"
 import { useState } from "react"
-import { Navigate } from "react-router-dom"
-import { useIsAuthenticated } from "@azure/msal-react"
+import { Navigate } from "react-router"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Loader2, LogIn, Shield } from "lucide-react"
+import { useAuth } from "../context/AuthContext"
 import { login } from "../services/authService"
 
 const LoginView: React.FC = () => {
-  const isAuthenticated = useIsAuthenticated()
+  const { isAuthenticated } = useAuth()
   const [isLoading, setIsLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error] = useState<string | null>(null)
 
   // Redirect if already authenticated
   if (isAuthenticated) {
-    return <Navigate to="/dashboard" replace />
+    return <Navigate to="/documents" replace />
   }
 
-  const handleLogin = async () => {
-    try {
-      setIsLoading(true)
-      setError(null)
-
-      const result = await login()
-
-      if (!result) {
-        setError("Login failed. Please try again.")
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "An unexpected error occurred")
-    } finally {
-      setIsLoading(false)
-    }
+  // Hands over to the BFF, which redirects to the identity server (MFA) and back.
+  const handleLogin = () => {
+    setIsLoading(true)
+    login("/documents")
   }
 
   return (
@@ -45,7 +32,7 @@ const LoginView: React.FC = () => {
             <Shield className="h-6 w-6 text-blue-600" />
           </div>
           <CardTitle className="text-2xl font-bold">Welcome Back</CardTitle>
-          <CardDescription>Sign in to your account using Microsoft authentication</CardDescription>
+          <CardDescription>Sign in to your TaxFlow account</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           {error && (
@@ -63,7 +50,7 @@ const LoginView: React.FC = () => {
             ) : (
               <>
                 <LogIn className="mr-2 h-4 w-4" />
-                Sign in with Microsoft
+                Sign in
               </>
             )}
           </Button>

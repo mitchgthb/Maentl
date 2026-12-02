@@ -1,32 +1,27 @@
-# See https://aka.ms/customizecontainer to learn how to customize your debug container and how Visual Studio uses this Dockerfile to build your images for faster debugging.
+# Build context: the solution root (docker build -f Maentl/Dockerfile .)
 
-# Depending on the operating system of the host machines(s) that will build or run the containers, the image specified in the FROM statement may need to be changed.
-# For more information, please see https://aka.ms/containercompat
-
-# This stage is used when running from VS in fast mode (Default for Debug configuration)
-FROM mcr.microsoft.com/dotnet/aspnet:8.0-nanoserver-1809 AS base
+# Runtime image: Linux, .NET 10, runs as the image's built-in non-root user.
+FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS base
+USER $APP_UID
 WORKDIR /app
 EXPOSE 8080
-EXPOSE 8081
 
-
-# This stage is used to build the service project
-FROM mcr.microsoft.com/dotnet/sdk:8.0-nanoserver-1809 AS build
+# Build stage
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 ARG BUILD_CONFIGURATION=Release
 WORKDIR /src
-COPY ["Maentl/Maentl.csproj", "Maentl/"]
-RUN dotnet restore "./Maentl/Maentl.csproj"
+COPY ["Directory.Build.props", "Directory.Packages.props", "nuget.config", "./"]
+COPY ["Maentl/Maentl.WebApi.csproj", "Maentl/packages.lock.json", "Maentl/"]
+COPY ["BL/BL.csproj", "BL/packages.lock.json", "BL/"]
+COPY ["DTO/DTO.csproj", "DTO/packages.lock.json", "DTO/"]
+COPY ["Enums/Enums.csproj", "Enums/packages.lock.json", "Enums/"]
+COPY ["Maentl.SQL.Model/Maentl.SQL.Model.csproj", "Maentl.SQL.Model/packages.lock.json", "Maentl.SQL.Model/"]
+COPY ["Maentl.SQL.Repository/Maentl.SQL.Repository.csproj", "Maentl.SQL.Repository/packages.lock.json", "Maentl.SQL.Repository/"]
+RUN dotnet restore "Maentl/Maentl.WebApi.csproj" --locked-mode
 COPY . .
-WORKDIR "/src/Maentl"
-RUN dotnet build "./Maentl.csproj" -c %BUILD_CONFIGURATION% -o /app/build
+RUN dotnet publish "Maentl/Maentl.WebApi.csproj" -c $BUILD_CONFIGURATION -o /app/publish --no-restore /p:UseAppHost=false
 
-# This stage is used to publish the service project to be copied to the final stage
-FROM build AS publish
-ARG BUILD_CONFIGURATION=Release
-RUN dotnet publish "./Maentl.csproj" -c %BUILD_CONFIGURATION% -o /app/publish /p:UseAppHost=false
-
-# This stage is used in production or when running from VS in regular mode (Default when not using the Debug configuration)
 FROM base AS final
 WORKDIR /app
-COPY --from=publish /app/publish .
-ENTRYPOINT ["dotnet", "Maentl.dll"]
+COPY --from=build /app/publish .
+ENTRYPOINT ["dotnet", "Maentl.WebApi.dll"]

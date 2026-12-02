@@ -1,20 +1,17 @@
 import type React from "react"
-import { Routes, Route, Navigate } from "react-router-dom"
-import { useIsAuthenticated } from "@azure/msal-react"
+import { Routes, Route, Navigate } from "react-router"
 import DocumentsView from "@/pages/DocumentsView"
 import CustomersView from "@/pages/CustomersView"
 import ProjectsView from "@/pages/ProjectsView"
 import WorksView from "@/pages/WorksView"
 import LoginView from "@/pages/LoginView"
 
-// Protected Route wrapper component
+// Protected Route wrapper component.
+// The redirect stays off until the BFF login exists (Phase 1 week 2); then enable:
+//   const { isAuthenticated, loading } = useAuth()
+//   if (!loading && !isAuthenticated) return <Navigate to="/login" replace />
+// This is UX only: the API rejects every unauthenticated request regardless.
 const AuthenticatedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const isAuthenticated = useIsAuthenticated()
-
-  // if (!isAuthenticated) {
-  //   return <Navigate to="/login" replace />
-  // }
-
   return <>{children}</>
 }
 
@@ -51,13 +48,15 @@ const AppRoutes: React.FC = () => {
       />
 
       <Route
-        path="/login"
+        path="/works"
         element={
           <AuthenticatedRoute>
             <WorksView />
           </AuthenticatedRoute>
         }
       />
+
+      <Route path="/login" element={<LoginView />} />
     </Routes>
   )
 }

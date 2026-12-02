@@ -1,18 +1,17 @@
-"use client"
+import { createContext, useContext, type ReactNode } from "react"
+import { useQuery } from "@tanstack/react-query"
+import { getSessionUser, type SessionUser } from "../services/authService"
 
-import type React from "react"
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react"
-import type { AccountInfo } from "@azure/msal-browser"
-import { isAuthenticated, getAccount } from "../services/authService"
-
+// UI convenience only: the server enforces every permission on every request.
 interface AuthContextType {
   isAuthenticated: boolean
-  account: AccountInfo | null
+  user: SessionUser | null
   loading: boolean
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined)
 
+// eslint-disable-next-line react-refresh/only-export-components
 export const useAuth = (): AuthContextType => {
   const context = useContext(AuthContext)
   if (!context) {
@@ -21,36 +20,13 @@ export const useAuth = (): AuthContextType => {
   return context
 }
 
-interface AuthProviderProps {
-  children: ReactNode
-}
-
-export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
-  const [authenticated, setAuthenticated] = useState<boolean>(false)
-  const [account, setAccount] = useState<AccountInfo | null>(null)
-  const [loading, setLoading] = useState<boolean>(true)
-
-  useEffect(() => {
-    const checkAuth = async () => {
-      try {
-        const authStatus = await isAuthenticated()
-        setAuthenticated(authStatus)
-
-        if (authStatus) {
-          const userAccount = await getAccount()
-          setAccount(userAccount)
-        }
-      } catch (error) {
-        console.error("Auth check failed:", error)
-      } finally {
-        setLoading(false)
-      }
-    }
-
-    checkAuth()
-  }, [])
+export const AuthProvider = ({ children }: { children: ReactNode }) => {
+  const session = useQuery({ queryKey: ["session"], queryFn: getSessionUser, retry: false })
+  const user = session.data ?? null
 
   return (
-    <AuthContext.Provider value={{ isAuthenticated: authenticated, account, loading }}>{children}</AuthContext.Provider>
+    <AuthContext.Provider value={{ isAuthenticated: user !== null, user, loading: session.isPending }}>
+      {children}
+    </AuthContext.Provider>
   )
 }

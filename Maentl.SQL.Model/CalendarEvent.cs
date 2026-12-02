@@ -32,7 +32,5 @@ namespace Maentl.SQL.Model
         [Required]
         [EmailAddress]
         public string UserEmail { get; set; } // Owner of this calendar event
-
-        public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     }
 }

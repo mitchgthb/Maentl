@@ -5,9 +5,6 @@ namespace Maentl.SQL.Model
 {
     public class EmailActivity : AuditableEntityBase<Guid>
     {
-        [Key]
-        public Guid Id { get; set; }
-
         [Required]
         public string MessageId { get; set; } // Unique ID from Graph or Outlook
 

@@ -4,7 +4,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 export interface Column<T> {
   key: keyof T
   header: string
-  render?: (value: any, row: T) => React.ReactNode
+  render?: (value: T[keyof T], row: T) => React.ReactNode
 }
 
 interface DataTableProps<T> {
@@ -13,7 +13,7 @@ interface DataTableProps<T> {
   className?: string
 }
 
-export function DataTable<T extends Record<string, any>>({ columns, data, className = "" }: DataTableProps<T>) {
+export function DataTable<T extends object>({ columns, data, className = "" }: DataTableProps<T>) {
   return (
     <div className={`rounded-md border ${className}`}>
       <Table>
@@ -36,7 +36,7 @@ export function DataTable<T extends Record<string, any>>({ columns, data, classN
               <TableRow key={index}>
                 {columns.map((column) => (
                   <TableCell key={String(column.key)}>
-                    {column.render ? column.render(row[column.key], row) : String(row[column.key] || "")}
+                    {column.render ? column.render(row[column.key], row) : String(row[column.key] ?? "")}
                   </TableCell>
                 ))}
               </TableRow>
