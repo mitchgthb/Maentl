@@ -5,7 +5,7 @@ using Enums;
 
 namespace Maentl.SQL.Model
 {
-    public class WorkEntry : AuditableEntityBase<int>
+    public class WorkEntry : TenantEntityBase<int>
     {
         [Required]
         [EmailAddress]
@@ -15,7 +15,7 @@ namespace Maentl.SQL.Model
         public WorkSource SourceType { get; set; }
 
         [MaxLength(256)]
-        public string SourceReference { get; set; }
+        public string? SourceReference { get; set; }
 
         [Required]
         public DateTime StartTime { get; set; }
@@ -35,13 +35,13 @@ namespace Maentl.SQL.Model
         public WorkState Status { get; set; } = WorkState.Draft;
 
         [MaxLength(1000)]
-        public string Notes { get; set; }
+        public string? Notes { get; set; }
 
         public bool IsBillable { get; set; } = true;
 
         public bool IsApproved { get; set; } = false;
 
-        public string ApprovedBy { get; set; }
+        public string? ApprovedBy { get; set; }
 
         public DateTime? ApprovedAt { get; set; }
 

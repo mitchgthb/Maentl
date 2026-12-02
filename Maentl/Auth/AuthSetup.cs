@@ -1,0 +1,265 @@
+using System.Security.Claims;
+using System.Threading.RateLimiting;
+using Enums;
+using Maentl.SQL.Model;
+using Maentl.SQL.Repository;
+using Maentl.SQL.Repository.Tenancy;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.Extensions.Options;
+using OpenIddict.Validation.AspNetCore;
+using static OpenIddict.Abstractions.OpenIddictConstants;
+
+namespace Maentl.Auth
+{
+    public static class AppClaims
+    {
+        public const string TenantId = "tenant_id";
+        public const string DisplayName = "display_name";
+        public const string AuthMethod = "amr";
+        public const string Mfa = "mfa";
+    }
+
+    public static class Policies
+    {
+        /// <summary>Signed in with a password, MFA possibly still to be set up. Only for /bff/* session endpoints.</summary>
+        public const string Session = "session";
+
+        /// <summary>Managers, partners and firm admins (approve time, manage projects, list users).</summary>
+        public const string Manager = "manager";
+
+        /// <summary>Firm admins only (manage users).</summary>
+        public const string FirmAdmin = "firm-admin";
+    }
+
+    public static class RateLimits
+    {
+        public const string Auth = "auth";
+    }
+
+    public static class AuthSchemes
+    {
+        /// <summary>Picks the bearer token (desktop app, extension) or the session cookie (browser).</summary>
+        public const string CookieOrBearer = "cookie-or-bearer";
+    }
+
+    public static class ClaimsPrincipalExtensions
+    {
+        public static string GetEmail(this ClaimsPrincipal user) =>
+            user.FindFirstValue(Claims.Email) ?? throw new InvalidOperationException("No email claim.");
+
+        public static Guid GetUserId(this ClaimsPrincipal user) =>
+            Guid.Parse(user.FindFirstValue(Claims.Subject) ?? throw new InvalidOperationException("No subject claim."));
+
+        public static Guid? GetTenantId(this ClaimsPrincipal user) =>
+            Guid.TryParse(user.FindFirstValue(AppClaims.TenantId), out var id) ? id : null;
+
+        public static bool HasMfa(this ClaimsPrincipal user) =>
+            user.HasClaim(AppClaims.AuthMethod, AppClaims.Mfa);
+
+        public static bool IsManagerOrAbove(this ClaimsPrincipal user) =>
+            user.IsInRole(nameof(UserRole.Manager)) || user.IsInRole(nameof(UserRole.Partner)) || user.IsInRole(nameof(UserRole.Admin));
+    }
+
+    /// <summary>Tenant and user of the current HTTP request, from the authenticated principal only.</summary>
+    public sealed class RequestTenantProvider(IHttpContextAccessor accessor) : ITenantProvider
+    {
+        private ClaimsPrincipal? User =>
+            accessor.HttpContext?.User is { Identity.IsAuthenticated: true } user ? user : null;
+
+        public Guid? TenantId => User?.GetTenantId();
+
+        public string? UserEmail => User?.FindFirstValue(Claims.Email);
+    }
+
+    /// <summary>Adds tenant, role and display name to the session cookie and tokens.</summary>
+    public sealed class AppClaimsPrincipalFactory(
+        UserManager<AppUser> userManager,
+        RoleManager<IdentityRole<Guid>> roleManager,
+        IOptions<IdentityOptions> options)
+        : UserClaimsPrincipalFactory<AppUser, IdentityRole<Guid>>(userManager, roleManager, options)
+    {
+        protected override async Task<ClaimsIdentity> GenerateClaimsAsync(AppUser user)
+        {
+            var identity = await base.GenerateClaimsAsync(user);
+            identity.AddClaim(new Claim(AppClaims.TenantId, user.TenantId.ToString()));
+            identity.AddClaim(new Claim(AppClaims.DisplayName, user.DisplayName));
+            identity.AddClaim(new Claim(Claims.Role, user.Role.ToString()));
+            if (!identity.HasClaim(c => c.Type == Claims.Email) && user.Email is not null)
+                identity.AddClaim(new Claim(Claims.Email, user.Email));
+            return identity;
+        }
+    }
+
+    /// <summary>Deactivated users and users of deactivated firms cannot sign in.</summary>
+    public sealed class AppSignInManager(
+        UserManager<AppUser> userManager,
+        IHttpContextAccessor contextAccessor,
+        IUserClaimsPrincipalFactory<AppUser> claimsFactory,
+        IOptions<IdentityOptions> optionsAccessor,
+        ILogger<SignInManager<AppUser>> logger,
+        Microsoft.AspNetCore.Authentication.IAuthenticationSchemeProvider schemes,
+        IUserConfirmation<AppUser> confirmation,
+        MaentlDbContext db)
+        : SignInManager<AppUser>(userManager, contextAccessor, claimsFactory, optionsAccessor, logger, schemes, confirmation)
+    {
+        public override async Task<bool> CanSignInAsync(AppUser user)
+        {
+            if (!user.IsActive) return false;
+            var tenant = await db.Tenants.FindAsync(user.TenantId);
+            return tenant is { IsActive: true } && await base.CanSignInAsync(user);
+        }
+    }
+
+    public static class AuthServiceCollectionExtensions
+    {
+        private static readonly string[] ManagerRoles =
+            [nameof(UserRole.Manager), nameof(UserRole.Partner), nameof(UserRole.Admin)];
+
+        public static IServiceCollection AddAppAuth(this IServiceCollection services, IWebHostEnvironment env, IConfiguration config)
+        {
+            services.AddHttpContextAccessor();
+            services.AddScoped<ITenantProvider, RequestTenantProvider>();
+
+            // Identity: users, PBKDF2 password hashing, lockout, TOTP authenticator.
+            services.AddIdentity<AppUser, IdentityRole<Guid>>(o =>
+                {
+                    // NIST SP 800-63B: length over composition rules.
+                    o.Password.RequiredLength = 12;
+                    o.Password.RequiredUniqueChars = 4;
+                    o.Password.RequireDigit = false;
+                    o.Password.RequireLowercase = false;
+                    o.Password.RequireUppercase = false;
+                    o.Password.RequireNonAlphanumeric = false;
+
+                    o.Lockout.AllowedForNewUsers = true;
+                    o.Lockout.MaxFailedAccessAttempts = 5;
+                    o.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
+
+                    o.User.RequireUniqueEmail = true;
+
+                    // Same claim types as the tokens OpenIddict issues.
+                    o.ClaimsIdentity.UserIdClaimType = Claims.Subject;
+                    o.ClaimsIdentity.UserNameClaimType = Claims.Name;
+                    o.ClaimsIdentity.RoleClaimType = Claims.Role;
+                    o.ClaimsIdentity.EmailClaimType = Claims.Email;
+                })
+                .AddEntityFrameworkStores<MaentlDbContext>()
+                .AddSignInManager<AppSignInManager>()
+                .AddClaimsPrincipalFactory<AppClaimsPrincipalFactory>()
+                .AddDefaultTokenProviders();
+
+            // Browser session: one HttpOnly, Secure, SameSite=Strict, host-only cookie.
+            services.ConfigureApplicationCookie(o =>
+            {
+                o.Cookie.Name = "__Host-maentl";
+                o.Cookie.HttpOnly = true;
+                o.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+                o.Cookie.SameSite = SameSiteMode.Strict;
+                o.Cookie.Path = "/";
+                o.ExpireTimeSpan = TimeSpan.FromMinutes(30); // idle timeout
+                o.SlidingExpiration = true;
+
+                // An API answers 401/403; it never redirects to a login page.
+                o.Events.OnRedirectToLogin = ctx => { ctx.Response.StatusCode = StatusCodes.Status401Unauthorized; return Task.CompletedTask; };
+                o.Events.OnRedirectToAccessDenied = ctx => { ctx.Response.StatusCode = StatusCodes.Status403Forbidden; return Task.CompletedTask; };
+
+                // Absolute lifetime of 12 hours, however active the session is.
+                o.Events.OnSigningIn = ctx =>
+                {
+                    ctx.Properties.Items.TryAdd(".absolute_expiry", DateTimeOffset.UtcNow.AddHours(12).ToString("O"));
+                    return Task.CompletedTask;
+                };
+                var validateStamp = o.Events.OnValidatePrincipal;
+                o.Events.OnValidatePrincipal = async ctx =>
+                {
+                    if (!ctx.Properties.Items.TryGetValue(".absolute_expiry", out var value)
+                        || !DateTimeOffset.TryParse(value, out var expiry)
+                        || expiry < DateTimeOffset.UtcNow)
+                    {
+                        ctx.RejectPrincipal();
+                        await ctx.HttpContext.SignOutAsync(IdentityConstants.ApplicationScheme);
+                        return;
+                    }
+                    await validateStamp(ctx);
+                };
+            });
+
+            services.Configure<CookieAuthenticationOptions>(IdentityConstants.TwoFactorUserIdScheme, o =>
+            {
+                o.Cookie.Name = "__Host-maentl-2fa";
+                o.Cookie.HttpOnly = true;
+                o.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+                o.Cookie.SameSite = SameSiteMode.Strict;
+                o.Cookie.Path = "/";
+                o.ExpireTimeSpan = TimeSpan.FromMinutes(5);
+            });
+
+            // Password change, deactivation or "sign out everywhere" ends sessions within 5 minutes.
+            services.Configure<SecurityStampValidatorOptions>(o =>
+            {
+                o.ValidationInterval = TimeSpan.FromMinutes(5);
+                o.OnRefreshingPrincipal = ctx =>
+                {
+                    // Keep "signed in with MFA" when the principal is rebuilt.
+                    var amr = ctx.CurrentPrincipal?.FindFirst(AppClaims.AuthMethod);
+                    if (amr is not null && ctx.NewPrincipal?.Identity is ClaimsIdentity identity && !identity.HasClaim(c => c.Type == AppClaims.AuthMethod))
+                        identity.AddClaim(new Claim(AppClaims.AuthMethod, amr.Value));
+                    return Task.CompletedTask;
+                };
+            });
+
+            // Cookie keys survive restarts and are shared between instances.
+            services.AddDataProtection()
+                .SetApplicationName("maentl")
+                .PersistKeysToDbContext<MaentlDbContext>();
+
+            services.AddOpenIddictServer(env, config);
+
+            // Browser requests use the cookie; desktop app and extension send a bearer token.
+            services.AddAuthentication(o =>
+                {
+                    o.DefaultScheme = AuthSchemes.CookieOrBearer;
+                    o.DefaultAuthenticateScheme = AuthSchemes.CookieOrBearer;
+                    o.DefaultChallengeScheme = AuthSchemes.CookieOrBearer;
+                    o.DefaultForbidScheme = AuthSchemes.CookieOrBearer;
+                })
+                .AddPolicyScheme(AuthSchemes.CookieOrBearer, "Cookie or bearer token", o =>
+                {
+                    o.ForwardDefaultSelector = ctx =>
+                        ctx.Request.Headers.Authorization.ToString().StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase)
+                            ? OpenIddictValidationAspNetCoreDefaults.AuthenticationScheme
+                            : IdentityConstants.ApplicationScheme;
+                });
+
+            // Deny by default: every endpoint needs a signed-in user with MFA and a tenant,
+            // unless it says otherwise.
+            static AuthorizationPolicyBuilder FullAccess(AuthorizationPolicyBuilder p) => p
+                .RequireAuthenticatedUser()
+                .RequireClaim(AppClaims.AuthMethod, AppClaims.Mfa)
+                .RequireClaim(AppClaims.TenantId);
+
+            services.AddAuthorizationBuilder()
+                .SetFallbackPolicy(FullAccess(new AuthorizationPolicyBuilder()).Build())
+                .SetDefaultPolicy(FullAccess(new AuthorizationPolicyBuilder()).Build())
+                .AddPolicy(Policies.Session, p => p.RequireAuthenticatedUser())
+                .AddPolicy(Policies.Manager, p => FullAccess(p).RequireRole(ManagerRoles))
+                .AddPolicy(Policies.FirmAdmin, p => FullAccess(p).RequireRole(nameof(UserRole.Admin)));
+
+            // Brute-force protection on sign-in and token endpoints, per client IP.
+            var authPermitsPerMinute = config.GetValue("RateLimits:AuthPerMinute", 10);
+            services.AddRateLimiter(o =>
+            {
+                o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+                o.AddPolicy(RateLimits.Auth, ctx => RateLimitPartition.GetFixedWindowLimiter(
+                    ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                    _ => new FixedWindowRateLimiterOptions { PermitLimit = authPermitsPerMinute, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+            });
+
+            return services;
+        }
+    }
+}

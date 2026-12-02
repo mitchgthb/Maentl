@@ -1,10 +1,13 @@
 ﻿using BL.Interfaces;
 using DTO;
+using Maentl.Auth;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Maentl.WebApi.Controllers
 {
     [Route("api/[controller]")]
+    // Projects are shared by the firm: everyone reads, managers change.
     [ApiController]
     public class ProjectsController : ControllerBase
     {
@@ -36,6 +39,7 @@ namespace Maentl.WebApi.Controllers
 
         // POST: api/projects
         [HttpPost]
+        [Authorize(Policy = Policies.Manager)]
         public async Task<IActionResult> Create([FromBody] ProjectDto dto)
         {
             if (!ModelState.IsValid)
@@ -47,6 +51,7 @@ namespace Maentl.WebApi.Controllers
 
         // PUT: api/projects/archive/5
         [HttpPut("archive/{id}")]
+        [Authorize(Policy = Policies.Manager)]
         public async Task<IActionResult> Archive(int id)
         {
             var success = await _projectService.ArchiveAsync(id);
@@ -58,6 +63,7 @@ namespace Maentl.WebApi.Controllers
 
         // DELETE: api/projects/5
         [HttpDelete("{id}")]
+        [Authorize(Policy = Policies.Manager)]
         public async Task<IActionResult> Delete(int id)
         {
             var success = await _projectService.DeleteAsync(id);

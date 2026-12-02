@@ -1,0 +1,55 @@
+using System.ComponentModel.DataAnnotations;
+using Enums;
+using Microsoft.AspNetCore.Identity;
+
+namespace Maentl.SQL.Model
+{
+    /// <summary>A customer firm. Every business row belongs to exactly one tenant.</summary>
+    public class Tenant
+    {
+        [Key]
+        public Guid Id { get; set; } = Guid.NewGuid();
+
+        [Required]
+        [MaxLength(200)]
+        public string Name { get; set; } = string.Empty;
+
+        public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+
+        public bool IsActive { get; set; } = true;
+    }
+
+    /// <summary>
+    /// Marks an entity as tenant data. The DbContext adds a query filter on TenantId
+    /// and stamps it on save; PostgreSQL row-level security enforces the same rule
+    /// underneath, so a missed filter still returns nothing.
+    /// </summary>
+    public interface ITenantOwned
+    {
+        Guid TenantId { get; set; }
+    }
+
+    public abstract class TenantEntityBase<TKey> : AuditableEntityBase<TKey>, ITenantOwned
+    {
+        public Guid TenantId { get; set; }
+    }
+
+    /// <summary>
+    /// A person who signs in. Users are looked up by email before the tenant is known
+    /// (at login), so this table has no tenant filter; code that lists users filters
+    /// by TenantId explicitly.
+    /// </summary>
+    public class AppUser : IdentityUser<Guid>
+    {
+        public Guid TenantId { get; set; }
+
+        public Tenant? Tenant { get; set; }
+
+        [MaxLength(100)]
+        public string DisplayName { get; set; } = string.Empty;
+
+        public UserRole Role { get; set; } = UserRole.Consultant;
+
+        public bool IsActive { get; set; } = true;
+    }
+}

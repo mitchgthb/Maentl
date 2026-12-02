@@ -1,10 +1,11 @@
-﻿using DTO;
-using BL.Interfaces;
-using Microsoft.AspNetCore.Http;
+﻿using BL.Interfaces;
+using DTO;
+using Maentl.Auth;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Maentl.WebApi.Controllers
 {
+    // Mail activity is personal: only the owner reads or changes it.
     [Route("api/[controller]")]
     [ApiController]
     public class EmailActivityController : ControllerBase
@@ -16,23 +17,27 @@ namespace Maentl.WebApi.Controllers
             _emailActivityService = emailActivityService;
         }
 
-        [HttpGet("user/{userEmail}")]
-        public async Task<IActionResult> GetForUser(string userEmail)
-        {
-            var emails = await _emailActivityService.GetForUserAsync(userEmail);
-            return Ok(emails);
-        }
+        [HttpGet]
+        public async Task<IActionResult> GetMine() =>
+            Ok(await _emailActivityService.GetForUserAsync(User.GetEmail()));
 
         [HttpGet("{id}")]
         public async Task<IActionResult> GetById(Guid id)
         {
             var activity = await _emailActivityService.GetByIdAsync(id);
-            return activity == null ? NotFound() : Ok(activity);
+            return activity is null || !IsOwner(activity) ? NotFound() : Ok(activity);
         }
 
         [HttpPost]
         public async Task<IActionResult> Save([FromBody] EmailActivityDto dto)
         {
+            if (dto.Id != Guid.Empty)
+            {
+                var existing = await _emailActivityService.GetByIdAsync(dto.Id);
+                if (existing is not null && !IsOwner(existing)) return NotFound();
+            }
+
+            dto.UserEmail = User.GetEmail();
             var success = await _emailActivityService.SaveAsync(dto);
             return success ? Ok() : BadRequest("Failed to save email activity.");
         }
@@ -40,8 +45,14 @@ namespace Maentl.WebApi.Controllers
         [HttpDelete("{id}")]
         public async Task<IActionResult> Delete(Guid id)
         {
+            var existing = await _emailActivityService.GetByIdAsync(id);
+            if (existing is null || !IsOwner(existing)) return NotFound();
+
             var success = await _emailActivityService.DeleteAsync(id);
-            return success ? Ok() : NotFound();
+            return success ? NoContent() : NotFound();
         }
+
+        private bool IsOwner(EmailActivityDto e) =>
+            string.Equals(e.UserEmail, User.GetEmail(), StringComparison.OrdinalIgnoreCase);
     }
 }

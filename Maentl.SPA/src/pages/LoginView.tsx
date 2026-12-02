@@ -1,72 +1,135 @@
 import type React from "react"
 import { useState } from "react"
-import { Navigate } from "react-router"
+import { Navigate, useNavigate, useSearchParams } from "react-router"
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Alert, AlertDescription } from "@/components/ui/alert"
-import { Loader2, LogIn, Shield } from "lucide-react"
+import { Loader2, Shield } from "lucide-react"
 import { useAuth } from "../context/AuthContext"
-import { login } from "../services/authService"
+import {
+  login,
+  loginWithMfaCode,
+  loginWithRecoveryCode,
+  safeReturnUrl,
+  type LoginStatus,
+} from "../services/authService"
+
+type Step = "password" | "code" | "recovery"
 
 const LoginView: React.FC = () => {
-  const { isAuthenticated } = useAuth()
-  const [isLoading, setIsLoading] = useState(false)
-  const [error] = useState<string | null>(null)
+  const { isFullySignedIn, isAuthenticated, refresh } = useAuth()
+  const navigate = useNavigate()
+  const [params] = useSearchParams()
+  const returnUrl = safeReturnUrl(params.get("returnUrl"))
 
-  // Redirect if already authenticated
-  if (isAuthenticated) {
-    return <Navigate to="/documents" replace />
+  const [step, setStep] = useState<Step>("password")
+  const [email, setEmail] = useState("")
+  const [password, setPassword] = useState("")
+  const [code, setCode] = useState("")
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  if (isFullySignedIn) return <Navigate to={returnUrl} replace />
+  if (isAuthenticated && step === "password") return <Navigate to="/mfa-setup" replace />
+
+  const finish = async (status: LoginStatus) => {
+    if (status === "mfa_required") {
+      setStep("code")
+      return
+    }
+    await refresh()
+    if (status === "mfa_enrollment_required") {
+      navigate("/mfa-setup", { replace: true })
+    } else if (returnUrl.startsWith("/connect/")) {
+      // Desktop app / extension sign-in: continue on the server.
+      window.location.assign(returnUrl)
+    } else {
+      navigate(returnUrl, { replace: true })
+    }
   }
 
-  // Hands over to the BFF, which redirects to the identity server (MFA) and back.
-  const handleLogin = () => {
-    setIsLoading(true)
-    login("/documents")
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setBusy(true)
+    setError(null)
+    try {
+      if (step === "password") await finish(await login(email, password))
+      else if (step === "code") await finish(await loginWithMfaCode(code))
+      else await finish(await loginWithRecoveryCode(code))
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Sign-in failed.")
+    } finally {
+      setPassword("")
+      setCode("")
+      setBusy(false)
+    }
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100 p-4">
+    <div className="min-h-screen flex items-center justify-center bg-gray-50 p-4">
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
           <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-blue-100">
             <Shield className="h-6 w-6 text-blue-600" />
           </div>
-          <CardTitle className="text-2xl font-bold">Welcome Back</CardTitle>
-          <CardDescription>Sign in to your TaxFlow account</CardDescription>
+          <CardTitle className="text-2xl font-bold">Sign in to TaxFlow</CardTitle>
+          <CardDescription>
+            {step === "password" && "Use your work email and password."}
+            {step === "code" && "Enter the 6-digit code from your authenticator app."}
+            {step === "recovery" && "Enter one of your recovery codes."}
+          </CardDescription>
         </CardHeader>
-        <CardContent className="space-y-4">
-          {error && (
-            <Alert variant="destructive">
-              <AlertDescription>{error}</AlertDescription>
-            </Alert>
-          )}
+        <CardContent>
+          <form onSubmit={submit} className="space-y-4">
+            {error && (
+              <Alert variant="destructive">
+                <AlertDescription>{error}</AlertDescription>
+              </Alert>
+            )}
 
-          <Button onClick={handleLogin} disabled={isLoading} className="w-full" size="lg">
-            {isLoading ? (
+            {step === "password" ? (
               <>
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                Signing in...
+                <label className="block space-y-1 text-sm font-medium">
+                  <span>Email</span>
+                  <Input type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
+                </label>
+                <label className="block space-y-1 text-sm font-medium">
+                  <span>Password</span>
+                  <Input
+                    type="password"
+                    autoComplete="current-password"
+                    required
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                  />
+                </label>
               </>
             ) : (
-              <>
-                <LogIn className="mr-2 h-4 w-4" />
-                Sign in
-              </>
+              <label className="block space-y-1 text-sm font-medium">
+                <span>{step === "code" ? "Authentication code" : "Recovery code"}</span>
+                <Input
+                  autoComplete="one-time-code"
+                  inputMode={step === "code" ? "numeric" : "text"}
+                  required
+                  autoFocus
+                  value={code}
+                  onChange={(e) => setCode(e.target.value)}
+                />
+              </label>
             )}
-          </Button>
 
-          <div className="text-center text-sm text-muted-foreground">
-            <p>
-              By signing in, you agree to our{" "}
-              <a href="#" className="underline hover:text-primary">
-                Terms of Service
-              </a>{" "}
-              and{" "}
-              <a href="#" className="underline hover:text-primary">
-                Privacy Policy
-              </a>
-            </p>
-          </div>
+            <Button type="submit" disabled={busy} className="w-full" size="lg">
+              {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              {step === "password" ? "Continue" : "Verify"}
+            </Button>
+
+            {step === "code" && (
+              <button type="button" className="w-full text-sm text-muted-foreground underline" onClick={() => setStep("recovery")}>
+                Lost your phone? Use a recovery code
+              </button>
+            )}
+          </form>
         </CardContent>
       </Card>
     </div>

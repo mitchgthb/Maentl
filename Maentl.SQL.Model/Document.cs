@@ -5,14 +5,14 @@ using System.Text.Json;
 
 namespace Maentl.SQL.Model
 {
-    public class Document : AuditableEntityBase<Guid>
+    public class Document : TenantEntityBase<Guid>
     {
         [Required]
         [StringLength(200)]
         public string Title { get; set; }
 
         [StringLength(500)]
-        public string Description { get; set; }
+        public string? Description { get; set; }
 
         [StringLength(1000)]
         public string FilePath { get; set; }  // SharePoint URL or local path

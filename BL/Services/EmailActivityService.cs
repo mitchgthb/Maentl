@@ -31,7 +31,7 @@ namespace BL.Services
 
         public async Task<EmailActivityDto?> GetByIdAsync(Guid id)
         {
-            var entity = await _db.EmailActivities.FindAsync(id);
+            var entity = await _db.EmailActivities.FirstOrDefaultAsync(e => e.Id == id);
             return entity == null ? null : EmailActivityMapper.ToDto(entity);
         }
 
@@ -56,7 +56,7 @@ namespace BL.Services
 
         public async Task<bool> DeleteAsync(Guid id)
         {
-            var entity = await _db.EmailActivities.FindAsync(id);
+            var entity = await _db.EmailActivities.FirstOrDefaultAsync(e => e.Id == id);
             if (entity == null) return false;
 
             _db.EmailActivities.Remove(entity);

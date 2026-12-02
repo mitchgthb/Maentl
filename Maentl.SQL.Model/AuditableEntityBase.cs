@@ -2,7 +2,16 @@
 
 namespace Maentl.SQL.Model
 {
-    public abstract class AuditableEntityBase<TKey> : EntityBase<TKey>
+    /// <summary>Audit columns; MaentlDbContext fills them on save.</summary>
+    public interface IAuditable
+    {
+        DateTime CreatedAt { get; set; }
+        string CreatedBy { get; set; }
+        DateTime? ModifiedAt { get; set; }
+        string ModifiedBy { get; set; }
+    }
+
+    public abstract class AuditableEntityBase<TKey> : EntityBase<TKey>, IAuditable
     {
         [Required]
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
@@ -14,6 +23,6 @@ namespace Maentl.SQL.Model
         public DateTime? ModifiedAt { get; set; }
 
         [MaxLength(256)]
-        public string ModifiedBy { get; set; }
+        public string? ModifiedBy { get; set; }
     }
 }

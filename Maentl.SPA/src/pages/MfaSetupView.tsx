@@ -1,0 +1,127 @@
+import type React from "react"
+import { useState } from "react"
+import { Navigate, useNavigate } from "react-router"
+import { useQuery } from "@tanstack/react-query"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Loader2, ShieldCheck } from "lucide-react"
+import { useAuth } from "../context/AuthContext"
+import { enableMfa, getMfaSetup } from "../services/authService"
+
+// MFA is mandatory: a password-only session can reach this page and nothing else.
+const MfaSetupView: React.FC = () => {
+  const { isAuthenticated, isFullySignedIn, loading, refresh } = useAuth()
+  const navigate = useNavigate()
+  const [code, setCode] = useState("")
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null)
+
+  const setup = useQuery({
+    queryKey: ["mfa-setup"],
+    queryFn: getMfaSetup,
+    enabled: isAuthenticated && !isFullySignedIn,
+    retry: false,
+    staleTime: Infinity,
+  })
+
+  if (loading) return null
+  if (!isAuthenticated) return <Navigate to="/login" replace />
+  if (isFullySignedIn && !recoveryCodes) return <Navigate to="/documents" replace />
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setBusy(true)
+    setError(null)
+    try {
+      setRecoveryCodes(await enableMfa(code))
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not verify the code.")
+    } finally {
+      setCode("")
+      setBusy(false)
+    }
+  }
+
+  const done = async () => {
+    await refresh()
+    navigate("/documents", { replace: true })
+  }
+
+  // Shown once: the server stores only hashes of these codes.
+  if (recoveryCodes) {
+    return (
+      <Page title="Save your recovery codes" description="Each code works once if you lose your phone. They are shown only now.">
+        <ul className="grid grid-cols-2 gap-2 rounded-md border bg-gray-50 p-4 font-mono text-sm">
+          {recoveryCodes.map((c) => (
+            <li key={c}>{c}</li>
+          ))}
+        </ul>
+        <Button className="w-full" onClick={done}>
+          I have saved them
+        </Button>
+      </Page>
+    )
+  }
+
+  return (
+    <Page title="Set up two-step sign-in" description="TaxFlow requires an authenticator app (Microsoft Authenticator, Google Authenticator or similar).">
+      {setup.isPending && <Loader2 className="mx-auto h-6 w-6 animate-spin" />}
+      {setup.error && (
+        <Alert variant="destructive">
+          <AlertDescription>{setup.error.message}</AlertDescription>
+        </Alert>
+      )}
+      {setup.data && (
+        <form onSubmit={submit} className="space-y-4">
+          <ol className="list-decimal space-y-2 pl-5 text-sm">
+            <li>In your authenticator app, add an account and choose to enter a key manually.</li>
+            <li>
+              Enter this key:
+              <code className="mt-1 block break-all rounded bg-gray-100 p-2 font-mono">
+                {setup.data.sharedKey.match(/.{1,4}/g)?.join(" ")}
+              </code>
+            </li>
+            <li>Type the 6-digit code the app shows.</li>
+          </ol>
+          {error && (
+            <Alert variant="destructive">
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          )}
+          <Input
+            autoComplete="one-time-code"
+            inputMode="numeric"
+            required
+            placeholder="123456"
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+          />
+          <Button type="submit" disabled={busy} className="w-full">
+            {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            Turn on two-step sign-in
+          </Button>
+        </form>
+      )}
+    </Page>
+  )
+}
+
+const Page: React.FC<{ title: string; description: string; children: React.ReactNode }> = ({ title, description, children }) => (
+  <div className="min-h-screen flex items-center justify-center bg-gray-50 p-4">
+    <Card className="w-full max-w-md">
+      <CardHeader className="text-center">
+        <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-green-100">
+          <ShieldCheck className="h-6 w-6 text-green-700" />
+        </div>
+        <CardTitle className="text-2xl font-bold">{title}</CardTitle>
+        <CardDescription>{description}</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">{children}</CardContent>
+    </Card>
+  </div>
+)
+
+export default MfaSetupView

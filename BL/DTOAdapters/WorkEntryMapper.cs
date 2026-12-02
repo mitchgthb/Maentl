@@ -50,9 +50,7 @@ namespace BL.DTOAdapters
                 WorkType = dto.WorkType,
                 Status = dto.Status,
                 IsBillable = dto.IsBillable,
-                IsApproved = dto.IsApproved,
-                ApprovedBy = dto.ApprovedBy,
-                ApprovedAt = dto.ApprovedAt,
+                // Approval fields are set only by WorkEntryService.ApproveAsync.
                 ProjectId = dto.ProjectId
             };
         }
@@ -65,9 +63,7 @@ namespace BL.DTOAdapters
             entity.Status = dto.Status;
             entity.WorkType = dto.WorkType;
             entity.IsBillable = dto.IsBillable;
-            entity.IsApproved = dto.IsApproved;
-            entity.ApprovedBy = dto.ApprovedBy;
-            entity.ApprovedAt = dto.ApprovedAt;
+            // Approval fields are set only by WorkEntryService.ApproveAsync.
             entity.ProjectId = dto.ProjectId;
             entity.SourceType = dto.SourceType;
             entity.SourceReference = dto.SourceReference;

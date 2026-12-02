@@ -19,7 +19,10 @@ namespace Maentl.SQL.Repository
             _dbSet = context.Set<TEntity>();
         }
 
-        public async Task<TEntity> GetByIdAsync(TKey id) => await _dbSet.FindAsync(id);
+        // A query, not Find(): Find can return an already-tracked entity without
+        // going through the tenant query filter.
+        public async Task<TEntity> GetByIdAsync(TKey id) =>
+            await _dbSet.FirstOrDefaultAsync(e => EF.Property<TKey>(e, "Id")!.Equals(id));
 
         public async Task<IEnumerable<TEntity>> GetAllAsync() => await _dbSet.ToListAsync();
 

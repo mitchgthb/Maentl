@@ -1,0 +1,221 @@
+using System.Net.Http.Json;
+using System.Security.Cryptography;
+using Enums;
+using Maentl.SQL.Model;
+using Maentl.SQL.Repository;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
+
+namespace Maentl.Tests.Integration;
+
+/// <summary>
+/// Starts the real API against a fresh, throwaway PostgreSQL database with the real
+/// migrations, row-level security and restricted app role.
+///
+/// Needs MAENTL_TEST_PG: an owner/superuser connection string (CI sets it; locally use the
+/// docker compose database, e.g. Host=localhost;Username=maentl;Password=...;Database=postgres).
+/// Without it the integration tests are skipped.
+/// </summary>
+public sealed class TestApp : IAsyncLifetime
+{
+    public const string Password = "integration-test-password-1";
+    private const string AppRolePassword = "integration-test-app-role";
+
+    // Roles are server-wide in PostgreSQL: a unique role per run never touches the
+    // developer's maentl_app role on the same server.
+    private readonly string _appRole = "maentl_test_app_" + Guid.NewGuid().ToString("N")[..12];
+
+    public static readonly Guid FirmA = Guid.Parse("a1111111-1111-1111-1111-111111111111");
+    public static readonly Guid FirmB = Guid.Parse("b2222222-2222-2222-2222-222222222222");
+
+    public const string AliceA = "alice@a.test";      // consultant, firm A, MFA on
+    public const string BobA = "bob@a.test";          // manager, firm A, MFA on
+    public const string CarolB = "carol@b.test";      // admin, firm B, MFA on
+    public const string DaveA = "dave@a.test";        // consultant, firm A, no MFA yet
+    public const string LockA = "lock@a.test";        // for the lockout test
+
+    public const string ProjectA = "Project of firm A";
+    public const string ProjectB = "Project of firm B";
+
+    private string? _database;
+    private string? _ownerAdmin;
+    private WebApplicationFactory<Program>? _factory;
+
+    public bool Available { get; private set; }
+    public string OwnerConnection { get; private set; } = "";
+    public string AppConnection { get; private set; } = "";
+    public int ProjectBId { get; private set; }
+    public Guid AliceEventId { get; private set; }
+
+    public WebApplicationFactory<Program> Factory => _factory ?? throw new InvalidOperationException("Not started.");
+
+    public void SkipIfUnavailable() =>
+        Assert.SkipUnless(Available, "MAENTL_TEST_PG is not set; integration tests need PostgreSQL.");
+
+    public async ValueTask InitializeAsync()
+    {
+        _ownerAdmin = Environment.GetEnvironmentVariable("MAENTL_TEST_PG");
+        if (string.IsNullOrWhiteSpace(_ownerAdmin)) return;
+
+        _database = "maentl_test_" + Guid.NewGuid().ToString("N")[..12];
+        await ExecAsync(_ownerAdmin, $"CREATE DATABASE {_database}");
+
+        var owner = new NpgsqlConnectionStringBuilder(_ownerAdmin) { Database = _database };
+        OwnerConnection = owner.ConnectionString;
+        AppConnection = new NpgsqlConnectionStringBuilder(_ownerAdmin)
+        {
+            Database = _database, Username = _appRole, Password = AppRolePassword,
+        }.ConnectionString;
+
+        // Same setup as db/init/01-app-role.sh.
+        await ExecAsync(OwnerConnection, $"""
+            CREATE ROLE {_appRole} LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOINHERIT PASSWORD '{AppRolePassword}';
+            GRANT CONNECT ON DATABASE {_database} TO {_appRole};
+            GRANT USAGE ON SCHEMA public TO {_appRole};
+            ALTER DEFAULT PRIVILEGES FOR ROLE "{owner.Username}" IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO {_appRole};
+            ALTER DEFAULT PRIVILEGES FOR ROLE "{owner.Username}" IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO {_appRole};
+            """);
+
+        // Migrations and tenant data as the owner (RLS bypassed, TenantId set explicitly).
+        await using (var db = new MaentlDbContext(new DbContextOptionsBuilder<MaentlDbContext>().UseNpgsql(OwnerConnection).Options))
+        {
+            await db.Database.MigrateAsync();
+            db.Tenants.AddRange(new Tenant { Id = FirmA, Name = "Firm A" }, new Tenant { Id = FirmB, Name = "Firm B" });
+            db.Projects.Add(new Project { TenantId = FirmA, Name = ProjectA, OwnerEmail = BobA, CreatedBy = "seed" });
+            var projectB = new Project { TenantId = FirmB, Name = ProjectB, OwnerEmail = CarolB, CreatedBy = "seed" };
+            db.Projects.Add(projectB);
+            var aliceEvent = new CalendarEvent
+            {
+                TenantId = FirmA, Subject = "Alice's meeting", UserEmail = AliceA, CreatedBy = "seed",
+                StartTime = DateTime.UtcNow, EndTime = DateTime.UtcNow.AddHours(1), SourceSystem = SourceSystem.Outlook,
+            };
+            db.CalendarEvents.Add(aliceEvent);
+            await db.SaveChangesAsync();
+            ProjectBId = projectB.Id;
+            AliceEventId = aliceEvent.Id;
+        }
+
+        _factory = new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
+        {
+            b.UseEnvironment("Testing");
+            b.UseSetting("ConnectionStrings:DefaultConnection", AppConnection);
+            b.UseSetting("RateLimits:AuthPerMinute", "10000");
+        });
+
+        using var scope = _factory.Services.CreateScope();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
+        await CreateUserAsync(users, AliceA, UserRole.Consultant, FirmA, mfa: true);
+        await CreateUserAsync(users, BobA, UserRole.Manager, FirmA, mfa: true);
+        await CreateUserAsync(users, CarolB, UserRole.Admin, FirmB, mfa: true);
+        await CreateUserAsync(users, DaveA, UserRole.Consultant, FirmA, mfa: false);
+        await CreateUserAsync(users, LockA, UserRole.Consultant, FirmA, mfa: false);
+
+        Available = true;
+    }
+
+    private static async Task CreateUserAsync(UserManager<AppUser> users, string email, UserRole role, Guid tenant, bool mfa)
+    {
+        var user = new AppUser { UserName = email, Email = email, EmailConfirmed = true, DisplayName = email, Role = role, TenantId = tenant };
+        var result = await users.CreateAsync(user, Password);
+        Assert.True(result.Succeeded, string.Join("; ", result.Errors.Select(e => e.Description)));
+        if (mfa)
+        {
+            await users.ResetAuthenticatorKeyAsync(user);
+            await users.SetTwoFactorEnabledAsync(user, true);
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_factory is not null) await _factory.DisposeAsync();
+        if (_database is not null && _ownerAdmin is not null)
+        {
+            NpgsqlConnection.ClearAllPools();
+            await ExecAsync(_ownerAdmin, $"DROP DATABASE IF EXISTS {_database} WITH (FORCE)");
+            await ExecAsync(_ownerAdmin, $"DROP ROLE IF EXISTS {_appRole}");
+        }
+    }
+
+    private static async Task ExecAsync(string connectionString, string sql)
+    {
+        await using var conn = new NpgsqlConnection(connectionString);
+        await conn.OpenAsync();
+        await using var cmd = new NpgsqlCommand(sql, conn);
+        await cmd.ExecuteNonQueryAsync();
+    }
+
+    /// <summary>A browser-like client: HTTPS, cookies kept, CSRF header on every request.</summary>
+    public HttpClient CreateClient(bool csrfHeader = true)
+    {
+        var client = Factory.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            BaseAddress = new Uri("https://localhost"),
+            HandleCookies = true,
+            AllowAutoRedirect = false,
+        });
+        if (csrfHeader) client.DefaultRequestHeaders.Add("X-CSRF", "1");
+        return client;
+    }
+
+    /// <summary>Signs in with password and, when the user has MFA, a valid TOTP code.</summary>
+    public async Task<HttpClient> SignInAsync(string email)
+    {
+        var client = CreateClient();
+        var login = await client.PostAsJsonAsync("/bff/login", new { email, password = Password });
+        login.EnsureSuccessStatusCode();
+        var status = (await login.Content.ReadFromJsonAsync<StatusBody>())!.Status;
+
+        if (status == "mfa_required")
+        {
+            var mfa = await client.PostAsJsonAsync("/bff/login/mfa", new { code = await CurrentTotpAsync(email) });
+            mfa.EnsureSuccessStatusCode();
+        }
+        return client;
+    }
+
+    public async Task<string> CurrentTotpAsync(string email)
+    {
+        using var scope = Factory.Services.CreateScope();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
+        var user = await users.FindByEmailAsync(email) ?? throw new InvalidOperationException(email);
+        var key = await users.GetAuthenticatorKeyAsync(user) ?? throw new InvalidOperationException("No key.");
+        return Totp(Base32Decode(key), DateTimeOffset.UtcNow);
+    }
+
+    public sealed record StatusBody(string Status);
+
+    // RFC 6238: HMAC-SHA1, 30-second steps, 6 digits (what authenticator apps use).
+    private static string Totp(byte[] key, DateTimeOffset time)
+    {
+        var counter = time.ToUnixTimeSeconds() / 30;
+        var message = BitConverter.GetBytes(counter);
+        if (BitConverter.IsLittleEndian) Array.Reverse(message);
+        var hash = HMACSHA1.HashData(key, message);
+        var offset = hash[^1] & 0x0F;
+        var binary = ((hash[offset] & 0x7F) << 24) | (hash[offset + 1] << 16) | (hash[offset + 2] << 8) | hash[offset + 3];
+        return (binary % 1_000_000).ToString("D6");
+    }
+
+    private static byte[] Base32Decode(string input)
+    {
+        const string alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+        var bits = 0;
+        var value = 0;
+        var output = new List<byte>();
+        foreach (var c in input.TrimEnd('=').ToUpperInvariant())
+        {
+            value = (value << 5) | alphabet.IndexOf(c);
+            bits += 5;
+            if (bits >= 8)
+            {
+                output.Add((byte)(value >> (bits - 8)));
+                bits -= 8;
+            }
+        }
+        return output.ToArray();
+    }
+}

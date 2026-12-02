@@ -1,7 +1,8 @@
 # Local development stack: PostgreSQL + the API.
-#   1. Copy .env.example to .env and set a password in .env (never commit .env)
+#   1. Copy .env.example to .env and fill in the passwords (never commit .env)
 #   2. docker compose up --build
 # API: http://localhost:8080   Postgres: localhost:5432 (bound to this machine only)
+# The web app (npm run dev in Maentl.SPA) proxies /api, /bff, /connect and /hubs to the API.
 name: maentl
 
 services:
@@ -13,10 +14,13 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-maentl}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env (see .env.example)}
       POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
+      # Password of the restricted role the API uses (created by db/init/01-app-role.sh).
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?Set APP_DB_PASSWORD in .env (see .env.example)}
     ports:
       - "127.0.0.1:5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql
+      - ./db/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
       interval: 5s
@@ -35,7 +39,11 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ASPNETCORE_HTTP_PORTS: "8080"
-      ConnectionStrings__DefaultConnection: "Host=db;Port=5432;Database=${POSTGRES_DB:-maentl};Username=${POSTGRES_USER:-maentl};Password=${POSTGRES_PASSWORD}"
+      # Runtime: restricted role, subject to row-level security.
+      ConnectionStrings__DefaultConnection: "Host=db;Port=5432;Database=${POSTGRES_DB:-maentl};Username=maentl_app;Password=${APP_DB_PASSWORD}"
+      # Development only: owner role, used to apply migrations and seed demo data at startup.
+      ConnectionStrings__MigrationConnection: "Host=db;Port=5432;Database=${POSTGRES_DB:-maentl};Username=${POSTGRES_USER:-maentl};Password=${POSTGRES_PASSWORD}"
+      Seed__DemoPassword: ${DEMO_USER_PASSWORD:-}
     ports:
       - "127.0.0.1:8080:8080"
     read_only: true

@@ -1,37 +1,79 @@
-// Session handling through the Backend-for-Frontend (BFF).
-// The browser never sees or stores a token: the BFF keeps tokens server-side and
-// gives the browser only an HttpOnly, Secure, SameSite=Strict session cookie.
-// The /bff/* endpoints are built in Phase 1 week 2 (identity + tenancy).
+// Session handling through the Backend-for-Frontend (BFF) endpoints of the API.
+// The browser never sees or stores a token: it only has an HttpOnly, Secure,
+// SameSite=Strict session cookie that JavaScript cannot read.
+// All calls are same-origin (the Vite dev server proxies /bff to the API).
 
 export interface SessionUser {
   id: string
   name: string
   email: string
   roles: string[]
+  tenantId: string | null
+  /** This session was completed with a second factor. */
+  mfa: boolean
+  /** The account has an authenticator app set up. */
+  mfaEnrolled: boolean
 }
 
-const BFF_BASE = import.meta.env.VITE_BFF_BASE_URL ?? ""
+export type LoginStatus = "signed_in" | "mfa_required" | "mfa_enrollment_required"
 
-/** Starts the login flow; the BFF redirects to the identity server and back. */
-export const login = (returnUrl: string = window.location.pathname): void => {
-  window.location.assign(`${BFF_BASE}/bff/login?returnUrl=${encodeURIComponent(returnUrl)}`)
+export interface MfaSetup {
+  sharedKey: string
+  authenticatorUri: string
 }
 
-/** Ends the session on the server; the BFF clears the cookie. */
-export const logout = (): void => {
-  window.location.assign(`${BFF_BASE}/bff/logout`)
+export class AuthError extends Error {}
+
+async function bff<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const res = await fetch(`/bff${path}`, {
+    ...init,
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json", "X-CSRF": "1", ...init.headers },
+  })
+  if (!res.ok) {
+    let message = `Request failed (${res.status}).`
+    try {
+      const problem = (await res.json()) as { title?: string }
+      if (problem.title) message = problem.title
+    } catch {
+      /* not JSON */
+    }
+    throw new AuthError(message)
+  }
+  return res.status === 204 ? (undefined as T) : ((await res.json()) as T)
 }
+
+const post = <T>(path: string, body?: unknown) =>
+  bff<T>(path, { method: "POST", body: body === undefined ? undefined : JSON.stringify(body) })
+
+export const login = async (email: string, password: string): Promise<LoginStatus> =>
+  (await post<{ status: LoginStatus }>("/login", { email, password })).status
+
+export const loginWithMfaCode = async (code: string): Promise<LoginStatus> =>
+  (await post<{ status: LoginStatus }>("/login/mfa", { code })).status
+
+export const loginWithRecoveryCode = async (code: string): Promise<LoginStatus> =>
+  (await post<{ status: LoginStatus }>("/login/recovery", { code })).status
+
+export const logout = (): Promise<void> => post<void>("/logout")
+
+export const getMfaSetup = (): Promise<MfaSetup> => bff<MfaSetup>("/mfa/setup")
+
+export const enableMfa = async (code: string): Promise<string[]> =>
+  (await post<{ recoveryCodes: string[] }>("/mfa/enable", { code })).recoveryCodes
 
 /** Returns the signed-in user, or null when there is no valid session. */
 export const getSessionUser = async (): Promise<SessionUser | null> => {
   try {
-    const res = await fetch(`${BFF_BASE}/bff/user`, {
-      credentials: "include",
-      headers: { "X-CSRF": "1" },
-    })
-    if (!res.ok) return null
-    return (await res.json()) as SessionUser
+    return await bff<SessionUser>("/user")
   } catch {
     return null
   }
 }
+
+/**
+ * Only same-site paths are allowed as a return target (no "//host" or "https://..."),
+ * so the login page cannot be used as an open redirect.
+ */
+export const safeReturnUrl = (value: string | null): string =>
+  value && value.startsWith("/") && !value.startsWith("//") && !value.startsWith("/\\") ? value : "/documents"

@@ -3,7 +3,7 @@ using System.ComponentModel.DataAnnotations;
 
 namespace Maentl.SQL.Model
 {
-    public class EmailActivity : AuditableEntityBase<Guid>
+    public class EmailActivity : TenantEntityBase<Guid>
     {
         [Required]
         public string MessageId { get; set; } // Unique ID from Graph or Outlook
@@ -22,9 +22,9 @@ namespace Maentl.SQL.Model
 
         public int EstimatedEffortMinutes { get; set; } = 0;
 
-        public string ParsingStrategy { get; set; }
+        public string? ParsingStrategy { get; set; }
 
-        public string Tags { get; set; }
+        public string? Tags { get; set; }
 
         [Required]
         public string UserEmail { get; set; }

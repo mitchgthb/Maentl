@@ -3,12 +3,13 @@
 
 import type { Document, Customer, Project, Work } from "../utils/types"
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:5145/api"
+// Same origin: the dev server (and later the production host) serves /api.
+const API_BASE_URL = "/api"
 
 async function apiRequest<T>(path: string): Promise<T> {
   // The session cookie set by the BFF is sent automatically; no tokens in the browser.
   const res = await fetch(`${API_BASE_URL}${path}`, {
-    credentials: "include",
+    credentials: "same-origin",
     headers: { "Content-Type": "application/json", "X-CSRF": "1" },
   })
   if (!res.ok) {

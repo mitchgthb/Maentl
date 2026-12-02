@@ -1,0 +1,163 @@
+using System.Security.Claims;
+using System.Text.Encodings.Web;
+using Maentl.SQL.Model;
+using Microsoft.AspNetCore.Identity;
+
+namespace Maentl.Auth
+{
+    /// <summary>
+    /// Session endpoints for the web app. The browser only ever holds the HttpOnly session
+    /// cookie; no token reaches JavaScript.
+    /// </summary>
+    public static class BffEndpoints
+    {
+        public sealed record LoginRequest(string Email, string Password);
+        public sealed record CodeRequest(string Code);
+        public sealed record LoginResponse(string Status);
+        public sealed record SessionUser(
+            Guid Id, string Name, string Email, string[] Roles, Guid? TenantId, bool Mfa, bool MfaEnrolled);
+        public sealed record MfaSetupResponse(string SharedKey, string AuthenticatorUri);
+        public sealed record MfaEnabledResponse(string[] RecoveryCodes);
+
+        // Same answer for every failure, so the response does not reveal whether an account exists or is locked.
+        private static IResult SignInFailed() => Results.Problem(
+            title: "Sign-in failed. Check your details or try again later.",
+            statusCode: StatusCodes.Status401Unauthorized);
+
+        public static void MapBffEndpoints(this IEndpointRouteBuilder app)
+        {
+            var bff = app.MapGroup("/bff");
+
+            var login = bff.MapGroup("/login").AllowAnonymous().RequireRateLimiting(RateLimits.Auth);
+            login.MapPost("/", LoginAsync);
+            login.MapPost("/mfa", LoginMfaAsync);
+            login.MapPost("/recovery", LoginRecoveryAsync);
+
+            bff.MapGet("/user", GetUserAsync).AllowAnonymous();
+            bff.MapPost("/logout", LogoutAsync).RequireAuthorization(Policies.Session);
+
+            var mfa = bff.MapGroup("/mfa").RequireAuthorization(Policies.Session).RequireRateLimiting(RateLimits.Auth);
+            mfa.MapGet("/setup", MfaSetupAsync);
+            mfa.MapPost("/enable", MfaEnableAsync);
+        }
+
+        private static async Task<IResult> LoginAsync(LoginRequest body, UserManager<AppUser> users, SignInManager<AppUser> signIn)
+        {
+            if (string.IsNullOrWhiteSpace(body.Email) || string.IsNullOrEmpty(body.Password)) return SignInFailed();
+
+            var user = await users.FindByEmailAsync(body.Email);
+            if (user is null) return SignInFailed();
+
+            var result = await signIn.PasswordSignInAsync(user, body.Password, isPersistent: false, lockoutOnFailure: true);
+            if (result.RequiresTwoFactor) return Results.Ok(new LoginResponse("mfa_required"));
+            // Password-only session: can reach /bff/mfa/* to enrol, nothing else (fallback policy needs amr=mfa).
+            if (result.Succeeded) return Results.Ok(new LoginResponse("mfa_enrollment_required"));
+            return SignInFailed();
+        }
+
+        private static async Task<IResult> LoginMfaAsync(CodeRequest body, SignInManager<AppUser> signIn)
+        {
+            var result = await signIn.TwoFactorAuthenticatorSignInAsync(Clean(body.Code), isPersistent: false, rememberClient: false);
+            return result.Succeeded ? Results.Ok(new LoginResponse("signed_in")) : SignInFailed();
+        }
+
+        private static async Task<IResult> LoginRecoveryAsync(CodeRequest body, SignInManager<AppUser> signIn)
+        {
+            var result = await signIn.TwoFactorRecoveryCodeSignInAsync(Clean(body.Code));
+            return result.Succeeded ? Results.Ok(new LoginResponse("signed_in")) : SignInFailed();
+        }
+
+        private static async Task<IResult> GetUserAsync(HttpContext http, UserManager<AppUser> users)
+        {
+            if (http.User.Identity?.IsAuthenticated != true) return Results.Unauthorized();
+
+            var user = await users.GetUserAsync(http.User);
+            if (user is null) return Results.Unauthorized();
+
+            return Results.Ok(new SessionUser(
+                user.Id,
+                user.DisplayName,
+                user.Email ?? string.Empty,
+                http.User.FindAll(OpenIddict.Abstractions.OpenIddictConstants.Claims.Role).Select(c => c.Value).ToArray(),
+                http.User.GetTenantId(),
+                Mfa: http.User.HasMfa(),
+                MfaEnrolled: user.TwoFactorEnabled));
+        }
+
+        private static async Task<IResult> LogoutAsync(SignInManager<AppUser> signIn)
+        {
+            await signIn.SignOutAsync();
+            return Results.NoContent();
+        }
+
+        private static async Task<IResult> MfaSetupAsync(HttpContext http, UserManager<AppUser> users, UrlEncoder urlEncoder)
+        {
+            var user = await users.GetUserAsync(http.User);
+            if (user is null) return Results.Unauthorized();
+            if (user.TwoFactorEnabled)
+                return Results.Problem(title: "MFA is already set up.", statusCode: StatusCodes.Status409Conflict);
+
+            var key = await users.GetAuthenticatorKeyAsync(user);
+            if (string.IsNullOrEmpty(key))
+            {
+                await users.ResetAuthenticatorKeyAsync(user);
+                key = await users.GetAuthenticatorKeyAsync(user);
+            }
+
+            const string issuer = "TaxFlow";
+            var uri = $"otpauth://totp/{urlEncoder.Encode(issuer)}:{urlEncoder.Encode(user.Email!)}" +
+                      $"?secret={key}&issuer={urlEncoder.Encode(issuer)}&digits=6";
+            return Results.Ok(new MfaSetupResponse(key!, uri));
+        }
+
+        private static async Task<IResult> MfaEnableAsync(
+            CodeRequest body, HttpContext http, UserManager<AppUser> users, SignInManager<AppUser> signIn)
+        {
+            var user = await users.GetUserAsync(http.User);
+            if (user is null) return Results.Unauthorized();
+            if (user.TwoFactorEnabled)
+                return Results.Problem(title: "MFA is already set up.", statusCode: StatusCodes.Status409Conflict);
+
+            var valid = await users.VerifyTwoFactorTokenAsync(
+                user, users.Options.Tokens.AuthenticatorTokenProvider, Clean(body.Code));
+            if (!valid)
+                return Results.Problem(title: "The code is not valid. Check the time on your phone and try again.",
+                    statusCode: StatusCodes.Status400BadRequest);
+
+            await users.SetTwoFactorEnabledAsync(user, true);
+            var codes = await users.GenerateNewTwoFactorRecoveryCodesAsync(user, 10);
+
+            // New session that counts as MFA (also rotates the cookie after the privilege change).
+            await signIn.SignInWithClaimsAsync(user, isPersistent: false, [new Claim(AppClaims.AuthMethod, AppClaims.Mfa)]);
+            return Results.Ok(new MfaEnabledResponse(codes?.ToArray() ?? []));
+        }
+
+        private static string Clean(string? code) => (code ?? string.Empty).Replace(" ", string.Empty).Replace("-", string.Empty);
+    }
+
+    /// <summary>
+    /// CSRF defence on top of SameSite=Strict: every state-changing request must carry
+    /// <c>X-CSRF: 1</c>. A cross-site form cannot set custom headers, and a cross-site
+    /// script cannot either without a CORS preflight that our policy refuses.
+    /// The OpenID Connect endpoints are exempt (native clients post standard forms there).
+    /// </summary>
+    public sealed class CsrfHeaderMiddleware(RequestDelegate next)
+    {
+        public const string HeaderName = "X-CSRF";
+
+        public Task InvokeAsync(HttpContext http)
+        {
+            var method = http.Request.Method;
+            var safe = HttpMethods.IsGet(method) || HttpMethods.IsHead(method) || HttpMethods.IsOptions(method);
+
+            if (!safe && !http.Request.Path.StartsWithSegments("/connect")
+                      && http.Request.Headers[HeaderName] != "1")
+            {
+                http.Response.StatusCode = StatusCodes.Status400BadRequest;
+                return http.Response.WriteAsJsonAsync(new { title = "Missing X-CSRF header." });
+            }
+
+            return next(http);
+        }
+    }
+}

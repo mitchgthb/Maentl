@@ -1,10 +1,12 @@
 ﻿using BL.Interfaces;
 using DTO;
-using Microsoft.AspNetCore.Http;
+using Maentl.Auth;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Maentl.WebApi.Controllers
 {
+    // Users of the caller's own firm only (UserService filters on the tenant).
     [Route("api/[controller]")]
     [ApiController]
     public class UsersController : ControllerBase
@@ -17,17 +19,30 @@ namespace Maentl.WebApi.Controllers
         }
 
         [HttpGet]
-        public async Task<IActionResult> GetAll()
-        {
-            var users = await _userService.GetAllAsync();
-            return Ok(users);
-        }
+        [Authorize(Policy = Policies.Manager)]
+        public async Task<IActionResult> GetAll() => Ok(await _userService.GetAllAsync());
 
         [HttpPost]
-        public async Task<IActionResult> Create(UserDto user)
+        [Authorize(Policy = Policies.FirmAdmin)]
+        public async Task<IActionResult> CreateOrUpdate(UserDto user)
         {
-            await _userService.CreateOrUpdateAsync(user);
-            return Ok();
+            try
+            {
+                return Ok(await _userService.CreateOrUpdateAsync(user));
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+        }
+
+        [HttpPost("{email}/deactivate")]
+        [Authorize(Policy = Policies.FirmAdmin)]
+        public async Task<IActionResult> Deactivate(string email)
+        {
+            if (string.Equals(email, User.GetEmail(), StringComparison.OrdinalIgnoreCase))
+                return BadRequest("You cannot deactivate yourself.");
+            return await _userService.DeactivateAsync(email) ? NoContent() : NotFound();
         }
     }
 }

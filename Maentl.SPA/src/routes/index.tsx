@@ -1,64 +1,62 @@
 import type React from "react"
-import { Routes, Route, Navigate } from "react-router"
+import { Routes, Route, Navigate, Outlet, useLocation } from "react-router"
+import { Loader2 } from "lucide-react"
 import DocumentsView from "@/pages/DocumentsView"
 import CustomersView from "@/pages/CustomersView"
 import ProjectsView from "@/pages/ProjectsView"
 import WorksView from "@/pages/WorksView"
 import LoginView from "@/pages/LoginView"
+import MfaSetupView from "@/pages/MfaSetupView"
+import Sidebar from "@/components/Sidebar"
+import Header from "@/components/Header"
+import { useAuth } from "@/context/AuthContext"
 
-// Protected Route wrapper component.
-// The redirect stays off until the BFF login exists (Phase 1 week 2); then enable:
-//   const { isAuthenticated, loading } = useAuth()
-//   if (!loading && !isAuthenticated) return <Navigate to="/login" replace />
-// This is UX only: the API rejects every unauthenticated request regardless.
-const AuthenticatedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  return <>{children}</>
-}
+// Signed-in pages. This guard is UX only: the API rejects every request without a
+// valid, MFA-verified session regardless of what the browser shows.
+const ProtectedLayout: React.FC = () => {
+  const { isAuthenticated, isFullySignedIn, loading } = useAuth()
+  const location = useLocation()
 
-const AppRoutes: React.FC = () => {
+  if (loading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center">
+        <Loader2 className="h-6 w-6 animate-spin" />
+      </div>
+    )
+  }
+  if (!isAuthenticated) {
+    return <Navigate to={`/login?returnUrl=${encodeURIComponent(location.pathname)}`} replace />
+  }
+  if (!isFullySignedIn) return <Navigate to="/mfa-setup" replace />
+
   return (
-    <Routes>
-      <Route path="/" element={<Navigate to="/documents" replace />} />
-
-      <Route
-        path="/documents"
-        element={
-          <AuthenticatedRoute>
-            <DocumentsView />
-          </AuthenticatedRoute>
-        }
-      />
-
-      <Route
-        path="/customers"
-        element={
-          <AuthenticatedRoute>
-            <CustomersView />
-          </AuthenticatedRoute>
-        }
-      />
-
-      <Route
-        path="/projects"
-        element={
-          <AuthenticatedRoute>
-            <ProjectsView />
-          </AuthenticatedRoute>
-        }
-      />
-
-      <Route
-        path="/works"
-        element={
-          <AuthenticatedRoute>
-            <WorksView />
-          </AuthenticatedRoute>
-        }
-      />
-
-      <Route path="/login" element={<LoginView />} />
-    </Routes>
+    <div className="flex min-h-screen bg-background">
+      <Sidebar />
+      <div className="flex-1 flex flex-col min-h-screen">
+        <Header />
+        <main className="flex-1 p-6">
+          <Outlet />
+        </main>
+      </div>
+    </div>
   )
 }
+
+const AppRoutes: React.FC = () => (
+  <Routes>
+    <Route path="/login" element={<LoginView />} />
+    <Route path="/mfa-setup" element={<MfaSetupView />} />
+
+    <Route element={<ProtectedLayout />}>
+      <Route path="/" element={<Navigate to="/documents" replace />} />
+      <Route path="/documents" element={<DocumentsView />} />
+      <Route path="/customers" element={<CustomersView />} />
+      <Route path="/projects" element={<ProjectsView />} />
+      <Route path="/works" element={<WorksView />} />
+    </Route>
+
+    <Route path="*" element={<Navigate to="/documents" replace />} />
+  </Routes>
+)
 
 export default AppRoutes

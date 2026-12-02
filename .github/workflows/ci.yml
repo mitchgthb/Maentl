@@ -20,9 +20,26 @@ jobs:
     name: Backend (.NET 10)
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # Throwaway database for the integration tests (tenant isolation, RLS, auth).
+    # The password only exists inside this job's network.
+    services:
+      postgres:
+        image: postgres:18.7-alpine
+        env:
+          POSTGRES_USER: ci_owner
+          POSTGRES_PASSWORD: ci_owner_password
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci_owner"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
     env:
       DOTNET_NOLOGO: "true"
       DOTNET_CLI_TELEMETRY_OPTOUT: "true"
+      MAENTL_TEST_PG: "Host=localhost;Port=5432;Database=postgres;Username=ci_owner;Password=ci_owner_password"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -40,8 +57,10 @@ jobs:
       - name: Build
         run: dotnet build Maentl.sln --no-restore -c Release -p:ContinuousIntegrationBuild=true
 
+      # Unit tests plus the cross-tenant / auth integration tests. --fail-skips: if the
+      # database were missing, the integration tests would skip; here that fails the build.
       - name: Test
-        run: dotnet test --solution Maentl.sln --no-build -c Release
+        run: dotnet test --solution Maentl.sln --no-build -c Release --fail-skips on
 
       - name: Vulnerable packages (incl. transitive)
         run: |

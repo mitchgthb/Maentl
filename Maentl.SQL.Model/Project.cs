@@ -3,14 +3,14 @@ using System.ComponentModel.DataAnnotations;
 
 namespace Maentl.SQL.Model
 {
-    public class Project : AuditableEntityBase<int>
+    public class Project : TenantEntityBase<int>
     {
         [Required]
         [MaxLength(200)]
         public string Name { get; set; }
 
         [MaxLength(1000)]
-        public string Description { get; set; }
+        public string? Description { get; set; }
 
         [Required]
         [EmailAddress]

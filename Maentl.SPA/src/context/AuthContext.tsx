@@ -1,12 +1,16 @@
 import { createContext, useContext, type ReactNode } from "react"
-import { useQuery } from "@tanstack/react-query"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { getSessionUser, type SessionUser } from "../services/authService"
 
 // UI convenience only: the server enforces every permission on every request.
 interface AuthContextType {
   isAuthenticated: boolean
+  /** Signed in and the second factor is done: full access. */
+  isFullySignedIn: boolean
   user: SessionUser | null
   loading: boolean
+  /** Re-reads the session after login, MFA setup or logout. */
+  refresh: () => Promise<void>
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined)
@@ -21,11 +25,26 @@ export const useAuth = (): AuthContextType => {
 }
 
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
+  const queryClient = useQueryClient()
   const session = useQuery({ queryKey: ["session"], queryFn: getSessionUser, retry: false })
   const user = session.data ?? null
 
+  const refresh = async () => {
+    // Drop all cached data from the previous session, then load the new one.
+    queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== "session" })
+    await queryClient.invalidateQueries({ queryKey: ["session"] })
+  }
+
   return (
-    <AuthContext.Provider value={{ isAuthenticated: user !== null, user, loading: session.isPending }}>
+    <AuthContext.Provider
+      value={{
+        isAuthenticated: user !== null,
+        isFullySignedIn: user?.mfa === true,
+        user,
+        loading: session.isPending,
+        refresh,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   )

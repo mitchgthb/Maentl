@@ -32,7 +32,7 @@ namespace BL.Services
 
         public async Task<CalendarEventDto?> GetEventByIdAsync(Guid id)
         {
-            var entity = await _db.CalendarEvents.FindAsync(id);
+            var entity = await _db.CalendarEvents.FirstOrDefaultAsync(e => e.Id == id);
             return entity == null ? null : CalendarEventMapper.ToDto(entity);
         }
 
@@ -59,7 +59,7 @@ namespace BL.Services
 
         public async Task<bool> DeleteEventAsync(Guid id)
         {
-            var entity = await _db.CalendarEvents.FindAsync(id);
+            var entity = await _db.CalendarEvents.FirstOrDefaultAsync(e => e.Id == id);
             if (entity == null) return false;
 
             _db.CalendarEvents.Remove(entity);
