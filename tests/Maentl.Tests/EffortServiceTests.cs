@@ -1,86 +1,69 @@
 using BL.Effort;
-using DTO;
 using Enums;
+using Maentl.SQL.Model;
 
 namespace Maentl.Tests;
 
 public class EffortServiceTests
 {
-    private static EffortService CreateService() => new(
-    [
-        new EmailEffortStrategy(),
-        new CalendarEffortStrategy(),
-        new DocumentEffortStrategy(),
-    ]);
+    private static readonly DateTime Start = new(2026, 12, 1, 10, 0, 0, DateTimeKind.Utc);
+
+    private static EffortService CreateService() =>
+        new([new MeasuredEffortStrategy(), new CalendarEffortStrategy(), new MailEffortStrategy()]);
+
+    private static ActivityEvent Activity(ActivitySource source, int? minutes = null, string? title = null) => new()
+    {
+        Source = source,
+        StartedAt = Start,
+        EndedAt = minutes is null ? null : Start.AddMinutes(minutes.Value),
+        Title = title,
+    };
 
     [Theory]
-    [InlineData("Quick question", "client@example.com", EmailEffortStrategy.DefaultMinutes)]
-    [InlineData("Final REPORT due", "client@example.com", EmailEffortStrategy.HeavyMinutes)]
-    [InlineData("Aangifte IB 2025", "client@example.com", EmailEffortStrategy.HeavyMinutes)]
-    [InlineData("Hello", "partner@firm.nl", EmailEffortStrategy.HeavyMinutes)]
-    public void Email_estimate_follows_subject_and_sender(string subject, string sender, double expected)
+    [InlineData("Quick question", MailEffortStrategy.DefaultMinutes)]
+    [InlineData("Final REPORT due", MailEffortStrategy.HeavyMinutes)]
+    [InlineData("Aangifte IB 2025", MailEffortStrategy.HeavyMinutes)]
+    [InlineData("Concept jaarrekening", MailEffortStrategy.HeavyMinutes)]
+    [InlineData(null, MailEffortStrategy.DefaultMinutes)]
+    public void Mail_estimate_follows_subject(string? subject, double expected)
     {
-        var minutes = CreateService().EstimateMinutes(new EmailActivityDto { Subject = subject, Sender = sender });
-
-        Assert.Equal(expected, minutes);
-    }
-
-    [Fact]
-    public void Email_with_missing_fields_gets_default_instead_of_crashing()
-    {
-        var minutes = CreateService().EstimateMinutes(new EmailActivityDto());
-
-        Assert.Equal(EmailEffortStrategy.DefaultMinutes, minutes);
-    }
-
-    [Fact]
-    public void Meeting_takes_exactly_its_scheduled_length()
-    {
-        var start = new DateTime(2026, 12, 1, 10, 0, 0, DateTimeKind.Utc);
-        var meeting = new CalendarEventDto { StartTime = start, EndTime = start.AddMinutes(50), IsPrivate = true };
-
-        Assert.Equal(50, CreateService().EstimateMinutes(meeting));
-    }
-
-    [Fact]
-    public void Meeting_ending_before_it_starts_counts_as_zero()
-    {
-        var start = new DateTime(2026, 12, 1, 10, 0, 0, DateTimeKind.Utc);
-        var meeting = new CalendarEventDto { StartTime = start, EndTime = start.AddMinutes(-30) };
-
-        Assert.Equal(0, CreateService().EstimateMinutes(meeting));
+        Assert.Equal(expected, CreateService().EstimateMinutes(Activity(ActivitySource.Mail, title: subject)));
     }
 
     [Theory]
-    [InlineData("Jaarrapport 2025", 60)]
-    [InlineData("Overeenkomst opdracht", 45)]
-    [InlineData("Factuur december", 20)]
-    [InlineData("Notes", DocumentEffortStrategy.DefaultMinutes)]
-    public void Document_estimate_follows_title(string title, double expected)
+    [InlineData(ActivitySource.Calendar)]
+    [InlineData(ActivitySource.Desktop)]
+    [InlineData(ActivitySource.Browser)]
+    [InlineData(ActivitySource.Call)]
+    [InlineData(ActivitySource.Manual)]
+    public void Measured_sources_take_exactly_their_length(ActivitySource source)
     {
-        Assert.Equal(expected, CreateService().EstimateMinutes(new DocumentDto { Title = title }));
+        Assert.Equal(50, CreateService().EstimateMinutes(Activity(source, minutes: 50)));
     }
 
     [Fact]
-    public void Unknown_activity_type_is_rejected()
+    public void Activity_ending_before_it_starts_counts_as_zero()
     {
-        Assert.Throws<NotSupportedException>(() => CreateService().EstimateMinutes("not an activity"));
+        Assert.Equal(0, CreateService().EstimateMinutes(Activity(ActivitySource.Desktop, minutes: -30)));
     }
 
     [Fact]
-    public void Two_strategies_for_the_same_type_are_rejected()
+    public void Activity_without_end_counts_as_zero()
+    {
+        Assert.Equal(0, CreateService().EstimateMinutes(Activity(ActivitySource.Browser)));
+    }
+
+    [Fact]
+    public void Source_without_strategy_is_rejected()
+    {
+        var service = new EffortService([new MailEffortStrategy()]);
+        Assert.Throws<NotSupportedException>(() => service.EstimateMinutes(Activity(ActivitySource.Desktop, 10)));
+    }
+
+    [Fact]
+    public void Two_strategies_for_the_same_source_are_rejected()
     {
         Assert.Throws<InvalidOperationException>(() =>
-            new EffortService([new EmailEffortStrategy(), new EmailEffortStrategy()]));
-    }
-
-    [Theory]
-    [InlineData(WorkSource.Email, EffortMethod.EmailEstimation)]
-    [InlineData(WorkSource.Calendar, EffortMethod.CalendarParser)]
-    [InlineData(WorkSource.Document, EffortMethod.FileCheckIn)]
-    [InlineData(WorkSource.Verbal, EffortMethod.Manual)]
-    public void Method_matches_source(WorkSource source, EffortMethod expected)
-    {
-        Assert.Equal(expected, CreateService().MethodFor(source));
+            new EffortService([new MailEffortStrategy(), new MailEffortStrategy()]));
     }
 }

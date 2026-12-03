@@ -72,7 +72,11 @@ namespace Maentl.Auth
 
         public Guid? TenantId => User?.GetTenantId();
 
+        public Guid? UserId => Guid.TryParse(User?.FindFirstValue(Claims.Subject), out var id) ? id : null;
+
         public string? UserEmail => User?.FindFirstValue(Claims.Email);
+
+        public string? IpAddress => accessor.HttpContext?.Connection.RemoteIpAddress?.ToString();
     }
 
     /// <summary>Adds tenant, role and display name to the session cookie and tokens.</summary>

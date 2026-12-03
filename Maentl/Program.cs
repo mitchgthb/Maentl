@@ -1,16 +1,16 @@
+using System.Text.Json.Serialization;
+using BL.Clients;
 using BL.Effort;
+using BL.Import;
 using BL.Interfaces;
-using BL.Observers;
 using BL.Services;
+using BL.Work;
 using Maentl.Auth;
 using Maentl.Data;
 using Maentl.Hubs;
-using Maentl.SQL.Model;
+using Maentl.Infrastructure;
 using Maentl.SQL.Repository;
-using Maentl.SQL.Repository.Interface;
 using Maentl.SQL.Repository.Tenancy;
-using Maentl.SQL.Repository.WorkEntries;
-using Maentl.WebApi.Observers;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -18,7 +18,12 @@ var builder = WebApplication.CreateBuilder(args);
 // The app connects as the restricted role (maentl_app): no DDL, subject to row-level security.
 // Connection strings come from user-secrets (local) or the environment (Docker, hosting),
 // never from appsettings.json. Fail at startup rather than at the first query.
-var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
+// The build also runs this file to write the OpenAPI document (GetDocument.Insider); it never
+// connects to a database, so a placeholder connection string is enough there.
+var generatingOpenApi = BuildTime.GeneratingOpenApi;
+var connectionString = generatingOpenApi
+    ? "Host=localhost;Database=openapi"
+    : builder.Configuration.GetConnectionString("DefaultConnection");
 if (string.IsNullOrWhiteSpace(connectionString))
 {
     throw new InvalidOperationException(
@@ -47,39 +52,60 @@ builder.Services.AddAppAuth(builder.Environment, builder.Configuration);
 
 // Business logic
 builder.Services.AddScoped<IUserService, UserService>();
-builder.Services.AddScoped<IWorkEntryService, WorkEntryService>();
-builder.Services.AddScoped<IDocumentService, DocumentService>();
-builder.Services.AddScoped<IProjectService, ProjectService>();
-builder.Services.AddScoped<ICalendarService, CalendarService>();
-builder.Services.AddScoped<IEmailActivityService, EmailActivityService>();
+builder.Services.AddScoped<IClientService, ClientService>();
+builder.Services.AddScoped<IClientImportService, ClientImportService>();
+builder.Services.AddScoped<IServiceTypeService, ServiceTypeService>();
+builder.Services.AddScoped<IDossierService, DossierService>();
+builder.Services.AddScoped<IActivityService, ActivityService>();
+builder.Services.AddScoped<ISuggestionService, SuggestionService>();
+builder.Services.AddScoped<ITimeEntryService, TimeEntryService>();
+builder.Services.AddScoped<IAuditService, AuditService>();
 
-// Effort estimation: one service, one strategy per activity type
-builder.Services.AddSingleton<IEffortStrategy, EmailEffortStrategy>();
+// Effort estimation: one service, one strategy per capture source
+builder.Services.AddSingleton<IEffortStrategy, MeasuredEffortStrategy>();
 builder.Services.AddSingleton<IEffortStrategy, CalendarEffortStrategy>();
-builder.Services.AddSingleton<IEffortStrategy, DocumentEffortStrategy>();
+builder.Services.AddSingleton<IEffortStrategy, MailEffortStrategy>();
 builder.Services.AddSingleton<IEffortService, EffortService>();
 
-// Repositories
-builder.Services.AddScoped<IWorkEntryRepository, WorkEntryRepository>();
-builder.Services.AddScoped<IRepository<Document, Guid>, Repository<Document, Guid>>();
-builder.Services.AddScoped<IRepository<Project, int>, Repository<Project, int>>();
-builder.Services.AddScoped<IRepository<WorkEntry, int>, Repository<WorkEntry, int>>();
-
-// Real-time notifications, per tenant
-builder.Services.AddScoped<IWorkObserver, SignalRWorkObserver>();
-builder.Services.AddScoped<WorkObserverHubBridge>();
+// Real-time notifications, per tenant (used by the timesheet inbox in week 5)
 builder.Services.AddSignalR();
 
-builder.Services.AddControllers();
-builder.Services.AddOpenApi();
+// Errors: business rules and database refusals become problem responses, never stack traces.
+builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<AppExceptionHandler>();
+
+// Enums travel as names ("Hourly", "Draft"), in the API and in the generated client.
+// JSON only: one content type per response, in the API and in the generated client.
+builder.Services.AddControllers(o => o.Filters.Add(new Microsoft.AspNetCore.Mvc.ProducesAttribute("application/json")))
+    .AddJsonOptions(o =>
+    {
+        o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
+        o.JsonSerializerOptions.NumberHandling = JsonNumberHandling.Strict; // numbers are numbers, not "12"
+    });
+builder.Services.ConfigureHttpJsonOptions(o =>
+{
+    o.SerializerOptions.Converters.Add(new JsonStringEnumConverter());
+    o.SerializerOptions.NumberHandling = JsonNumberHandling.Strict;
+});
+builder.Services.AddOpenApi(o => o.AddDocumentTransformer((doc, _, _) =>
+{
+    doc.Info.Title = "TaxFlow API";
+    doc.Info.Version = "v1";
+    doc.Servers = [];
+    return Task.CompletedTask;
+}));
 
 var app = builder.Build();
 
-if (app.Environment.IsDevelopment())
+if (generatingOpenApi)
+{
+    // Writing the OpenAPI document at build time: no database work.
+}
+else if (app.Environment.IsDevelopment())
 {
     // Migrations and demo data. Other environments run migrations as a separate, reviewed step.
     await DevSeeder.RunAsync(app);
-    app.MapOpenApi().AllowAnonymous(); // /openapi/v1.json, source for the generated TypeScript client
+    app.MapOpenApi().AllowAnonymous(); // /openapi/v1.json, also written at build time for the generated client
 }
 else
 {
@@ -87,7 +113,8 @@ else
     await OpenIddictSetup.RegisterClientsAsync(scope.ServiceProvider, app.Configuration);
 }
 
-// Order matters: CORS, CSRF check, rate limits, authentication, authorization, endpoints.
+// Order matters: errors, CORS, CSRF check, rate limits, authentication, authorization, endpoints.
+app.UseExceptionHandler();
 app.UseCors();
 app.UseMiddleware<CsrfHeaderMiddleware>();
 app.UseRateLimiter();

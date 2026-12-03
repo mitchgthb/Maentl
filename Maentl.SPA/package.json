@@ -11,9 +11,12 @@
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "audit": "npm audit --audit-level=high"
+    "audit": "npm audit --audit-level=high",
+    "api:generate": "dotnet build ../Maentl/Maentl.WebApi.csproj -p:GenerateOpenApi=true && orval",
+    "api:client": "orval"
   },
   "dependencies": {
+    "@hookform/resolvers": "7.0.9",
     "@radix-ui/react-slot": "1.5.0",
     "@tanstack/react-query": "5.108.4",
     "class-variance-authority": "0.7.1",
@@ -21,8 +24,10 @@
     "lucide-react": "1.86.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "react-hook-form": "7.92.0",
     "react-router": "8.5.3",
-    "tailwind-merge": "3.7.3"
+    "tailwind-merge": "3.7.3",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
@@ -35,6 +40,7 @@
     "eslint-plugin-react-hooks": "7.1.1",
     "eslint-plugin-react-refresh": "0.5.8",
     "globals": "17.15.0",
+    "orval": "8.49.0",
     "tailwindcss": "4.3.5",
     "typescript": "6.0.3",
     "typescript-eslint": "8.74.0",

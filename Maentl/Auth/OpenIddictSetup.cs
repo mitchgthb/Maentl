@@ -24,7 +24,8 @@ namespace Maentl.Auth
         public const string DesktopClientId = "maentl-desktop";
 
         /// <summary>Environments where throwaway signing keys and plain HTTP are acceptable.</summary>
-        public static bool IsLocal(IWebHostEnvironment env) => env.IsDevelopment() || env.IsEnvironment("Testing");
+        public static bool IsLocal(IWebHostEnvironment env) =>
+            env.IsDevelopment() || env.IsEnvironment("Testing") || Maentl.Infrastructure.BuildTime.GeneratingOpenApi;
 
         public static IServiceCollection AddOpenIddictServer(this IServiceCollection services, IWebHostEnvironment env, IConfiguration config)
         {
@@ -109,8 +110,8 @@ namespace Maentl.Auth
 
         public static void MapOpenIddictEndpoints(this IEndpointRouteBuilder app)
         {
-            app.MapMethods("/connect/authorize", [HttpMethods.Get, HttpMethods.Post], AuthorizeAsync).AllowAnonymous();
-            app.MapPost("/connect/token", TokenAsync).AllowAnonymous().RequireRateLimiting(RateLimits.Auth);
+            app.MapMethods("/connect/authorize", [HttpMethods.Get, HttpMethods.Post], AuthorizeAsync).AllowAnonymous().ExcludeFromDescription();
+            app.MapPost("/connect/token", TokenAsync).AllowAnonymous().RequireRateLimiting(RateLimits.Auth).ExcludeFromDescription();
         }
 
         // The user signs in through the web app (password + MFA); the cookie then authorizes the native client.
@@ -152,7 +153,7 @@ namespace Maentl.Auth
                 return Forbid(Errors.InvalidGrant, "The token is no longer valid.");
             }
 
-            var principal = await CreateTokenPrincipalAsync(signIn, user, result.Principal.GetScopes());
+            var principal = await CreateTokenPrincipalAsync(signIn, user, result.Principal!.GetScopes());
             return Results.SignIn(principal, authenticationScheme: OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
         }
 

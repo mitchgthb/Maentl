@@ -1,0 +1,161 @@
+using BL.Work;
+using DTO;
+using Enums;
+using Maentl.Auth;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace Maentl.WebApi.Controllers
+{
+    /// <summary>The service catalogue: everyone reads, managers change.</summary>
+    [Route("api/service-types")]
+    [ApiController]
+    public sealed class ServiceTypesController(IServiceTypeService serviceTypes) : ControllerBase
+    {
+        [HttpGet(Name = "listServiceTypes")]
+        public async Task<ActionResult<IReadOnlyList<ServiceTypeResponse>>> List([FromQuery] bool includeInactive = false) =>
+            Ok(await serviceTypes.ListAsync(includeInactive));
+
+        [HttpPost(Name = "createServiceType")]
+        [Authorize(Policy = Policies.Manager)]
+        public async Task<ActionResult<ServiceTypeResponse>> Create(ServiceTypeRequest request) =>
+            StatusCode(StatusCodes.Status201Created, await serviceTypes.CreateAsync(request));
+
+        [HttpPut("{id:guid}", Name = "updateServiceType")]
+        [Authorize(Policy = Policies.Manager)]
+        public async Task<ActionResult<ServiceTypeResponse>> Update(Guid id, ServiceTypeRequest request) =>
+            Ok(await serviceTypes.UpdateAsync(id, request));
+    }
+
+    /// <summary>Dossiers: everyone reads and moves the status along; managers create and change them.</summary>
+    [Route("api/dossiers")]
+    [ApiController]
+    public sealed class DossiersController(IDossierService dossiers) : ControllerBase
+    {
+        [HttpGet(Name = "listDossiers")]
+        public async Task<ActionResult<IReadOnlyList<DossierResponse>>> List(
+            [FromQuery] Guid? clientId, [FromQuery] int? taxYear, [FromQuery] DossierStatus? status) =>
+            Ok(await dossiers.ListAsync(clientId, taxYear, status));
+
+        [HttpGet("{id:guid}", Name = "getDossier")]
+        public async Task<ActionResult<DossierResponse>> Get(Guid id) => Ok(await dossiers.GetAsync(id));
+
+        [HttpPost(Name = "createDossier")]
+        [Authorize(Policy = Policies.Manager)]
+        public async Task<ActionResult<DossierResponse>> Create(DossierRequest request)
+        {
+            var created = await dossiers.CreateAsync(request);
+            return CreatedAtRoute("getDossier", new { id = created.Id }, created);
+        }
+
+        [HttpPut("{id:guid}", Name = "updateDossier")]
+        [Authorize(Policy = Policies.Manager)]
+        public async Task<ActionResult<DossierResponse>> Update(Guid id, DossierRequest request) =>
+            Ok(await dossiers.UpdateAsync(id, request));
+
+        [HttpPatch("{id:guid}/status", Name = "setDossierStatus")]
+        public async Task<ActionResult<DossierResponse>> SetStatus(Guid id, DossierStatusRequest request) =>
+            Ok(await dossiers.SetStatusAsync(id, request.Status));
+    }
+
+    /// <summary>
+    /// Captured activity. Personal: only the employee it belongs to can send, read or delete it.
+    /// The desktop agent and browser extension post batches here with their bearer token.
+    /// </summary>
+    [Route("api/activities")]
+    [ApiController]
+    public sealed class ActivitiesController(IActivityService activities) : ControllerBase
+    {
+        [HttpPost(Name = "ingestActivities")]
+        [RequestSizeLimit(1024 * 1024)]
+        public async Task<ActionResult<ActivityBatchResult>> Ingest(ActivityBatchRequest request) =>
+            Ok(await activities.IngestAsync(request, deviceId: null)); // device credential: week 4
+
+        [HttpGet(Name = "listMyActivities")]
+        public async Task<ActionResult<IReadOnlyList<ActivityResponse>>> ListMine([FromQuery] DateTime from, [FromQuery] DateTime to) =>
+            Ok(await activities.ListMineAsync(from.ToUniversalTime(), to.ToUniversalTime()));
+
+        [HttpDelete("{id:guid}", Name = "deleteMyActivity")]
+        public async Task<IActionResult> DeleteMine(Guid id)
+        {
+            await activities.DeleteMineAsync(id);
+            return NoContent();
+        }
+    }
+
+    [Route("api/suggestions")]
+    [ApiController]
+    public sealed class SuggestionsController(ISuggestionService suggestions) : ControllerBase
+    {
+        [HttpGet(Name = "listMySuggestions")]
+        public async Task<ActionResult<IReadOnlyList<SuggestionResponse>>> ListMine([FromQuery] SuggestionStatus? status) =>
+            Ok(await suggestions.ListMineAsync(status));
+
+        [HttpPost("{id:guid}/reject", Name = "rejectSuggestion")]
+        public async Task<IActionResult> Reject(Guid id)
+        {
+            await suggestions.RejectAsync(id);
+            return NoContent();
+        }
+    }
+
+    /// <summary>
+    /// Time entries: employees manage their own drafts and confirm them; managers read the
+    /// firm's entries and approve other people's confirmed time (never their own).
+    /// </summary>
+    [Route("api/time-entries")]
+    [ApiController]
+    public sealed class TimeEntriesController(ITimeEntryService entries) : ControllerBase
+    {
+        [HttpGet(Name = "listMyTimeEntries")]
+        public async Task<ActionResult<IReadOnlyList<TimeEntryResponse>>> ListMine([FromQuery] DateOnly from, [FromQuery] DateOnly to) =>
+            Ok(await entries.ListMineAsync(from, to));
+
+        [HttpGet("firm", Name = "listFirmTimeEntries")]
+        [Authorize(Policy = Policies.Manager)]
+        public async Task<ActionResult<IReadOnlyList<TimeEntryResponse>>> ListFirm(
+            [FromQuery] DateOnly from, [FromQuery] DateOnly to, [FromQuery] Guid? userId) =>
+            Ok(await entries.ListFirmAsync(from, to, userId));
+
+        [HttpGet("{id:guid}", Name = "getTimeEntry")]
+        public async Task<ActionResult<TimeEntryResponse>> Get(Guid id) =>
+            Ok(await entries.GetAsync(id, canSeeFirm: User.IsManagerOrAbove()));
+
+        [HttpPost(Name = "createTimeEntry")]
+        public async Task<ActionResult<TimeEntryResponse>> Create(TimeEntryRequest request)
+        {
+            var created = await entries.CreateAsync(request);
+            return CreatedAtRoute("getTimeEntry", new { id = created.Id }, created);
+        }
+
+        [HttpPut("{id:guid}", Name = "updateTimeEntry")]
+        public async Task<ActionResult<TimeEntryResponse>> Update(Guid id, TimeEntryRequest request) =>
+            Ok(await entries.UpdateAsync(id, request));
+
+        [HttpPost("{id:guid}/confirm", Name = "confirmTimeEntry")]
+        public async Task<ActionResult<TimeEntryResponse>> Confirm(Guid id) => Ok(await entries.ConfirmAsync(id));
+
+        [HttpPost("{id:guid}/approve", Name = "approveTimeEntry")]
+        [Authorize(Policy = Policies.Manager)]
+        public async Task<ActionResult<TimeEntryResponse>> Approve(Guid id) => Ok(await entries.ApproveAsync(id));
+
+        [HttpDelete("{id:guid}", Name = "deleteTimeEntry")]
+        public async Task<IActionResult> Delete(Guid id)
+        {
+            await entries.DeleteAsync(id);
+            return NoContent();
+        }
+    }
+
+    /// <summary>The append-only change log, for firm admins.</summary>
+    [Route("api/audit")]
+    [ApiController]
+    [Authorize(Policy = Policies.FirmAdmin)]
+    public sealed class AuditController(IAuditService audit) : ControllerBase
+    {
+        [HttpGet(Name = "listAuditEvents")]
+        public async Task<ActionResult<IReadOnlyList<AuditEventResponse>>> List(
+            [FromQuery] string? entityType, [FromQuery] string? entityId, [FromQuery] int take = 100) =>
+            Ok(await audit.ListAsync(entityType, entityId, take));
+    }
+}

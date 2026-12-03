@@ -8,8 +8,9 @@ namespace Maentl.Data
 {
     /// <summary>
     /// Development only: applies migrations with the owner connection and creates two demo
-    /// firms, so tenant isolation can be tried by hand. Demo users are created only when
-    /// Seed:DemoPassword is configured (user-secrets or .env), never with a password in code.
+    /// firms with a service catalogue, clients and dossiers, so tenant isolation and the
+    /// screens can be tried by hand. Demo users are created only when Seed:DemoPassword is
+    /// configured (user-secrets or .env), never with a password in code.
     /// </summary>
     public static class DevSeeder
     {
@@ -34,21 +35,26 @@ namespace Maentl.Data
                     owner.Tenants.AddRange(
                         new Tenant { Id = FirmA, Name = "Demo Firm A" },
                         new Tenant { Id = FirmB, Name = "Demo Firm B" });
-
-                    owner.Projects.AddRange(
-                        new Project { TenantId = FirmA, Name = "IB-aangifte 2025 Jansen", OwnerEmail = "bob@firm-a.example", Status = ProjectStatus.Active, Deadline = DateTime.UtcNow.AddDays(30), CreatedBy = "seed" },
-                        new Project { TenantId = FirmB, Name = "Jaarrekening 2025 Bakker BV", OwnerEmail = "carol@firm-b.example", Status = ProjectStatus.Active, Deadline = DateTime.UtcNow.AddDays(45), CreatedBy = "seed" });
-
-                    owner.CalendarEvents.Add(new CalendarEvent
-                    {
-                        TenantId = FirmA, Subject = "Kick-off Jansen", Location = "Teams",
-                        StartTime = DateTime.UtcNow.AddDays(-1).AddHours(10), EndTime = DateTime.UtcNow.AddDays(-1).AddHours(11),
-                        OrganizerEmail = "bob@firm-a.example", AttendeeEmail = "alice@firm-a.example", UserEmail = "alice@firm-a.example",
-                        SourceSystem = SourceSystem.Outlook, CreatedBy = "seed",
-                    });
-
                     await owner.SaveChangesAsync();
                 }
+
+                // Per firm, so an existing dev database gets the catalogue after a schema change too.
+                var seeded = await owner.ServiceTypes.IgnoreQueryFilters().Select(s => s.TenantId).Distinct().ToListAsync();
+                var firms = await owner.Tenants.Select(t => t.Id).ToListAsync();
+                if (firms.Contains(FirmA) && !seeded.Contains(FirmA))
+                    SeedFirm(owner, FirmA,
+                    [
+                        ("1001", "Jansen Installatietechniek BV", "12345678", "jansen-installatie.nl"),
+                        ("1002", "Bakkerij De Vries VOF", "23456789", "bakkerijdevries.nl"),
+                        ("1003", "P. de Boer (particulier)", null, null),
+                    ]);
+                if (firms.Contains(FirmB) && !seeded.Contains(FirmB))
+                    SeedFirm(owner, FirmB,
+                    [
+                        ("B-200", "Bakker Holding BV", "34567890", "bakkerholding.nl"),
+                        ("B-201", "Visser Transport BV", "45678901", "vissertransport.nl"),
+                    ]);
+                await owner.SaveChangesAsync();
             }
 
             using var scope = app.Services.CreateScope();
@@ -76,6 +82,50 @@ namespace Maentl.Data
                     password);
                 if (!result.Succeeded)
                     throw new InvalidOperationException($"Seeding {email} failed: {string.Join("; ", result.Errors.Select(e => e.Description))}");
+            }
+        }
+
+        // A typical Dutch tax firm catalogue: standard time and fee per recurring task.
+        private static void SeedFirm(MaentlDbContext db, Guid tenant, (string Number, string Name, string? Kvk, string? Domain)[] clients)
+        {
+            ServiceType Service(string name, int minutes, ChargeBasis basis, decimal? rate, decimal? fee) => new()
+            {
+                TenantId = tenant, Name = name, StandardMinutes = minutes, ChargeBasis = basis,
+                HourlyRate = rate, FixedFee = fee, CreatedBy = "seed",
+            };
+
+            var ib = Service("IB-aangifte", 120, ChargeBasis.Standard, 125, 275);
+            var vaVa = Service("Voorlopige aanslag", 30, ChargeBasis.Standard, 125, null); // 30 min × €125 = €62.50
+            var btw = Service("Btw-aangifte (kwartaal)", 60, ChargeBasis.Standard, 125, 150);
+            var jaarrekening = Service("Jaarrekening", 600, ChargeBasis.Hourly, 125, null);
+            var vpb = Service("Vpb-aangifte", 240, ChargeBasis.Standard, 125, 650);
+            var advies = Service("Adviesgesprek", 60, ChargeBasis.Hourly, 140, null);
+            db.ServiceTypes.AddRange(ib, vaVa, btw, jaarrekening, vpb, advies);
+
+            foreach (var (number, name, kvk, domain) in clients)
+            {
+                var client = new Client
+                {
+                    TenantId = tenant, ClientNumber = number, Name = name, KvkNumber = kvk, CreatedBy = "seed",
+                    EmailDomains = domain is null ? [] : [domain],
+                };
+                db.Clients.Add(client);
+
+                var business = kvk is not null;
+                db.Dossiers.AddRange(
+                    new Dossier
+                    {
+                        TenantId = tenant, Client = client, ServiceType = business ? jaarrekening : ib, TaxYear = 2025,
+                        Deadline = new DateOnly(2026, business ? 12 : 5, business ? 31 : 1),
+                        ChargeBasis = business ? ChargeBasis.Hourly : ChargeBasis.Standard,
+                        Status = DossierStatus.InProgress, CreatedBy = "seed",
+                    },
+                    new Dossier
+                    {
+                        TenantId = tenant, Client = client, ServiceType = business ? btw : vaVa, TaxYear = 2026,
+                        Deadline = new DateOnly(2027, 1, 31), ChargeBasis = ChargeBasis.Standard,
+                        Status = DossierStatus.WaitingForDocuments, CreatedBy = "seed",
+                    });
             }
         }
     }

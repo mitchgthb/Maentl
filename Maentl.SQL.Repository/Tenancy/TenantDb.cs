@@ -9,8 +9,13 @@ namespace Maentl.SQL.Repository.Tenancy
     {
         Guid? TenantId { get; }
 
-        /// <summary>Email of the signed-in user; written to CreatedBy/ModifiedBy.</summary>
+        Guid? UserId { get; }
+
+        /// <summary>Email of the signed-in user; written to CreatedBy/ModifiedBy and the audit log.</summary>
         string? UserEmail { get; }
+
+        /// <summary>Client IP for the audit log.</summary>
+        string? IpAddress { get; }
     }
 
     /// <summary>

@@ -76,4 +76,4 @@ export const getSessionUser = async (): Promise<SessionUser | null> => {
  * so the login page cannot be used as an open redirect.
  */
 export const safeReturnUrl = (value: string | null): string =>
-  value && value.startsWith("/") && !value.startsWith("//") && !value.startsWith("/\\") ? value : "/documents"
+  value && value.startsWith("/") && !value.startsWith("//") && !value.startsWith("/\\") ? value : "/time"

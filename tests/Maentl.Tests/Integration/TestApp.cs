@@ -38,8 +38,8 @@ public sealed class TestApp : IAsyncLifetime
     public const string DaveA = "dave@a.test";        // consultant, firm A, no MFA yet
     public const string LockA = "lock@a.test";        // for the lockout test
 
-    public const string ProjectA = "Project of firm A";
-    public const string ProjectB = "Project of firm B";
+    public const string ClientNameA = "Jansen BV (firm A)";
+    public const string ClientNameB = "Bakker BV (firm B)";
 
     private string? _database;
     private string? _ownerAdmin;
@@ -48,8 +48,15 @@ public sealed class TestApp : IAsyncLifetime
     public bool Available { get; private set; }
     public string OwnerConnection { get; private set; } = "";
     public string AppConnection { get; private set; } = "";
-    public int ProjectBId { get; private set; }
-    public Guid AliceEventId { get; private set; }
+    public Guid ClientAId { get; private set; }
+    public Guid ClientBId { get; private set; }
+    public Guid ServiceTypeAId { get; private set; }
+    public Guid ServiceTypeBId { get; private set; }
+    public Guid DossierAId { get; private set; }
+    public Guid DossierBId { get; private set; }
+
+    /// <summary>Firm A's fixed-fee service: €275 for a return, whatever the actual minutes.</summary>
+    public const decimal FixedFeeA = 275m;
 
     public WebApplicationFactory<Program> Factory => _factory ?? throw new InvalidOperationException("Not started.");
 
@@ -85,18 +92,23 @@ public sealed class TestApp : IAsyncLifetime
         {
             await db.Database.MigrateAsync();
             db.Tenants.AddRange(new Tenant { Id = FirmA, Name = "Firm A" }, new Tenant { Id = FirmB, Name = "Firm B" });
-            db.Projects.Add(new Project { TenantId = FirmA, Name = ProjectA, OwnerEmail = BobA, CreatedBy = "seed" });
-            var projectB = new Project { TenantId = FirmB, Name = ProjectB, OwnerEmail = CarolB, CreatedBy = "seed" };
-            db.Projects.Add(projectB);
-            var aliceEvent = new CalendarEvent
-            {
-                TenantId = FirmA, Subject = "Alice's meeting", UserEmail = AliceA, CreatedBy = "seed",
-                StartTime = DateTime.UtcNow, EndTime = DateTime.UtcNow.AddHours(1), SourceSystem = SourceSystem.Outlook,
-            };
-            db.CalendarEvents.Add(aliceEvent);
             await db.SaveChangesAsync();
-            ProjectBId = projectB.Id;
-            AliceEventId = aliceEvent.Id;
+
+            var serviceA = new ServiceType { TenantId = FirmA, Name = "IB-aangifte", StandardMinutes = 120, ChargeBasis = ChargeBasis.Standard, FixedFee = FixedFeeA, HourlyRate = 125, CreatedBy = "seed" };
+            var serviceB = new ServiceType { TenantId = FirmB, Name = "IB-aangifte", StandardMinutes = 120, ChargeBasis = ChargeBasis.Standard, FixedFee = 300, CreatedBy = "seed" };
+            var clientA = new Client { TenantId = FirmA, ClientNumber = "1001", Name = ClientNameA, EmailDomains = ["jansen.test"], CreatedBy = "seed" };
+            var clientB = new Client { TenantId = FirmB, ClientNumber = "1001", Name = ClientNameB, EmailDomains = ["bakker.test"], CreatedBy = "seed" };
+            var dossierA = new Dossier { TenantId = FirmA, Client = clientA, ServiceType = serviceA, TaxYear = 2025, CreatedBy = "seed" };
+            var dossierB = new Dossier { TenantId = FirmB, Client = clientB, ServiceType = serviceB, TaxYear = 2025, CreatedBy = "seed" };
+            db.AddRange(serviceA, serviceB, clientA, clientB, dossierA, dossierB);
+            await db.SaveChangesAsync();
+
+            ClientAId = clientA.Id;
+            ClientBId = clientB.Id;
+            ServiceTypeAId = serviceA.Id;
+            ServiceTypeBId = serviceB.Id;
+            DossierAId = dossierA.Id;
+            DossierBId = dossierB.Id;
         }
 
         _factory = new WebApplicationFactory<Program>().WithWebHostBuilder(b =>

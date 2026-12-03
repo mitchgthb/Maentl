@@ -52,8 +52,47 @@ dotnet run --project Maentl
 - **Tenant isolation**: every business table has `TenantId`; EF Core query filters add it to every
   query, and PostgreSQL row-level security enforces it again underneath. The API connects as the
   restricted role `maentl_app`, which cannot bypass RLS or change the schema.
-- **Authorization**: deny by default (signed in + MFA + tenant). Managers approve time and manage
-  projects; firm admins manage users. Personal data (calendar, mail, own time) only for its owner.
+- **Cross-firm links**: foreign keys include `TenantId` (`(TenantId, Id)`), so even the database owner
+  cannot attach firm A's time to firm B's dossier.
+- **Authorization**: deny by default (signed in + MFA + tenant). Managers (Manager, Partner, Admin)
+  manage clients, services and dossiers and approve time; firm admins manage users and read the audit
+  log. Activity, suggestions and own time are visible only to their owner.
+- **Integrity**: amounts are always worked out on the server. Confirmed time cannot be changed or
+  deleted, and `AuditEvents` is append-only. Both rules are enforced by database triggers, not only by
+  the API.
+
+## Domain
+
+| Concept | What it is |
+| --- | --- |
+| Client | Client number, name, KvK, VAT, mail domains, folder patterns, contacts |
+| Service | Catalogue item with standard time and hourly rate or fixed fee (charge basis Standard or Hourly) |
+| Dossier | One client + service + tax year, with deadline and status |
+| Activity event | Raw signal from the desktop app, extension, mail or calendar (personal) |
+| Suggestion | Proposed time and charge built from activity; the user accepts or rejects it, nothing is submitted automatically |
+| Time entry | Draft → Confirmed (final) → Approved by a manager → Exported |
+| Audit event | Who changed what, with before and after values |
+
+### Client import
+
+Managers can import clients from CSV (`;` or `,`, UTF-8 or Latin-1) or Excel `.xlsx` on the
+Clients page. The template is at `/api/clients/import/template`. One row per contact; rows with
+the same client number are merged. The file is always checked first (dry run) and the result is shown
+per row before anything is saved. The import adds and updates; it never deletes. BSN columns are ignored,
+and rows that contain a BSN are refused.
+
+## API contract and web client
+
+The API's OpenAPI document is generated at build time, and the web app's typed client is generated
+from it with [Orval](https://orval.dev): TanStack Query hooks plus Zod schemas with the server's
+validation rules. Both are committed; never edit `src/api/generated` by hand.
+
+```powershell
+cd Maentl.SPA; npm run api:generate   # builds the API with -p:GenerateOpenApi=true, then runs Orval
+```
+
+After changing a controller or a DTO, run it and commit the changes in `Maentl.SPA/openapi` and
+`Maentl.SPA/src/api/generated`. CI regenerates both and fails if they differ.
 
 ## Secrets
 
@@ -72,6 +111,7 @@ $env:MAENTL_TEST_PG = "Host=localhost;Port=5432;Database=postgres;Username=maent
 dotnet test --solution Maentl.sln
 dotnet tool restore; dotnet ef migrations has-pending-model-changes --project Maentl.SQL.Repository --startup-project Maentl
 cd Maentl.SPA; npm ci; npm audit --audit-level=high; npm run lint; npm run build
+npm run api:generate; git diff --exit-code -- openapi src/api/generated   # contract is current
 ```
 
 ## Database migrations

@@ -1,10 +1,12 @@
 ﻿using System.Linq.Expressions;
+using System.Text.Json;
 using Maentl.SQL.Model;
 using Maentl.SQL.Repository.Tenancy;
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 
 namespace Maentl.SQL.Repository
 {
@@ -25,16 +27,22 @@ namespace Maentl.SQL.Repository
         private Guid FilterTenantId => CurrentTenantId ?? Guid.Empty;
 
         public DbSet<Tenant> Tenants => Set<Tenant>();
-        public DbSet<WorkEntry> WorkEntries => Set<WorkEntry>();
-        public DbSet<Document> Documents => Set<Document>();
-        public DbSet<CalendarEvent> CalendarEvents => Set<CalendarEvent>();
-        public DbSet<EmailActivity> EmailActivities => Set<EmailActivity>();
-        public DbSet<Project> Projects => Set<Project>();
+        public DbSet<Client> Clients => Set<Client>();
+        public DbSet<ClientContact> ClientContacts => Set<ClientContact>();
+        public DbSet<ServiceType> ServiceTypes => Set<ServiceType>();
+        public DbSet<Dossier> Dossiers => Set<Dossier>();
+        public DbSet<ActivityEvent> ActivityEvents => Set<ActivityEvent>();
+        public DbSet<Suggestion> Suggestions => Set<Suggestion>();
+        public DbSet<TimeEntry> TimeEntries => Set<TimeEntry>();
+        public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
         public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
-        /// <summary>Tables protected by row-level security (see the IdentityAndTenancy migration).</summary>
+        /// <summary>Tables protected by row-level security. A new tenant table must be added here and get a policy in its migration.</summary>
         public static readonly string[] TenantTables =
-            ["WorkEntries", "Documents", "CalendarEvents", "EmailActivities", "Projects"];
+        [
+            "Clients", "ClientContacts", "ServiceTypes", "Dossiers",
+            "ActivityEvents", "Suggestions", "TimeEntries", "AuditEvents",
+        ];
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -45,6 +53,7 @@ namespace Maentl.SQL.Repository
             {
                 user.HasOne(u => u.Tenant).WithMany().HasForeignKey(u => u.TenantId).OnDelete(DeleteBehavior.Restrict);
                 user.HasIndex(u => u.TenantId);
+                user.HasAlternateKey(u => new { u.TenantId, u.Id });
             });
 
             foreach (var entityType in modelBuilder.Model.GetEntityTypes()
@@ -53,9 +62,106 @@ namespace Maentl.SQL.Repository
                 var entity = modelBuilder.Entity(entityType.ClrType);
                 entity.HasOne(typeof(Tenant)).WithMany().HasForeignKey(nameof(ITenantOwned.TenantId))
                     .OnDelete(DeleteBehavior.Restrict);
-                entity.HasIndex(nameof(ITenantOwned.TenantId));
                 entity.HasQueryFilter(BuildTenantFilter(entityType.ClrType));
             }
+
+            // Every reference between tenant tables is a composite (TenantId, Id) foreign key,
+            // so the database itself refuses a link to another firm's row. (Foreign-key checks
+            // bypass row-level security, so the TenantId in the key is what stops it.)
+            modelBuilder.Entity<Client>(e =>
+            {
+                e.HasAlternateKey(c => new { c.TenantId, c.Id });
+                e.HasIndex(c => new { c.TenantId, c.ClientNumber }).IsUnique();
+                e.HasMany(c => c.Contacts).WithOne()
+                    .HasForeignKey(cc => new { cc.TenantId, cc.ClientId })
+                    .HasPrincipalKey(c => new { c.TenantId, c.Id })
+                    .OnDelete(DeleteBehavior.Cascade);
+            });
+
+            modelBuilder.Entity<ServiceType>(e =>
+            {
+                e.HasAlternateKey(s => new { s.TenantId, s.Id });
+                e.HasIndex(s => new { s.TenantId, s.Name }).IsUnique();
+                e.Property(s => s.HourlyRate).HasPrecision(12, 2);
+                e.Property(s => s.FixedFee).HasPrecision(12, 2);
+            });
+
+            modelBuilder.Entity<Dossier>(e =>
+            {
+                e.HasAlternateKey(d => new { d.TenantId, d.Id });
+                e.HasIndex(d => new { d.TenantId, d.ClientId, d.ServiceTypeId, d.TaxYear }).IsUnique();
+                e.HasOne(d => d.Client).WithMany()
+                    .HasForeignKey(d => new { d.TenantId, d.ClientId })
+                    .HasPrincipalKey(c => new { c.TenantId, c.Id })
+                    .OnDelete(DeleteBehavior.Restrict);
+                e.HasOne(d => d.ServiceType).WithMany()
+                    .HasForeignKey(d => new { d.TenantId, d.ServiceTypeId })
+                    .HasPrincipalKey(s => new { s.TenantId, s.Id })
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
+
+            modelBuilder.Entity<ActivityEvent>(e =>
+            {
+                e.HasIndex(a => new { a.TenantId, a.UserId, a.StartedAt });
+                e.HasIndex(a => new { a.TenantId, a.UserId, a.ContentHash }).IsUnique().HasFilter("\"ContentHash\" IS NOT NULL");
+                e.HasOne<AppUser>().WithMany()
+                    .HasForeignKey(a => new { a.TenantId, a.UserId })
+                    .HasPrincipalKey(u => new { u.TenantId, u.Id })
+                    .OnDelete(DeleteBehavior.Cascade);
+            });
+
+            modelBuilder.Entity<Suggestion>(e =>
+            {
+                e.HasIndex(s => new { s.TenantId, s.UserId, s.Status });
+                e.Property(s => s.SuggestedCharge).HasPrecision(12, 2);
+                e.HasOne<AppUser>().WithMany()
+                    .HasForeignKey(s => new { s.TenantId, s.UserId })
+                    .HasPrincipalKey(u => new { u.TenantId, u.Id })
+                    .OnDelete(DeleteBehavior.Cascade);
+                e.HasOne<Client>().WithMany()
+                    .HasForeignKey(s => new { s.TenantId, s.ClientId })
+                    .HasPrincipalKey(c => new { c.TenantId, c.Id })
+                    .OnDelete(DeleteBehavior.Restrict);
+                e.HasOne<Dossier>().WithMany()
+                    .HasForeignKey(s => new { s.TenantId, s.DossierId })
+                    .HasPrincipalKey(d => new { d.TenantId, d.Id })
+                    .OnDelete(DeleteBehavior.Restrict);
+                e.HasOne<ServiceType>().WithMany()
+                    .HasForeignKey(s => new { s.TenantId, s.ServiceTypeId })
+                    .HasPrincipalKey(s => new { s.TenantId, s.Id })
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
+
+            modelBuilder.Entity<TimeEntry>(e =>
+            {
+                e.HasIndex(t => new { t.TenantId, t.UserId, t.WorkDate });
+                e.Property(t => t.ChargedAmount).HasPrecision(12, 2);
+                e.HasOne<AppUser>().WithMany()
+                    .HasForeignKey(t => new { t.TenantId, t.UserId })
+                    .HasPrincipalKey(u => new { u.TenantId, u.Id })
+                    .OnDelete(DeleteBehavior.Restrict);
+                e.HasOne(t => t.Dossier).WithMany()
+                    .HasForeignKey(t => new { t.TenantId, t.DossierId })
+                    .HasPrincipalKey(d => new { d.TenantId, d.Id })
+                    .OnDelete(DeleteBehavior.Restrict);
+                e.HasOne<ServiceType>().WithMany()
+                    .HasForeignKey(t => new { t.TenantId, t.ServiceTypeId })
+                    .HasPrincipalKey(s => new { s.TenantId, s.Id })
+                    .OnDelete(DeleteBehavior.Restrict);
+                e.HasOne<Suggestion>().WithMany()
+                    .HasForeignKey(t => new { t.TenantId, t.SuggestionId })
+                    .HasPrincipalKey(s => new { s.TenantId, s.Id })
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
+            modelBuilder.Entity<Suggestion>().HasAlternateKey(s => new { s.TenantId, s.Id });
+
+            modelBuilder.Entity<AuditEvent>(e =>
+            {
+                e.Property(a => a.Before).HasColumnType("jsonb");
+                e.Property(a => a.After).HasColumnType("jsonb");
+                e.HasIndex(a => new { a.TenantId, a.At });
+                e.HasIndex(a => new { a.TenantId, a.EntityType, a.EntityId });
+            });
         }
 
         // e => e.TenantId == this.FilterTenantId
@@ -70,20 +176,25 @@ namespace Maentl.SQL.Repository
 
         public override int SaveChanges(bool acceptAllChangesOnSuccess)
         {
-            StampTenant();
-            StampAudit();
+            PrepareForSave();
             return base.SaveChanges(acceptAllChangesOnSuccess);
         }
 
         public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
         {
-            StampTenant();
-            StampAudit();
+            PrepareForSave();
             return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
         }
 
+        private void PrepareForSave()
+        {
+            StampTenant();
+            StampAuditColumns();
+            WriteAuditLog();
+        }
+
         /// <summary>Audit columns are set here, never from client input.</summary>
-        private void StampAudit()
+        private void StampAuditColumns()
         {
             var now = DateTime.UtcNow;
             var who = _tenantProvider?.UserEmail ?? "system";
@@ -109,6 +220,56 @@ namespace Maentl.SQL.Repository
             }
         }
 
+        private static readonly HashSet<string> NotAudited =
+        [
+            nameof(IAuditable.CreatedAt), nameof(IAuditable.CreatedBy),
+            nameof(IAuditable.ModifiedAt), nameof(IAuditable.ModifiedBy),
+            nameof(ITenantOwned.TenantId),
+        ];
+
+        /// <summary>One append-only AuditEvent per created, changed or deleted audited row, in the same transaction.</summary>
+        private void WriteAuditLog()
+        {
+            var events = new List<AuditEvent>();
+            foreach (var entry in ChangeTracker.Entries())
+            {
+                if (entry.Entity is not (IAuditLogged and ITenantOwned owned)) continue;
+                if (entry.State is not (EntityState.Added or EntityState.Modified or EntityState.Deleted)) continue;
+
+                var properties = entry.Properties.Where(p => !NotAudited.Contains(p.Metadata.Name)).ToList();
+                if (entry.State == EntityState.Modified)
+                {
+                    properties = properties.Where(p => p.IsModified && !Equals(p.OriginalValue, p.CurrentValue)).ToList();
+                    if (properties.Count == 0) continue;
+                }
+
+                events.Add(new AuditEvent
+                {
+                    TenantId = owned.TenantId,
+                    At = DateTime.UtcNow,
+                    ActorUserId = _tenantProvider?.UserId,
+                    ActorEmail = _tenantProvider?.UserEmail ?? "system",
+                    IpAddress = _tenantProvider?.IpAddress,
+                    Action = entry.State switch
+                    {
+                        EntityState.Added => "Created",
+                        EntityState.Deleted => "Deleted",
+                        _ => "Updated",
+                    },
+                    EntityType = entry.Metadata.ClrType.Name,
+                    EntityId = string.Join(",", entry.Metadata.FindPrimaryKey()!.Properties.Select(p => entry.Property(p.Name).CurrentValue)),
+                    Before = entry.State == EntityState.Added ? null : ToJson(properties, original: true),
+                    After = entry.State == EntityState.Deleted ? null : ToJson(properties, original: false),
+                });
+            }
+            AuditEvents.AddRange(events);
+        }
+
+        private static string ToJson(IEnumerable<PropertyEntry> properties, bool original) =>
+            JsonSerializer.Serialize(properties.ToDictionary(
+                p => p.Metadata.Name,
+                p => original ? p.OriginalValue : p.CurrentValue));
+
         /// <summary>
         /// New and changed tenant rows always get the current tenant, whatever the caller sent.
         /// Without a tenant (seeding, maintenance) the caller must set TenantId explicitly.
@@ -121,6 +282,8 @@ namespace Maentl.SQL.Repository
 
                 if (CurrentTenantId is { } tenantId && tenantId != Guid.Empty)
                 {
+                    if (entry.State == EntityState.Modified && entry.Property(e => e.TenantId).OriginalValue != tenantId)
+                        throw new InvalidOperationException("Cannot change a row of another tenant.");
                     entry.Entity.TenantId = tenantId;
                 }
                 else if (entry.Entity.TenantId == Guid.Empty)

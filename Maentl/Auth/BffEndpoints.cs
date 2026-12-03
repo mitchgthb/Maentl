@@ -26,19 +26,19 @@ namespace Maentl.Auth
 
         public static void MapBffEndpoints(this IEndpointRouteBuilder app)
         {
-            var bff = app.MapGroup("/bff");
+            var bff = app.MapGroup("/bff").WithTags("Bff");
 
             var login = bff.MapGroup("/login").AllowAnonymous().RequireRateLimiting(RateLimits.Auth);
-            login.MapPost("/", LoginAsync);
-            login.MapPost("/mfa", LoginMfaAsync);
-            login.MapPost("/recovery", LoginRecoveryAsync);
+            login.MapPost("/", LoginAsync).WithName("bffLogin");
+            login.MapPost("/mfa", LoginMfaAsync).WithName("bffLoginMfa");
+            login.MapPost("/recovery", LoginRecoveryAsync).WithName("bffLoginRecovery");
 
-            bff.MapGet("/user", GetUserAsync).AllowAnonymous();
-            bff.MapPost("/logout", LogoutAsync).RequireAuthorization(Policies.Session);
+            bff.MapGet("/user", GetUserAsync).AllowAnonymous().WithName("bffUser");
+            bff.MapPost("/logout", LogoutAsync).RequireAuthorization(Policies.Session).WithName("bffLogout");
 
             var mfa = bff.MapGroup("/mfa").RequireAuthorization(Policies.Session).RequireRateLimiting(RateLimits.Auth);
-            mfa.MapGet("/setup", MfaSetupAsync);
-            mfa.MapPost("/enable", MfaEnableAsync);
+            mfa.MapGet("/setup", MfaSetupAsync).WithName("bffMfaSetup");
+            mfa.MapPost("/enable", MfaEnableAsync).WithName("bffMfaEnable");
         }
 
         private static async Task<IResult> LoginAsync(LoginRequest body, UserManager<AppUser> users, SignInManager<AppUser> signIn)

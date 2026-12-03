@@ -1,0 +1,261 @@
+using System.ComponentModel.DataAnnotations;
+using Enums;
+
+// The API contract. Every endpoint takes an explicit request type and returns an explicit
+// response type; entities are never bound or returned directly (no mass assignment).
+// The validation attributes are enforced by the server on every request and are published
+// in the OpenAPI document, from which the web app's TypeScript types and Zod schemas are
+// generated. One set of rules, checked in both places.
+namespace DTO
+{
+    public static class Patterns
+    {
+        public const string ClientNumber = @"^[A-Za-z0-9][A-Za-z0-9._/-]{0,49}$";
+        public const string Kvk = @"^[0-9]{8}$";
+        public const string Vat = @"^NL[0-9]{9}B[0-9]{2}$";
+        public const string Domain = @"^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$";
+        public const string Phone = @"^[+0-9 ()-]{6,30}$";
+    }
+
+    // ---------- Clients ----------
+
+    public sealed class ContactRequest
+    {
+        [Required, StringLength(200, MinimumLength = 1)]
+        public required string Name { get; init; }
+
+        [EmailAddress, StringLength(256)]
+        public string? Email { get; init; }
+
+        [RegularExpression(Patterns.Phone)]
+        public string? Phone { get; init; }
+    }
+
+    public sealed class ClientRequest
+    {
+        [Required, RegularExpression(Patterns.ClientNumber)]
+        public required string ClientNumber { get; init; }
+
+        [Required, StringLength(200, MinimumLength = 1)]
+        public required string Name { get; init; }
+
+        [RegularExpression(Patterns.Kvk)]
+        public string? KvkNumber { get; init; }
+
+        [RegularExpression(Patterns.Vat)]
+        public string? VatNumber { get; init; }
+
+        [MaxLength(20)]
+        public List<string> EmailDomains { get; init; } = [];
+
+        [MaxLength(20)]
+        public List<string> FolderPatterns { get; init; } = [];
+
+        [MaxLength(50)]
+        public List<ContactRequest> Contacts { get; init; } = [];
+
+        public bool IsActive { get; init; } = true;
+    }
+
+    public sealed record ContactResponse(Guid Id, string Name, string? Email, string? Phone);
+
+    public sealed record ClientResponse(
+        Guid Id,
+        string ClientNumber,
+        string Name,
+        string? KvkNumber,
+        string? VatNumber,
+        IReadOnlyList<string> EmailDomains,
+        IReadOnlyList<string> FolderPatterns,
+        bool IsActive,
+        IReadOnlyList<ContactResponse> Contacts);
+
+    public enum ImportRowStatus
+    {
+        Created,
+        Updated,
+        Error,
+    }
+
+    public sealed record ImportRowResult(int Row, string? ClientNumber, ImportRowStatus Status, IReadOnlyList<string> Messages);
+
+    public sealed record ClientImportResult(
+        bool DryRun,
+        int Created,
+        int Updated,
+        int Errors,
+        IReadOnlyList<string> Warnings,
+        IReadOnlyList<ImportRowResult> Rows);
+
+    // ---------- Service catalogue ----------
+
+    public sealed class ServiceTypeRequest
+    {
+        [Required, StringLength(200, MinimumLength = 1)]
+        public required string Name { get; init; }
+
+        [Range(1, 10_000)]
+        public int StandardMinutes { get; init; }
+
+        public ChargeBasis ChargeBasis { get; init; }
+
+        [Range(0, 10_000)]
+        public decimal? HourlyRate { get; init; }
+
+        [Range(0, 1_000_000)]
+        public decimal? FixedFee { get; init; }
+
+        public bool IsActive { get; init; } = true;
+    }
+
+    public sealed record ServiceTypeResponse(
+        Guid Id, string Name, int StandardMinutes, ChargeBasis ChargeBasis, decimal? HourlyRate, decimal? FixedFee, bool IsActive);
+
+    // ---------- Dossiers ----------
+
+    public sealed class DossierRequest
+    {
+        [Required]
+        public Guid ClientId { get; init; }
+
+        [Required]
+        public Guid ServiceTypeId { get; init; }
+
+        [Range(2000, 2100)]
+        public int TaxYear { get; init; }
+
+        public DateOnly? Deadline { get; init; }
+
+        public ChargeBasis ChargeBasis { get; init; }
+
+        public DossierStatus Status { get; init; }
+
+        [StringLength(2000)]
+        public string? Notes { get; init; }
+    }
+
+    public sealed class DossierStatusRequest
+    {
+        public DossierStatus Status { get; init; }
+    }
+
+    public sealed record DossierResponse(
+        Guid Id,
+        string Title,
+        Guid ClientId,
+        string ClientNumber,
+        string ClientName,
+        Guid ServiceTypeId,
+        string ServiceTypeName,
+        int TaxYear,
+        DateOnly? Deadline,
+        ChargeBasis ChargeBasis,
+        DossierStatus Status,
+        string? Notes);
+
+    // ---------- Captured activity ----------
+
+    public sealed class ActivityRequest
+    {
+        public ActivitySource Source { get; init; }
+
+        public DateTime StartedAt { get; init; }
+
+        public DateTime? EndedAt { get; init; }
+
+        [StringLength(200)]
+        public string? App { get; init; }
+
+        [StringLength(500)]
+        public string? Title { get; init; }
+
+        [StringLength(1000)]
+        public string? Reference { get; init; }
+
+        [RegularExpression("^[0-9a-f]{64}$")]
+        public string? ContentHash { get; init; }
+    }
+
+    public sealed class ActivityBatchRequest
+    {
+        [Required, MinLength(1), MaxLength(500)]
+        public required List<ActivityRequest> Activities { get; init; }
+    }
+
+    public sealed record ActivityBatchResult(int Accepted, int Duplicates);
+
+    public sealed record ActivityResponse(
+        Guid Id, ActivitySource Source, DateTime StartedAt, DateTime? EndedAt, string? App, string? Title, string? Reference, double EstimatedMinutes);
+
+    // ---------- Suggestions ----------
+
+    public sealed record SuggestionResponse(
+        Guid Id,
+        DateTime StartedAt,
+        DateTime EndedAt,
+        int Minutes,
+        Guid? ClientId,
+        Guid? DossierId,
+        Guid? ServiceTypeId,
+        decimal? SuggestedCharge,
+        double Confidence,
+        string Reason,
+        SuggestionStatus Status);
+
+    // ---------- Time entries ----------
+
+    public sealed class TimeEntryRequest
+    {
+        public Guid? DossierId { get; init; }
+
+        public Guid? ServiceTypeId { get; init; }
+
+        public DateOnly WorkDate { get; init; }
+
+        [Range(1, 1440)]
+        public int ActualMinutes { get; init; }
+
+        public ChargeBasis ChargeBasis { get; init; }
+
+        public bool IsBillable { get; init; } = true;
+
+        [StringLength(1000)]
+        public string? Description { get; init; }
+    }
+
+    public sealed record TimeEntryResponse(
+        Guid Id,
+        Guid UserId,
+        Guid? DossierId,
+        string? DossierTitle,
+        Guid? ServiceTypeId,
+        DateOnly WorkDate,
+        int ActualMinutes,
+        ChargeBasis ChargeBasis,
+        decimal? ChargedAmount,
+        bool IsBillable,
+        TimeEntryStatus Status,
+        string? Description,
+        DateTime? ConfirmedAt,
+        DateTime? ApprovedAt);
+
+    // ---------- Users ----------
+
+    public sealed class UserRequest
+    {
+        [Required, EmailAddress, StringLength(256)]
+        public required string Email { get; init; }
+
+        [Required, StringLength(100, MinimumLength = 1)]
+        public required string DisplayName { get; init; }
+
+        public UserRole Role { get; init; }
+    }
+
+    public sealed record UserResponse(Guid Id, string Email, string DisplayName, UserRole Role, bool IsActive, bool MfaEnabled);
+
+    // ---------- Audit ----------
+
+    public sealed record AuditEventResponse(
+        long Id, DateTime At, string? ActorEmail, string Action, string EntityType, string EntityId, string? Before, string? After, string? IpAddress);
+}

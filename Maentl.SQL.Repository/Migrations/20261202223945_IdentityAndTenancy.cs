@@ -643,7 +643,7 @@ namespace Maentl.SQL.Repository.Migrations
             // FORCE applies the policy to the table owner too; superusers still bypass it,
             // which is why the app connects as the restricted role maentl_app.
             // With app.tenant_id unset or empty, NULLIF gives NULL and no row matches.
-            foreach (var table in MaentlDbContext.TenantTables)
+            foreach (var table in new[] { "WorkEntries", "Documents", "CalendarEvents", "EmailActivities", "Projects" })
             {
                 migrationBuilder.Sql($"""
                     ALTER TABLE "{table}" ENABLE ROW LEVEL SECURITY;
@@ -658,7 +658,7 @@ namespace Maentl.SQL.Repository.Migrations
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
-            foreach (var table in MaentlDbContext.TenantTables)
+            foreach (var table in new[] { "WorkEntries", "Documents", "CalendarEvents", "EmailActivities", "Projects" })
             {
                 migrationBuilder.Sql($"""
                     DROP POLICY IF EXISTS tenant_isolation ON "{table}";

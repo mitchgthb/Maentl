@@ -1,0 +1,241 @@
+import { useState } from "react"
+import { useForm } from "react-hook-form"
+import { useQueryClient } from "@tanstack/react-query"
+import { Check, Plus, Trash2 } from "lucide-react"
+import { useListDossiers } from "@/api/generated/endpoints/dossiers/dossiers"
+import {
+  getListMyTimeEntriesQueryKey,
+  useConfirmTimeEntry,
+  useCreateTimeEntry,
+  useDeleteTimeEntry,
+  useListMyTimeEntries,
+} from "@/api/generated/endpoints/time-entries/time-entries"
+import { CreateTimeEntryBody } from "@/api/generated/zod/time-entries/time-entries.zod"
+import { ChargeBasis, TimeEntryStatus, type TimeEntryRequest } from "@/api/generated/model"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { ErrorText, Field, PageHeader, Select } from "@/components/ui/field"
+import { Input } from "@/components/ui/input"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { TimeStatusBadge } from "@/pages/timeStatus"
+import { blankToNull, errorMessage, formatMinutes, formatMoney, isoDate, payloadResolver } from "@/lib/forms"
+
+interface TimeForm {
+  dossierId: string
+  workDate: string
+  hours: string
+  minutes: string
+  chargeBasis: ChargeBasis
+  isBillable: boolean
+  description: string
+}
+
+const TimeEditor: React.FC<{ onDone: () => void }> = ({ onDone }) => {
+  const queryClient = useQueryClient()
+  const dossiers = useListDossiers()
+  const create = useCreateTimeEntry()
+
+  const form = useForm<TimeForm, unknown, TimeEntryRequest>({
+    defaultValues: {
+      dossierId: "",
+      workDate: isoDate(new Date()),
+      hours: "0",
+      minutes: "30",
+      chargeBasis: ChargeBasis.Standard,
+      isBillable: true,
+      description: "",
+    },
+    resolver: payloadResolver(CreateTimeEntryBody, (v: TimeForm) => {
+      const dossier = dossiers.data?.data.find((d) => d.id === v.dossierId)
+      return {
+        dossierId: dossier?.id ?? null,
+        serviceTypeId: dossier?.serviceTypeId ?? null,
+        workDate: v.workDate,
+        actualMinutes: Number(v.hours || 0) * 60 + Number(v.minutes || 0),
+        chargeBasis: v.chargeBasis,
+        isBillable: v.isBillable,
+        description: blankToNull(v.description),
+      }
+    }, { actualMinutes: "minutes" }),
+  })
+  const { errors } = form.formState
+
+  // The dossier sets the charge basis; it can still be changed per entry.
+  const pickDossier = (id: string) => {
+    const dossier = dossiers.data?.data.find((d) => d.id === id)
+    if (dossier) form.setValue("chargeBasis", dossier.chargeBasis)
+  }
+
+  const submit = form.handleSubmit(async (body) => {
+    await create.mutateAsync({ data: body })
+    await queryClient.invalidateQueries({ queryKey: getListMyTimeEntriesQueryKey() })
+    onDone()
+  })
+
+  return (
+    <Card className="mb-6">
+      <CardHeader>
+        <CardTitle>Log time</CardTitle>
+      </CardHeader>
+      <CardContent>
+        <form onSubmit={submit} className="grid gap-4 md:grid-cols-4" noValidate>
+          <Field label="Dossier" error={errors.dossierId?.message} className="md:col-span-2">
+            <Select {...form.register("dossierId", { onChange: (e) => pickDossier(e.target.value) })}>
+              <option value="">No dossier (internal)</option>
+              {dossiers.data?.data.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.title}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="Date" error={errors.workDate?.message}>
+            <Input type="date" {...form.register("workDate")} />
+          </Field>
+          <Field label="Time" error={errors.minutes?.message}>
+            <div className="flex items-center gap-1">
+              <Input type="number" min={0} max={24} aria-label="Hours" {...form.register("hours")} />
+              <span>u</span>
+              <Input type="number" min={0} max={59} step={5} aria-label="Minutes" {...form.register("minutes")} />
+              <span>m</span>
+            </div>
+          </Field>
+          <Field label="Charge basis" error={errors.chargeBasis?.message}>
+            <Select {...form.register("chargeBasis")}>
+              <option value={ChargeBasis.Standard}>Standard</option>
+              <option value={ChargeBasis.Hourly}>Hourly</option>
+            </Select>
+          </Field>
+          <Field label="Description" error={errors.description?.message} className="md:col-span-2">
+            <Input {...form.register("description")} autoComplete="off" />
+          </Field>
+          <label className="flex items-center gap-2 self-end pb-2 text-sm">
+            <input type="checkbox" {...form.register("isBillable")} /> Billable
+          </label>
+          <p className="text-xs text-muted-foreground md:col-span-4">
+            The amount is worked out by the server from the service's rate or fixed fee. Saved as a draft: you can change or delete it until you confirm it.
+          </p>
+          <div className="flex items-center justify-end gap-2 md:col-span-4">
+            <ErrorText>{create.error ? errorMessage(create.error) : null}</ErrorText>
+            <Button type="button" variant="outline" onClick={onDone}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={form.formState.isSubmitting || dossiers.isPending}>
+              Save draft
+            </Button>
+          </div>
+        </form>
+      </CardContent>
+    </Card>
+  )
+}
+
+const startOfMonth = () => {
+  const d = new Date()
+  return isoDate(new Date(d.getFullYear(), d.getMonth(), 1))
+}
+
+const TimeView: React.FC = () => {
+  const queryClient = useQueryClient()
+  const [creating, setCreating] = useState(false)
+  const [from, setFrom] = useState(startOfMonth)
+  const [to, setTo] = useState(() => isoDate(new Date()))
+
+  const entries = useListMyTimeEntries({ from, to })
+  const refresh = { mutation: { onSuccess: () => queryClient.invalidateQueries({ queryKey: getListMyTimeEntriesQueryKey() }) } }
+  const confirm = useConfirmTimeEntry(refresh)
+  const remove = useDeleteTimeEntry(refresh)
+  const rows = entries.data?.data ?? []
+
+  const total = rows.reduce((sum, e) => sum + e.actualMinutes, 0)
+  const charged = rows.reduce((sum, e) => sum + (e.isBillable ? (e.chargedAmount ?? 0) : 0), 0)
+  const busy = confirm.isPending || remove.isPending
+
+  return (
+    <div>
+      <PageHeader title="My time" description="Drafts stay editable; confirmed time is final and goes to your manager.">
+        <Button onClick={() => setCreating(true)}>
+          <Plus /> Log time
+        </Button>
+      </PageHeader>
+
+      {creating && <TimeEditor onDone={() => setCreating(false)} />}
+
+      <div className="mb-4 flex flex-wrap items-end gap-4">
+        <Field label="From">
+          <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+        </Field>
+        <Field label="To">
+          <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+        </Field>
+        <p className="pb-2 text-sm text-muted-foreground">
+          {formatMinutes(total)} logged · {formatMoney(charged)} billable
+        </p>
+      </div>
+
+      <ErrorText>
+        {entries.error
+          ? errorMessage(entries.error)
+          : confirm.error
+            ? errorMessage(confirm.error)
+            : remove.error
+              ? errorMessage(remove.error)
+              : null}
+      </ErrorText>
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Date</TableHead>
+            <TableHead>Dossier</TableHead>
+            <TableHead>Description</TableHead>
+            <TableHead>Time</TableHead>
+            <TableHead>Amount</TableHead>
+            <TableHead>Status</TableHead>
+            <TableHead />
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {rows.map((e) => (
+            <TableRow key={e.id}>
+              <TableCell>{e.workDate}</TableCell>
+              <TableCell>{e.dossierTitle ?? <span className="text-muted-foreground">internal</span>}</TableCell>
+              <TableCell>{e.description ?? ""}</TableCell>
+              <TableCell>{formatMinutes(e.actualMinutes)}</TableCell>
+              <TableCell>{e.isBillable ? formatMoney(e.chargedAmount) : "not billable"}</TableCell>
+              <TableCell>
+                <TimeStatusBadge status={e.status} />
+              </TableCell>
+              <TableCell className="text-right">
+                {e.status === TimeEntryStatus.Draft && (
+                  <div className="flex justify-end gap-1">
+                    <Button size="sm" variant="outline" disabled={busy} onClick={() => confirm.mutate({ id: e.id })}>
+                      <Check /> Confirm
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      disabled={busy}
+                      aria-label="Delete draft"
+                      onClick={() => remove.mutate({ id: e.id })}
+                    >
+                      <Trash2 />
+                    </Button>
+                  </div>
+                )}
+              </TableCell>
+            </TableRow>
+          ))}
+          {!entries.isPending && rows.length === 0 && (
+            <TableRow>
+              <TableCell colSpan={7} className="text-center text-muted-foreground">
+                No time in this period.
+              </TableCell>
+            </TableRow>
+          )}
+        </TableBody>
+      </Table>
+    </div>
+  )
+}
+
+export default TimeView

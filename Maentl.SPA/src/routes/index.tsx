@@ -1,10 +1,11 @@
 import type React from "react"
 import { Routes, Route, Navigate, Outlet, useLocation } from "react-router"
 import { Loader2 } from "lucide-react"
-import DocumentsView from "@/pages/DocumentsView"
-import CustomersView from "@/pages/CustomersView"
-import ProjectsView from "@/pages/ProjectsView"
-import WorksView from "@/pages/WorksView"
+import TimeView from "@/pages/TimeView"
+import DossiersView from "@/pages/DossiersView"
+import ClientsView from "@/pages/ClientsView"
+import ServiceTypesView from "@/pages/ServiceTypesView"
+import ApprovalsView from "@/pages/ApprovalsView"
 import LoginView from "@/pages/LoginView"
 import MfaSetupView from "@/pages/MfaSetupView"
 import Sidebar from "@/components/Sidebar"
@@ -48,14 +49,15 @@ const AppRoutes: React.FC = () => (
     <Route path="/mfa-setup" element={<MfaSetupView />} />
 
     <Route element={<ProtectedLayout />}>
-      <Route path="/" element={<Navigate to="/documents" replace />} />
-      <Route path="/documents" element={<DocumentsView />} />
-      <Route path="/customers" element={<CustomersView />} />
-      <Route path="/projects" element={<ProjectsView />} />
-      <Route path="/works" element={<WorksView />} />
+      <Route path="/" element={<Navigate to="/time" replace />} />
+      <Route path="/time" element={<TimeView />} />
+      <Route path="/dossiers" element={<DossiersView />} />
+      <Route path="/clients" element={<ClientsView />} />
+      <Route path="/services" element={<ServiceTypesView />} />
+      <Route path="/approvals" element={<ApprovalsView />} />
     </Route>
 
-    <Route path="*" element={<Navigate to="/documents" replace />} />
+    <Route path="*" element={<Navigate to="/time" replace />} />
   </Routes>
 )
 

@@ -1,0 +1,249 @@
+import { useState } from "react"
+import { useForm } from "react-hook-form"
+import { useQueryClient } from "@tanstack/react-query"
+import { Plus } from "lucide-react"
+import { useListClients } from "@/api/generated/endpoints/clients/clients"
+import {
+  getListDossiersQueryKey,
+  useCreateDossier,
+  useListDossiers,
+  useSetDossierStatus,
+} from "@/api/generated/endpoints/dossiers/dossiers"
+import { useListServiceTypes } from "@/api/generated/endpoints/service-types/service-types"
+import { CreateDossierBody } from "@/api/generated/zod/dossiers/dossiers.zod"
+import { ChargeBasis, DossierStatus, type DossierRequest } from "@/api/generated/model"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { ErrorText, Field, PageHeader, Select, Textarea } from "@/components/ui/field"
+import { Input } from "@/components/ui/input"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { useAuth } from "@/context/AuthContext"
+import { blankToNull, errorMessage, payloadResolver } from "@/lib/forms"
+import { isManager } from "@/lib/roles"
+
+const statusLabels: Record<DossierStatus, string> = {
+  WaitingForDocuments: "Waiting for documents",
+  InProgress: "In progress",
+  ForApproval: "For approval",
+  Filed: "Filed",
+  Closed: "Closed",
+}
+
+interface DossierForm {
+  clientId: string
+  serviceTypeId: string
+  taxYear: string
+  deadline: string
+  chargeBasis: ChargeBasis
+  notes: string
+}
+
+const DossierEditor: React.FC<{ onDone: () => void }> = ({ onDone }) => {
+  const queryClient = useQueryClient()
+  const clients = useListClients()
+  const services = useListServiceTypes()
+  const create = useCreateDossier()
+
+  const form = useForm<DossierForm, unknown, DossierRequest>({
+    defaultValues: {
+      clientId: "",
+      serviceTypeId: "",
+      taxYear: String(new Date().getFullYear() - 1),
+      deadline: "",
+      chargeBasis: ChargeBasis.Standard,
+      notes: "",
+    },
+    resolver: payloadResolver(CreateDossierBody, (v: DossierForm) => ({
+      clientId: v.clientId,
+      serviceTypeId: v.serviceTypeId,
+      taxYear: Number(v.taxYear),
+      deadline: blankToNull(v.deadline),
+      chargeBasis: v.chargeBasis,
+      status: DossierStatus.WaitingForDocuments,
+      notes: blankToNull(v.notes),
+    })),
+  })
+  const { errors } = form.formState
+
+  // New dossiers take the service's charge basis unless changed.
+  const pickService = (id: string) => {
+    const service = services.data?.data.find((s) => s.id === id)
+    if (service) form.setValue("chargeBasis", service.chargeBasis)
+  }
+
+  const submit = form.handleSubmit(async (body) => {
+    await create.mutateAsync({ data: body })
+    await queryClient.invalidateQueries({ queryKey: getListDossiersQueryKey() })
+    onDone()
+  })
+
+  return (
+    <Card className="mb-6">
+      <CardHeader>
+        <CardTitle>New dossier</CardTitle>
+      </CardHeader>
+      <CardContent>
+        <form onSubmit={submit} className="grid gap-4 md:grid-cols-3" noValidate>
+          <Field label="Client" error={errors.clientId && "Choose a client."}>
+            <Select {...form.register("clientId")}>
+              <option value="">Choose…</option>
+              {clients.data?.data.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.clientNumber} — {c.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="Service" error={errors.serviceTypeId && "Choose a service."}>
+            <Select {...form.register("serviceTypeId", { onChange: (e) => pickService(e.target.value) })}>
+              <option value="">Choose…</option>
+              {services.data?.data.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="Tax year" error={errors.taxYear?.message}>
+            <Input type="number" {...form.register("taxYear")} />
+          </Field>
+          <Field label="Deadline" error={errors.deadline?.message}>
+            <Input type="date" {...form.register("deadline")} />
+          </Field>
+          <Field label="Charge basis" error={errors.chargeBasis?.message}>
+            <Select {...form.register("chargeBasis")}>
+              <option value={ChargeBasis.Standard}>Standard</option>
+              <option value={ChargeBasis.Hourly}>Hourly</option>
+            </Select>
+          </Field>
+          <Field label="Notes" error={errors.notes?.message} className="md:col-span-3">
+            <Textarea {...form.register("notes")} />
+          </Field>
+          <div className="flex items-center justify-end gap-2 md:col-span-3">
+            <ErrorText>{create.error ? errorMessage(create.error) : null}</ErrorText>
+            <Button type="button" variant="outline" onClick={onDone}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={form.formState.isSubmitting}>
+              Save
+            </Button>
+          </div>
+        </form>
+      </CardContent>
+    </Card>
+  )
+}
+
+const DossiersView: React.FC = () => {
+  const { user } = useAuth()
+  const manager = isManager(user)
+  const queryClient = useQueryClient()
+  const [creating, setCreating] = useState(false)
+  const [clientId, setClientId] = useState("")
+  const [taxYear, setTaxYear] = useState("")
+  const [status, setStatus] = useState<DossierStatus | "">("")
+
+  const clients = useListClients()
+  const dossiers = useListDossiers({
+    clientId: clientId || undefined,
+    taxYear: taxYear ? Number(taxYear) : undefined,
+    status: status || undefined,
+  })
+  const setDossierStatus = useSetDossierStatus({
+    mutation: { onSuccess: () => queryClient.invalidateQueries({ queryKey: getListDossiersQueryKey() }) },
+  })
+  const rows = dossiers.data?.data ?? []
+
+  return (
+    <div>
+      <PageHeader title="Dossiers" description="One dossier per client, service and tax year.">
+        {manager && (
+          <Button onClick={() => setCreating(true)}>
+            <Plus /> New dossier
+          </Button>
+        )}
+      </PageHeader>
+
+      {creating && <DossierEditor onDone={() => setCreating(false)} />}
+
+      <div className="mb-4 grid max-w-3xl gap-4 md:grid-cols-3">
+        <Select value={clientId} onChange={(e) => setClientId(e.target.value)} aria-label="Filter by client">
+          <option value="">All clients</option>
+          {clients.data?.data.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.clientNumber} — {c.name}
+            </option>
+          ))}
+        </Select>
+        <Input
+          type="number"
+          placeholder="Tax year"
+          value={taxYear}
+          onChange={(e) => setTaxYear(e.target.value)}
+          aria-label="Filter by tax year"
+        />
+        <Select value={status} onChange={(e) => setStatus(e.target.value as DossierStatus | "")} aria-label="Filter by status">
+          <option value="">All statuses</option>
+          {Object.values(DossierStatus).map((s) => (
+            <option key={s} value={s}>
+              {statusLabels[s]}
+            </option>
+          ))}
+        </Select>
+      </div>
+
+      <ErrorText>
+        {dossiers.error ? errorMessage(dossiers.error) : setDossierStatus.error ? errorMessage(setDossierStatus.error) : null}
+      </ErrorText>
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Client</TableHead>
+            <TableHead>Service</TableHead>
+            <TableHead>Year</TableHead>
+            <TableHead>Deadline</TableHead>
+            <TableHead>Basis</TableHead>
+            <TableHead>Status</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {rows.map((d) => (
+            <TableRow key={d.id}>
+              <TableCell>
+                <span className="font-mono">{d.clientNumber}</span> {d.clientName}
+              </TableCell>
+              <TableCell>{d.serviceTypeName}</TableCell>
+              <TableCell>{d.taxYear}</TableCell>
+              <TableCell>{d.deadline ?? "—"}</TableCell>
+              <TableCell>{d.chargeBasis}</TableCell>
+              <TableCell>
+                <Select
+                  className="h-8 w-48"
+                  value={d.status}
+                  disabled={setDossierStatus.isPending}
+                  aria-label={`Status of ${d.title}`}
+                  onChange={(e) => setDossierStatus.mutate({ id: d.id, data: { status: e.target.value as DossierStatus } })}
+                >
+                  {Object.values(DossierStatus).map((s) => (
+                    <option key={s} value={s}>
+                      {statusLabels[s]}
+                    </option>
+                  ))}
+                </Select>
+              </TableCell>
+            </TableRow>
+          ))}
+          {!dossiers.isPending && rows.length === 0 && (
+            <TableRow>
+              <TableCell colSpan={6} className="text-center text-muted-foreground">
+                No dossiers found.
+              </TableCell>
+            </TableRow>
+          )}
+        </TableBody>
+      </Table>
+    </div>
+  )
+}
+
+export default DossiersView

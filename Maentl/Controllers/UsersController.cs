@@ -6,43 +6,27 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Maentl.WebApi.Controllers
 {
-    // Users of the caller's own firm only (UserService filters on the tenant).
-    [Route("api/[controller]")]
+    /// <summary>Users of the caller's own firm only (UserService filters on the tenant).</summary>
+    [Route("api/users")]
     [ApiController]
-    public class UsersController : ControllerBase
+    public sealed class UsersController(IUserService users) : ControllerBase
     {
-        private readonly IUserService _userService;
-
-        public UsersController(IUserService userService)
-        {
-            _userService = userService;
-        }
-
-        [HttpGet]
+        [HttpGet(Name = "listUsers")]
         [Authorize(Policy = Policies.Manager)]
-        public async Task<IActionResult> GetAll() => Ok(await _userService.GetAllAsync());
+        public async Task<ActionResult<IReadOnlyList<UserResponse>>> List() => Ok(await users.GetAllAsync());
 
-        [HttpPost]
+        [HttpPost(Name = "saveUser")]
         [Authorize(Policy = Policies.FirmAdmin)]
-        public async Task<IActionResult> CreateOrUpdate(UserDto user)
-        {
-            try
-            {
-                return Ok(await _userService.CreateOrUpdateAsync(user));
-            }
-            catch (InvalidOperationException ex)
-            {
-                return BadRequest(ex.Message);
-            }
-        }
+        public async Task<ActionResult<UserResponse>> CreateOrUpdate(UserRequest request) =>
+            Ok(await users.CreateOrUpdateAsync(request));
 
-        [HttpPost("{email}/deactivate")]
+        [HttpPost("{email}/deactivate", Name = "deactivateUser")]
         [Authorize(Policy = Policies.FirmAdmin)]
         public async Task<IActionResult> Deactivate(string email)
         {
             if (string.Equals(email, User.GetEmail(), StringComparison.OrdinalIgnoreCase))
-                return BadRequest("You cannot deactivate yourself.");
-            return await _userService.DeactivateAsync(email) ? NoContent() : NotFound();
+                return Problem(title: "You cannot deactivate yourself.", statusCode: StatusCodes.Status400BadRequest);
+            return await users.DeactivateAsync(email) ? NoContent() : NotFound();
         }
     }
 }

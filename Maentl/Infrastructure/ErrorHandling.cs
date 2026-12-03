@@ -1,0 +1,51 @@
+using BL;
+using Microsoft.AspNetCore.Diagnostics;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
+
+namespace Maentl.Infrastructure
+{
+    /// <summary>
+    /// Turns business-rule failures and database refusals into RFC 7807 problem responses
+    /// with a safe message. Anything else becomes a generic 500 without internals.
+    /// </summary>
+    public sealed class AppExceptionHandler(IProblemDetailsService problems, ILogger<AppExceptionHandler> logger) : IExceptionHandler
+    {
+        public async ValueTask<bool> TryHandleAsync(HttpContext http, Exception exception, CancellationToken cancellationToken)
+        {
+            var (status, title) = exception switch
+            {
+                DomainException d => (d.Kind switch
+                {
+                    DomainErrorKind.NotFound => StatusCodes.Status404NotFound,
+                    DomainErrorKind.Conflict => StatusCodes.Status409Conflict,
+                    DomainErrorKind.Forbidden => StatusCodes.Status403Forbidden,
+                    _ => StatusCodes.Status400BadRequest,
+                }, d.Message),
+                DbUpdateException { InnerException: PostgresException pg } => pg.SqlState switch
+                {
+                    PostgresErrorCodes.UniqueViolation => (StatusCodes.Status409Conflict, "This already exists."),
+                    PostgresErrorCodes.ForeignKeyViolation => (StatusCodes.Status400BadRequest, "A referenced item does not exist."),
+                    PostgresErrorCodes.CheckViolation => (StatusCodes.Status409Conflict, "This change is not allowed."),
+                    PostgresErrorCodes.InsufficientPrivilege => (StatusCodes.Status404NotFound, "Not found."),
+                    _ => (0, ""),
+                },
+                _ => (0, ""),
+            };
+
+            if (status == 0) return false; // default handler: 500, logged, no details
+
+            if (exception is not DomainException)
+                logger.LogWarning(exception, "Database refused a change: {Title}", title);
+
+            http.Response.StatusCode = status;
+            return await problems.TryWriteAsync(new ProblemDetailsContext
+            {
+                HttpContext = http,
+                Exception = exception,
+                ProblemDetails = new ProblemDetails { Status = status, Title = title },
+            });
+        }
+    }
+}
