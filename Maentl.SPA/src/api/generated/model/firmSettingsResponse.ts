@@ -10,4 +10,5 @@ export interface FirmSettingsResponse {
   activityRetentionDays: number;
   minRetentionDays: number;
   maxRetentionDays: number;
+  browserDomains: string[];
 }

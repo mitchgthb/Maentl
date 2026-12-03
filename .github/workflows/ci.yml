@@ -112,6 +112,50 @@ jobs:
       - name: Build
         run: npm run build
 
+  # The browser extension: one TypeScript source, built for Chrome/Edge and for Firefox.
+  extension:
+    name: Browser extension
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: clients/extension
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: clients/extension/package-lock.json
+
+      # .npmrc sets ignore-scripts: no install scripts run.
+      - name: Install (exact lockfile)
+        run: npm ci
+
+      - name: Audit
+        run: npm audit --audit-level=high
+
+      - name: Verify registry signatures
+        run: npm audit signatures
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Test
+        run: npm test
+
+      - name: Build (Chrome/Edge and Firefox)
+        run: npm run build
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: taxflow-extension-unsigned
+          path: clients/extension/dist
+          retention-days: 14
+
   # The Windows tray app: built, tested and published on Windows. (The backend job also compiles it
   # on Linux through EnableWindowsTargeting, and runs its core tests there.)
   desktop:

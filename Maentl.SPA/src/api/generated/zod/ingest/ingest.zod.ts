@@ -50,6 +50,7 @@ export const GetDeviceSessionResponse = zod.object({
   "deviceName": zod.string(),
   "kind": zod.enum(['Desktop', 'BrowserExtension']),
   "userEmail": zod.string(),
-  "userName": zod.string().nullable()
+  "userName": zod.string().nullable(),
+  "browserDomains": zod.array(zod.string())
 })
 

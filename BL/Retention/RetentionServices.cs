@@ -23,10 +23,29 @@ namespace BL.Retention
         public async Task<FirmSettingsResponse> UpdateAsync(FirmSettingsRequest request)
         {
             var firm = await LoadAsync();
-            var before = firm.ActivityRetentionDays;
-            if (before == request.ActivityRetentionDays) return ToResponse(firm);
+            var before = new Dictionary<string, object>();
+            var after = new Dictionary<string, object>();
 
-            firm.ActivityRetentionDays = request.ActivityRetentionDays;
+            if (request.ActivityRetentionDays is { } days && days != firm.ActivityRetentionDays)
+            {
+                before[nameof(firm.ActivityRetentionDays)] = firm.ActivityRetentionDays;
+                after[nameof(firm.ActivityRetentionDays)] = days;
+                firm.ActivityRetentionDays = days;
+            }
+
+            if (request.BrowserDomains is { } list)
+            {
+                var domains = NormalizeDomains(list);
+                if (!domains.SequenceEqual(firm.BrowserDomains))
+                {
+                    before[nameof(firm.BrowserDomains)] = firm.BrowserDomains.ToList();
+                    after[nameof(firm.BrowserDomains)] = domains;
+                    firm.BrowserDomains = domains;
+                }
+            }
+
+            if (after.Count == 0) return ToResponse(firm);
+
             // Tenant is not a tenant-owned row, so the automatic audit log does not see it: written here.
             db.AuditEvents.Add(new AuditEvent
             {
@@ -37,11 +56,35 @@ namespace BL.Retention
                 Action = "Updated",
                 EntityType = nameof(Tenant),
                 EntityId = firm.Id.ToString(),
-                Before = JsonSerializer.Serialize(new { ActivityRetentionDays = before }),
-                After = JsonSerializer.Serialize(new { request.ActivityRetentionDays }),
+                Before = JsonSerializer.Serialize(before),
+                After = JsonSerializer.Serialize(after),
             });
             await db.SaveChangesAsync();
             return ToResponse(firm);
+        }
+
+        /// <summary>
+        /// "https://www.Exactonline.nl/x" and "*.exactonline.nl" both become "exactonline.nl";
+        /// anything that is not a plain domain is refused. Sorted and without duplicates.
+        /// </summary>
+        internal static List<string> NormalizeDomains(IEnumerable<string> input)
+        {
+            var result = new SortedSet<string>(StringComparer.Ordinal);
+            foreach (var raw in input)
+            {
+                var value = (raw ?? string.Empty).Trim().ToLowerInvariant();
+                if (value.Length == 0) continue;
+                if (value.Contains("://")) value = value[(value.IndexOf("://", StringComparison.Ordinal) + 3)..];
+                value = value.Split('/', 2)[0].Split(':', 2)[0];
+                if (value.StartsWith("*.", StringComparison.Ordinal)) value = value[2..];
+                if (value.StartsWith("www.", StringComparison.Ordinal)) value = value[4..];
+                if (!System.Text.RegularExpressions.Regex.IsMatch(value, Patterns.Domain))
+                    throw DomainException.Invalid($"\"{raw}\" is not a domain (for example belastingdienst.nl).");
+                result.Add(value);
+            }
+            if (result.Count > BrowserDefaults.MaxDomains)
+                throw DomainException.Invalid($"At most {BrowserDefaults.MaxDomains} sites.");
+            return [.. result];
         }
 
         private async Task<Tenant> LoadAsync()
@@ -51,7 +94,7 @@ namespace BL.Retention
         }
 
         private static FirmSettingsResponse ToResponse(Tenant firm) =>
-            new(firm.Name, firm.ActivityRetentionDays, RetentionLimits.MinDays, RetentionLimits.MaxDays);
+            new(firm.Name, firm.ActivityRetentionDays, RetentionLimits.MinDays, RetentionLimits.MaxDays, firm.BrowserDomains);
     }
 
     public sealed record RetentionResult(DateTime Cutoff, int Activities, int Suggestions, int SuggestionsUnlinked);

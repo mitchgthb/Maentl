@@ -11,22 +11,27 @@ export const GetFirmSettingsResponse = zod.object({
   "firmName": zod.string(),
   "activityRetentionDays": zod.int(),
   "minRetentionDays": zod.int(),
-  "maxRetentionDays": zod.int()
+  "maxRetentionDays": zod.int(),
+  "browserDomains": zod.array(zod.string())
 })
 
 export const updateFirmSettingsBodyActivityRetentionDaysMin = 7;
 export const updateFirmSettingsBodyActivityRetentionDaysMax = 365;
 
+export const updateFirmSettingsBodyBrowserDomainsMax = 100;
+
 
 
 export const UpdateFirmSettingsBody = zod.object({
-  "activityRetentionDays": zod.int().min(updateFirmSettingsBodyActivityRetentionDaysMin).max(updateFirmSettingsBodyActivityRetentionDaysMax).optional()
+  "activityRetentionDays": zod.int().min(updateFirmSettingsBodyActivityRetentionDaysMin).max(updateFirmSettingsBodyActivityRetentionDaysMax).nullish(),
+  "browserDomains": zod.array(zod.string()).max(updateFirmSettingsBodyBrowserDomainsMax).nullish()
 })
 
 export const UpdateFirmSettingsResponse = zod.object({
   "firmName": zod.string(),
   "activityRetentionDays": zod.int(),
   "minRetentionDays": zod.int(),
-  "maxRetentionDays": zod.int()
+  "maxRetentionDays": zod.int(),
+  "browserDomains": zod.array(zod.string())
 })
 

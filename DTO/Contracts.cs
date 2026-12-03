@@ -291,18 +291,27 @@ namespace DTO
         string? RevokedBy);
 
     /// <summary>What a capture client shows in its status ("signed in as ... on ...").</summary>
-    public sealed record DeviceSessionResponse(Guid DeviceId, string DeviceName, DeviceKind Kind, string UserEmail, string? UserName);
+    public sealed record DeviceSessionResponse(
+        Guid DeviceId, string DeviceName, DeviceKind Kind, string UserEmail, string? UserName, IReadOnlyList<string> BrowserDomains);
 
     // ---------- Firm settings ----------
 
     public sealed class FirmSettingsRequest
     {
-        /// <summary>Days raw captured activity is kept before it is deleted. Time entries are not affected.</summary>
+        /// <summary>Days raw captured activity is kept before it is deleted. Time entries are not affected. Omit to leave unchanged.</summary>
         [Range(Maentl.SQL.Model.RetentionLimits.MinDays, Maentl.SQL.Model.RetentionLimits.MaxDays)]
-        public int ActivityRetentionDays { get; init; }
+        public int? ActivityRetentionDays { get; init; }
+
+        /// <summary>
+        /// Business sites the browser extension records in detail (each covers its subdomains, e.g.
+        /// "belastingdienst.nl"). Other sites are recorded as "Other browsing" without address. Omit to leave unchanged.
+        /// </summary>
+        [MaxLength(Maentl.SQL.Model.BrowserDefaults.MaxDomains)]
+        public List<string>? BrowserDomains { get; init; }
     }
 
-    public sealed record FirmSettingsResponse(string FirmName, int ActivityRetentionDays, int MinRetentionDays, int MaxRetentionDays);
+    public sealed record FirmSettingsResponse(
+        string FirmName, int ActivityRetentionDays, int MinRetentionDays, int MaxRetentionDays, IReadOnlyList<string> BrowserDomains);
 
     // ---------- Users ----------
 

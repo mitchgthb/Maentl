@@ -158,6 +158,40 @@ credential and activity waiting to be sent (kept while offline). "See my data" s
 exactly as sent, and lets the user remove blocks before they are sent. Unpairing, or the firm revoking
 the device, removes everything.
 
+## Browser extension (Chrome, Edge, Firefox)
+
+`clients/extension` is the browser extension: TypeScript, Manifest V3, no runtime dependencies. One
+source is built twice: `dist/chrome` (Chrome and Edge) and `dist/firefox`.
+
+```powershell
+cd clients/extension; npm ci; npm test; npm run build
+```
+
+Load it for testing:
+- **Chrome / Edge:** `chrome://extensions` (or `edge://extensions`) → Developer mode → **Load unpacked** →
+  `clients/extension/dist/chrome`.
+- **Firefox:** `about:debugging` → This Firefox → **Load Temporary Add-on** →
+  `clients/extension/dist/firefox/manifest.json` (removed again when Firefox closes).
+
+Click the TaxFlow icon, type the address (`http://localhost:8080` locally) and a code from
+**Devices → Pair a device**. The browser asks to allow that one address; the extension has no other
+host access.
+
+What it records, only while a browser window has focus and the user is active (2 minutes idle stops it):
+- on the firm's **business sites** (Devices page, set by a firm admin; each covers its subdomains):
+  page title and address without query string or fragment, plus identifiers in the title (labelled
+  KvK, VAT, e-mail addresses and domains);
+- on every other site: only "Other browsing", without title or address;
+- never: private/incognito windows (the extension is not allowed there), page content, keystrokes,
+  screenshots, cookies, form data, history. There are no content scripts.
+
+Permissions: `tabs` (title and address of the tab in front), `idle`, `storage`, `alarms`, and the one
+TaxFlow host chosen when pairing. The popup shows the status, pause, and today's blocks; blocks not
+yet sent can be removed there. Unpairing, or the firm revoking the browser, deletes everything stored.
+
+Publishing (Phase 2): Chrome Web Store, Edge Add-ons and Firefox Add-ons (set the Gecko ID in
+`scripts/build.mjs` first). Firm IT can force-install it through browser policy.
+
 ## API contract and web client
 
 The API's OpenAPI document is generated at build time, and the web app's typed client is generated
@@ -189,6 +223,7 @@ dotnet test --solution Maentl.sln
 dotnet tool restore; dotnet ef migrations has-pending-model-changes --project Maentl.SQL.Repository --startup-project Maentl
 cd Maentl.SPA; npm ci; npm audit --audit-level=high; npm run lint; npm run build
 npm run api:generate; git diff --exit-code -- openapi src/api/generated   # contract is current
+cd ../clients/extension; npm ci; npm audit --audit-level=high; npm run typecheck; npm test; npm run build
 ```
 
 ## Database migrations

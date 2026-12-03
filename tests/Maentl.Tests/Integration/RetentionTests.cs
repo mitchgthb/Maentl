@@ -50,6 +50,31 @@ public sealed class RetentionTests(TestApp app) : IClassFixture<TestApp>
             app.ScalarAsync<int>($"UPDATE \"Tenants\" SET \"ActivityRetentionDays\" = 0 WHERE \"Id\" = '{TestApp.FirmB}' RETURNING 1"));
     }
 
+    private sealed record DomainsBody(string[] BrowserDomains);
+
+    [Fact]
+    public async Task Firm_admins_set_the_sites_the_extension_records_in_detail()
+    {
+        app.SkipIfUnavailable();
+        var carol = await app.SignInAsync(TestApp.CarolB);
+
+        var defaults = await carol.GetFromJsonAsync<DomainsBody>("/api/firm/settings", Ct);
+        Assert.Contains("belastingdienst.nl", defaults!.BrowserDomains);
+
+        // Typed loosely: addresses, wildcards, www and duplicates all become plain domains.
+        var saved = await carol.PutAsJsonAsync("/api/firm/settings",
+            new { browserDomains = new[] { "https://www.Nextens.nl/login?x=1", "*.kvk.nl", "kvk.nl", " " } }, Ct);
+        Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+        Assert.Equal(["kvk.nl", "nextens.nl"], (await saved.Content.ReadFromJsonAsync<DomainsBody>(Ct))!.BrowserDomains);
+
+        Assert.Equal(HttpStatusCode.BadRequest,
+            (await carol.PutAsJsonAsync("/api/firm/settings", new { browserDomains = new[] { "not a domain" } }, Ct)).StatusCode);
+
+        var bob = await app.SignInAsync(TestApp.BobA);
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await bob.PutAsJsonAsync("/api/firm/settings", new { browserDomains = new[] { "kvk.nl" } }, Ct)).StatusCode);
+    }
+
     [Fact]
     public async Task Purge_deletes_only_this_firms_activity_older_than_the_period()
     {

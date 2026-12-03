@@ -1,0 +1,250 @@
+import { ext, type Message, type Reply, type Status, type TodayItem, type TrackingStatus } from "./browser.ts"
+import { ApiError, TaxFlowApi, validateServer, type Credential } from "./core/api.ts"
+import { browserName, emptyQueue, enqueue, pruneSent, removePending, syncOnce, toRequest, type QueueState } from "./core/queue.ts"
+import { describe, emptyState, observe, type Page, type TrackerState } from "./core/tracker.ts"
+
+// The background of the extension. It watches which tab is in front (only while a browser
+// window has focus and the user is active), turns that into work blocks and sends them to
+// TaxFlow. MV3 can stop this script at any moment, so all state lives in storage:
+//   storage.session: the block being recorded right now
+//   storage.local:   the device credential, the queue, pause, the firm's business sites
+// Every change runs through one queue (serial) so two events never interleave.
+
+const IDLE_SECONDS = 120
+const SESSION_REFRESH_MS = 15 * 60_000
+const APP = browserName(navigator.userAgent)
+const api = new TaxFlowApi()
+
+interface Local {
+  credential?: Credential
+  queue?: QueueState
+  pausedUntil?: number | null // -1: until resumed
+  domains?: string[]
+  sessionAt?: number
+  lastSync?: number | null
+  lastError?: string | null
+  offline?: boolean
+}
+
+let chain: Promise<unknown> = Promise.resolve()
+function serial<T>(work: () => Promise<T>): Promise<T> {
+  const run = chain.then(work, work)
+  chain = run.catch(() => undefined)
+  return run
+}
+
+const load = async () => (await ext.storage.local.get(null)) as Local
+const save = (patch: Partial<Local>) => ext.storage.local.set(patch as Record<string, unknown>)
+
+function isPaused(local: Local, now = Date.now()): boolean {
+  const until = local.pausedUntil
+  return until === -1 || (typeof until === "number" && until > now)
+}
+
+function startOfToday(): number {
+  const d = new Date()
+  d.setHours(0, 0, 0, 0)
+  return d.getTime()
+}
+
+function platformName(): string {
+  const ua = navigator.userAgent
+  if (/Windows/.test(ua)) return "Windows"
+  if (/Mac OS X|Macintosh/.test(ua)) return "macOS"
+  if (/CrOS/.test(ua)) return "ChromeOS"
+  if (/Linux/.test(ua)) return "Linux"
+  return "unknown"
+}
+
+/** The tab in front, or null when nothing may be recorded right now. */
+async function frontPage(local: Local): Promise<Page | null> {
+  if (!local.credential || isPaused(local)) return null
+  if ((await ext.idle.queryState(IDLE_SECONDS)) !== "active") return null
+  const win = await ext.windows.getLastFocused()
+  if (!win.focused || win.incognito || win.id === undefined) return null
+  const [tab] = await ext.tabs.query({ active: true, windowId: win.id })
+  if (!tab) return null
+  return { url: tab.url, title: tab.title, incognito: tab.incognito }
+}
+
+/** Looks at the tab in front and ends or starts a block. `stop`: end the current block (pause, unpair). */
+async function step(stop = false): Promise<void> {
+  const local = await load()
+  const page = stop ? null : describe(await frontPage(local), local.domains ?? [])
+  const stored = (await ext.storage.session.get("tracker")).tracker as TrackerState | undefined
+  const { state, finished } = observe(stored ?? emptyState(), page, Date.now())
+  await ext.storage.session.set({ tracker: state })
+  if (finished.length > 0 && local.credential) {
+    const deviceId = local.credential.deviceId
+    const items = await Promise.all(finished.map((b) => toRequest(b, deviceId, APP)))
+    await save({ queue: enqueue(local.queue ?? emptyQueue(), items) })
+  }
+}
+
+/** Removes the credential and everything recorded: on unpair, and when the firm revoked this browser. */
+async function forget(message: string | null, keepPermission = false): Promise<void> {
+  const local = await load()
+  api.forgetToken()
+  await ext.storage.session.set({ tracker: emptyState() })
+  await ext.storage.local.remove(["credential", "queue", "domains", "sessionAt", "pausedUntil", "lastSync", "offline"])
+  await save({ lastError: message })
+  if (local.credential && !keepPermission) {
+    const origin = new URL(local.credential.server)
+    await ext.permissions.remove({ origins: [`${origin.protocol}//${origin.hostname}/*`] }).catch(() => false)
+  }
+}
+
+async function sync(): Promise<void> {
+  const local = await load()
+  if (!local.credential) return
+  let domains = local.domains ?? []
+  let sessionAt = local.sessionAt ?? 0
+  try {
+    if (Date.now() - sessionAt > SESSION_REFRESH_MS) {
+      domains = (await api.session(local.credential)).browserDomains
+      sessionAt = Date.now()
+    }
+  } catch (error) {
+    if (error instanceof ApiError && error.kind === "revoked") return forget(error.message)
+    await save({ offline: true, lastError: error instanceof Error ? error.message : "TaxFlow cannot be reached." })
+    return
+  }
+
+  const result = await syncOnce(api, local.credential, pruneSent(local.queue ?? emptyQueue(), startOfToday()))
+  if (result.outcome === "revoked") return forget(result.message ?? "This browser is no longer paired with TaxFlow.")
+  const offline = result.outcome === "offline"
+  await save({
+    queue: result.queue,
+    domains,
+    sessionAt,
+    offline,
+    lastSync: offline ? (local.lastSync ?? null) : Date.now(),
+    lastError: offline ? (result.message ?? "TaxFlow cannot be reached.") : null,
+  })
+}
+
+async function status(): Promise<Status> {
+  const local = await load()
+  const queue = local.queue ?? emptyQueue()
+  const today = startOfToday()
+  const item = (sent: boolean) => (r: QueueState["pending"][number]): TodayItem => ({
+    contentHash: r.contentHash, title: r.title, reference: r.reference, startedAt: r.startedAt, endedAt: r.endedAt, sent,
+  })
+  const items = [...queue.pending.map(item(false)), ...queue.sent.map(item(true))]
+    .filter((i) => Date.parse(i.startedAt) >= today)
+    .sort((a, b) => b.startedAt.localeCompare(a.startedAt))
+
+  let state: TrackingStatus = "tracking"
+  if (!local.credential) state = "not-paired"
+  else if (isPaused(local)) state = "paused"
+  else if (local.offline) state = "offline"
+
+  return {
+    status: state,
+    userEmail: local.credential?.userEmail ?? null,
+    server: local.credential?.server ?? null,
+    pausedUntil: isPaused(local) ? (local.pausedUntil ?? null) : null,
+    lastSync: local.lastSync ?? null,
+    lastError: local.lastError ?? null,
+    today: items,
+    businessSites: local.domains ?? [],
+  }
+}
+
+async function updateBadge(): Promise<void> {
+  const s = await status()
+  const badge: Record<TrackingStatus, [string, string, string]> = {
+    "not-paired": ["!", "#b91c1c", "TaxFlow: not paired"],
+    tracking: ["", "#15803d", `TaxFlow: recording business sites for ${s.userEmail ?? ""}`],
+    paused: ["II", "#6b7280", "TaxFlow: paused"],
+    offline: ["…", "#b45309", "TaxFlow: offline, activity is kept until TaxFlow can be reached"],
+  }
+  const [text, color, title] = badge[s.status]
+  await ext.action.setBadgeText({ text })
+  await ext.action.setBadgeBackgroundColor({ color })
+  await ext.action.setTitle({ title })
+}
+
+async function pair(serverInput: string, code: string): Promise<void> {
+  const server = validateServer(serverInput)
+  const origin = new URL(server)
+  if (!(await ext.permissions.contains({ origins: [`${origin.protocol}//${origin.hostname}/*`] }))) {
+    throw new ApiError("invalid", "Allow the extension to reach this TaxFlow address, then try again.")
+  }
+  await forget(null, true)
+  const credential = await api.enrol(server, code, `${APP} on ${platformName()}`, `${APP} ${ext.runtime.getManifest().version}`)
+  const session = await api.session(credential)
+  await save({ credential, queue: emptyQueue(), domains: session.browserDomains, sessionAt: Date.now(), lastError: null, offline: false, pausedUntil: null })
+}
+
+async function handle(message: Message): Promise<void> {
+  switch (message.type) {
+    case "status":
+      return
+    case "pair":
+      return pair(message.server, message.code).then(() => step())
+    case "pause": {
+      await save({ pausedUntil: message.minutes === null ? -1 : Date.now() + message.minutes * 60_000 })
+      return step(true)
+    }
+    case "resume":
+      await save({ pausedUntil: null })
+      return step()
+    case "remove": {
+      const local = await load()
+      return save({ queue: removePending(local.queue ?? emptyQueue(), message.contentHash) })
+    }
+    case "unpair":
+      await step(true)
+      return forget(null)
+    case "sync":
+      await step()
+      return sync()
+  }
+}
+
+// ---------- wiring ----------
+
+function run(work: () => Promise<void>): void {
+  void serial(async () => {
+    try {
+      await work()
+    } finally {
+      await updateBadge().catch(() => undefined)
+    }
+  }).catch(() => undefined)
+}
+
+ext.idle.setDetectionInterval(IDLE_SECONDS)
+void ext.alarms.create("tick", { periodInMinutes: 1 })
+
+ext.runtime.onInstalled.addListener(() => run(() => step()))
+ext.runtime.onStartup.addListener(() => run(() => step()))
+ext.alarms.onAlarm.addListener((alarm) => {
+  if (alarm.name === "tick") run(async () => {
+    await step()
+    await sync()
+  })
+})
+ext.tabs.onActivated.addListener(() => run(() => step()))
+ext.tabs.onUpdated.addListener((_id, change, tab) => {
+  if (tab.active && (change.title !== undefined || change.url !== undefined)) run(() => step())
+})
+ext.windows.onFocusChanged.addListener(() => run(() => step()))
+ext.idle.onStateChanged.addListener(() => run(() => step()))
+
+ext.runtime.onMessage.addListener((raw, _sender, sendResponse) => {
+  const message = raw as Message
+  serial(async () => {
+    let reply: Reply
+    try {
+      await handle(message)
+      reply = { ok: true, status: await status() }
+    } catch (error) {
+      reply = { ok: false, error: error instanceof Error ? error.message : "Something went wrong.", status: await status() }
+    }
+    await updateBadge().catch(() => undefined)
+    sendResponse(reply)
+  }).catch(() => sendResponse({ ok: false, error: "Something went wrong." } satisfies Reply))
+  return true // answers asynchronously
+})

@@ -13,4 +13,5 @@ export interface DeviceSessionResponse {
   userEmail: string;
   /** @nullable */
   userName: string | null;
+  browserDomains: string[];
 }

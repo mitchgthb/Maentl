@@ -18,7 +18,7 @@ import { DeviceKind, type DeviceResponse, type EnrolmentCodeResponse, type FirmS
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { CodeText } from "@/components/ui/code-text"
-import { Badge, ErrorText, PageHeader } from "@/components/ui/field"
+import { Badge, ErrorText, PageHeader, Textarea } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { useAuth } from "@/context/AuthContext"
@@ -164,6 +164,61 @@ const RetentionEditor: React.FC<{ settings: FirmSettingsResponse }> = ({ setting
   )
 }
 
+/** The firm's business sites: the extension records these with title and address, other sites only as "Other browsing". */
+const SitesEditor: React.FC<{ settings: FirmSettingsResponse }> = ({ settings }) => {
+  const queryClient = useQueryClient()
+  const [text, setText] = useState(settings.browserDomains.join("\n"))
+  const update = useUpdateFirmSettings({
+    mutation: { onSuccess: () => queryClient.invalidateQueries({ queryKey: getGetFirmSettingsQueryKey() }) },
+  })
+  const domains = text.split(/[\s,;]+/).map((d) => d.trim()).filter(Boolean)
+
+  return (
+    <form
+      className="mt-3 grid gap-2"
+      onSubmit={(e) => {
+        e.preventDefault()
+        update.mutate({ data: { browserDomains: domains } })
+      }}
+    >
+      <label htmlFor="browser-sites" className="text-sm font-medium">
+        Business sites, one per line (each covers its subdomains)
+      </label>
+      <Textarea id="browser-sites" rows={6} value={text} onChange={(e) => setText(e.target.value)} className="font-mono" />
+      <div className="flex items-center gap-3">
+        <Button type="submit" size="sm" disabled={update.isPending}>
+          Save sites
+        </Button>
+        <ErrorText>{update.error ? errorMessage(update.error) : null}</ErrorText>
+      </div>
+    </form>
+  )
+}
+
+const SitesCard: React.FC<{ admin: boolean }> = ({ admin }) => {
+  const settings = useGetFirmSettings()
+  const data = settings.data?.data
+  if (!data) return null
+  return (
+    <Card className="mt-8">
+      <CardHeader>
+        <CardTitle>What the browser extension records</CardTitle>
+        <CardDescription>
+          On these sites it records the page title and address. On every other site only &quot;Other browsing&quot;, without
+          address. Private windows are never recorded.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        {admin ? (
+          <SitesEditor key={data.browserDomains.join(",")} settings={data} />
+        ) : (
+          <p className="text-sm">{data.browserDomains.join(", ") || "No business sites set."}</p>
+        )}
+      </CardContent>
+    </Card>
+  )
+}
+
 const RetentionCard: React.FC<{ admin: boolean }> = ({ admin }) => {
   const settings = useGetFirmSettings()
   const data = settings.data?.data
@@ -238,6 +293,7 @@ const DevicesView: React.FC = () => {
         </>
       )}
 
+      <SitesCard admin={admin} />
       <RetentionCard admin={admin} />
     </div>
   )

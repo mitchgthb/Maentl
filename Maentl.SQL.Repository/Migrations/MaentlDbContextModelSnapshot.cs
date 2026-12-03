@@ -623,6 +623,10 @@ namespace Maentl.SQL.Repository.Migrations
                     b.Property<int>("ActivityRetentionDays")
                         .HasColumnType("integer");
 
+                    b.PrimitiveCollection<List<string>>("BrowserDomains")
+                        .IsRequired()
+                        .HasColumnType("text[]");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 

@@ -23,6 +23,24 @@ namespace Maentl.SQL.Model
         /// time entries are business records and are not affected.
         /// </summary>
         public int ActivityRetentionDays { get; set; } = RetentionLimits.DefaultDays;
+
+        /// <summary>
+        /// Business sites the browser extension records with their page title and address (a site
+        /// and its subdomains). Every other site is recorded only as "Other browsing", without address.
+        /// </summary>
+        public List<string> BrowserDomains { get; set; } = [.. BrowserDefaults.Domains];
+    }
+
+    /// <summary>The browser allow-list a firm starts with; the firm admin changes it on the Devices page.</summary>
+    public static class BrowserDefaults
+    {
+        public const int MaxDomains = 100;
+
+        public static readonly IReadOnlyList<string> Domains =
+        [
+            "afasonline.com", "belastingdienst.nl", "cloud.microsoft", "exactonline.nl", "kvk.nl",
+            "nextens.nl", "office.com", "sharepoint.com", "simplicate.com", "twinfield.com",
+        ];
     }
 
     /// <summary>Bounds of the firm's retention setting for raw activity.</summary>

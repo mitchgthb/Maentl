@@ -1,0 +1,39 @@
+:root {
+  color-scheme: light dark;
+  --fg: #111827;
+  --muted: #6b7280;
+  --line: #e5e7eb;
+  --accent: #1d4ed8;
+  --bg: #ffffff;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --fg: #f3f4f6; --muted: #9ca3af; --line: #374151; --accent: #60a5fa; --bg: #111827; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; width: 360px; font: 13px/1.45 system-ui, sans-serif; color: var(--fg); background: var(--bg); }
+main { padding: 14px 16px 16px; }
+h1 { font-size: 16px; margin: 0 0 6px; }
+h2 { font-size: 13px; margin: 14px 0 6px; }
+p { margin: 0 0 8px; }
+.muted { color: var(--muted); }
+.error { color: #b91c1c; min-height: 1em; }
+.status { padding: 6px 8px; border-radius: 6px; background: color-mix(in srgb, #15803d 12%, transparent); }
+.status.paused { background: color-mix(in srgb, #6b7280 16%, transparent); }
+.status.offline { background: color-mix(in srgb, #b45309 16%, transparent); }
+form { display: grid; gap: 4px; }
+label { margin-top: 6px; font-weight: 600; }
+input { padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; font: inherit; color: inherit; background: transparent; }
+button { padding: 6px 10px; border: 1px solid var(--accent); border-radius: 6px; background: var(--accent); color: #fff; font: inherit; cursor: pointer; }
+button.secondary { background: transparent; color: var(--accent); }
+button.link { border: none; background: none; color: var(--accent); padding: 0; text-decoration: underline; }
+button:disabled { opacity: 0.6; cursor: default; }
+form button { margin-top: 10px; }
+.row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 8px 0; }
+.row a { color: var(--accent); margin-left: auto; }
+ul.today { list-style: none; margin: 0; padding: 0; max-height: 220px; overflow-y: auto; border-top: 1px solid var(--line); }
+ul.today li { display: grid; grid-template-columns: 1fr auto; gap: 0 8px; padding: 5px 0; border-bottom: 1px solid var(--line); }
+ul.today .when { grid-column: 1; color: var(--muted); font-size: 12px; }
+ul.today .what { grid-column: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+ul.today li > :last-child { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+details { margin: 10px 0; }
+summary { cursor: pointer; font-weight: 600; }

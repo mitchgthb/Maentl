@@ -20,7 +20,7 @@ public sealed class DeviceTests(TestApp app) : IClassFixture<TestApp>
     private sealed record CodeBody(string Code, DateTime ExpiresAt);
     private sealed record CredentialBody(Guid TenantId, Guid DeviceId, string DeviceSecret, string UserEmail);
     private sealed record DeviceBody(Guid Id, Guid UserId, string Name, string Kind, DateTime? RevokedAt);
-    private sealed record SessionBody(Guid DeviceId, string DeviceName, string Kind, string UserEmail);
+    private sealed record SessionBody(Guid DeviceId, string DeviceName, string Kind, string UserEmail, string[] BrowserDomains);
     private sealed record BatchBody(int Accepted, int Duplicates);
     private sealed record EntryBody(Guid Id, bool IsBillable, decimal? ChargedAmount, string? ServiceTypeName, bool IsInternal);
 
@@ -85,6 +85,7 @@ public sealed class DeviceTests(TestApp app) : IClassFixture<TestApp>
         var device = await DeviceClientAsync(credential);
         var session = await device.GetFromJsonAsync<SessionBody>("/api/ingest/session", Json, Ct);
         Assert.Equal(TestApp.AliceA, session!.UserEmail);
+        Assert.Contains("belastingdienst.nl", session.BrowserDomains); // the firm's list for the extension
 
         var sent = await device.PostAsJsonAsync("/api/ingest/activities", Batch("Desktop", signals: ["client:1001", "kvk:12345678"]), Json, Ct);
         Assert.Equal(HttpStatusCode.OK, sent.StatusCode);

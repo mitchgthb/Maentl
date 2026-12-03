@@ -9,6 +9,12 @@ export interface FirmSettingsRequest {
   /**
      * @minimum 7
      * @maximum 365
+     * @nullable
      */
-  activityRetentionDays?: number;
+  activityRetentionDays?: number | null;
+  /**
+     * @maxItems 100
+     * @nullable
+     */
+  browserDomains?: string[] | null;
 }

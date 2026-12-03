@@ -2074,7 +2074,8 @@
           "deviceName",
           "kind",
           "userEmail",
-          "userName"
+          "userName",
+          "browserDomains"
         ],
         "type": "object",
         "properties": {
@@ -2096,6 +2097,12 @@
               "null",
               "string"
             ]
+          },
+          "browserDomains": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
@@ -2248,8 +2255,21 @@
           "activityRetentionDays": {
             "maximum": 365,
             "minimum": 7,
-            "type": "integer",
+            "type": [
+              "null",
+              "integer"
+            ],
             "format": "int32"
+          },
+          "browserDomains": {
+            "maxItems": 100,
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
@@ -2258,7 +2278,8 @@
           "firmName",
           "activityRetentionDays",
           "minRetentionDays",
-          "maxRetentionDays"
+          "maxRetentionDays",
+          "browserDomains"
         ],
         "type": "object",
         "properties": {
@@ -2276,6 +2297,12 @@
           "maxRetentionDays": {
             "type": "integer",
             "format": "int32"
+          },
+          "browserDomains": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
