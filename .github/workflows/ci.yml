@@ -100,6 +100,11 @@ jobs:
       - name: Install (exact lockfile)
         run: npm ci
 
+      # Every package at least 7 days public; younger only as the listed fix for a high or
+      # critical advisory (scripts/cooldown-exceptions.json, checked against GitHub's database).
+      - name: Cooldown (7 days, security fixes excepted)
+        run: npm run cooldown
+
       - name: Audit
         run: npm audit --audit-level=high
 
@@ -134,6 +139,11 @@ jobs:
       # .npmrc sets ignore-scripts: no install scripts run.
       - name: Install (exact lockfile)
         run: npm ci
+
+      # Every package at least 7 days public; younger only as the listed fix for a high or
+      # critical advisory (scripts/cooldown-exceptions.json, checked against GitHub's database).
+      - name: Cooldown (7 days, security fixes excepted)
+        run: npm run cooldown
 
       - name: Audit
         run: npm audit --audit-level=high

@@ -1,0 +1,12 @@
+{
+  "$comment": "npm packages allowed in before their 7-day cooldown, only as the fix for a high or critical advisory. scripts/npm-cooldown.mjs checks each one against GitHub's advisory database and says when an entry can be removed.",
+  "exceptions": [
+    {
+      "package": "cross-spawn",
+      "version": "7.1.2",
+      "advisory": "GHSA-ghv9-86vm-4v8m",
+      "reason": "Critical: command injection on Windows when spawning batch files. Used by ESLint and Orval (build tools only).",
+      "added": "2026-12-03"
+    }
+  ]
+}

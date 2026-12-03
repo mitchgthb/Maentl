@@ -221,10 +221,26 @@ dotnet build Maentl.sln
 $env:MAENTL_TEST_PG = "Host=localhost;Port=5432;Database=postgres;Username=maentl;Password=<POSTGRES_PASSWORD>"
 dotnet test --solution Maentl.sln
 dotnet tool restore; dotnet ef migrations has-pending-model-changes --project Maentl.SQL.Repository --startup-project Maentl
-cd Maentl.SPA; npm ci; npm audit --audit-level=high; npm run lint; npm run build
+cd Maentl.SPA; npm ci; npm run cooldown; npm audit --audit-level=high; npm run lint; npm run build
 npm run api:generate; git diff --exit-code -- openapi src/api/generated   # contract is current
-cd ../clients/extension; npm ci; npm audit --audit-level=high; npm run typecheck; npm test; npm run build
+cd ../clients/extension; npm ci; npm run cooldown; npm audit --audit-level=high; npm run typecheck; npm test; npm run build
 ```
+
+## Dependency updates: 7-day cooldown
+
+A new package version is only used once it has been public for 7 days; most malicious releases
+are found and pulled within that time. Dependabot proposes updates with that delay, and for npm,
+CI checks every package in both lockfiles (`npm run cooldown`, `scripts/npm-cooldown.mjs`).
+
+The exception is a fix for a **high or critical** vulnerability: that goes in at once.
+1. Pin the fixed version (an `overrides` entry if it is an indirect package) and run `npm install`.
+2. Add it to `scripts/cooldown-exceptions.json` with the GitHub advisory (`GHSA-...`) and a reason.
+
+CI looks the advisory up in GitHub's advisory database and accepts the exception only if it is
+high or critical, for that package, and fixed by that version. Once the version is 7 days old,
+CI notes that the entry can be removed.
+
+To pick versions that are already past the cooldown: `npm install --before=<date 7 days ago>`.
 
 ## Database migrations
 
