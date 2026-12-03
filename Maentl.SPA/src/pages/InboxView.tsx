@@ -201,7 +201,7 @@ const SuggestionCard: React.FC<{ s: SuggestionResponse; choices: Choices; onChan
           <ul className="grid gap-1 rounded-md bg-gray-50 p-3 text-sm">
             {s.activities.map((a, i) => (
               <li key={i} className="flex gap-3">
-                <span className="w-12 shrink-0 text-right">{formatMinutes(a.minutes)}</span>
+                <span className="w-12 shrink-0 text-right">{a.minutes > 0 ? formatMinutes(a.minutes) : "<1m"}</span>
                 <span className="w-20 shrink-0 text-muted-foreground">{a.app ?? a.source}</span>
                 <span className="truncate" title={a.reference ?? undefined}>
                   {a.title ?? a.reference ?? "—"}
