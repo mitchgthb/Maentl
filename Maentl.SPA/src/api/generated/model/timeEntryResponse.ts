@@ -16,6 +16,9 @@ export interface TimeEntryResponse {
   dossierTitle: string | null;
   /** @nullable */
   serviceTypeId: string | null;
+  /** @nullable */
+  serviceTypeName: string | null;
+  isInternal: boolean;
   workDate: string;
   actualMinutes: number;
   chargeBasis: ChargeBasis;

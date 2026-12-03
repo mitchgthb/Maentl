@@ -34,4 +34,9 @@ export interface ActivityRequest {
      * @pattern ^[0-9a-f]{64}$
      */
   contentHash?: string | null;
+  /**
+     * @maxItems 20
+     * @nullable
+     */
+  signals?: string[] | null;
 }

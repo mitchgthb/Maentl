@@ -1,0 +1,170 @@
+using System.IO.Compression;
+using System.Text;
+using TaxFlow.Desktop.Core;
+using TaxFlow.Desktop.Core.Documents;
+
+namespace TaxFlow.Desktop.Tests;
+
+/// <summary>Builds minimal Office files and Windows shortcuts for the tests.</summary>
+internal static class Samples
+{
+    public static byte[] Zip(params (string Name, string Content)[] entries)
+    {
+        using var buffer = new MemoryStream();
+        using (var zip = new ZipArchive(buffer, ZipArchiveMode.Create, leaveOpen: true))
+            foreach (var (name, content) in entries)
+            {
+                using var writer = new StreamWriter(zip.CreateEntry(name).Open(), new UTF8Encoding(false));
+                writer.Write(content);
+            }
+        return buffer.ToArray();
+    }
+
+    private const string W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+
+    /// <summary>A Word document with one paragraph per page, separated by manual page breaks.</summary>
+    public static byte[] Docx(params string[] pages) => Zip(("word/document.xml",
+        $"""<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="{W}"><w:body>""" +
+        string.Join("""<w:p><w:r><w:br w:type="page"/></w:r></w:p>""", pages.Select(p => $"<w:p><w:r><w:t>{p}</w:t></w:r></w:p>")) +
+        "</w:body></w:document>"));
+
+    public static byte[] Xlsx(params string[] sharedStrings) => Zip(
+        ("xl/sharedStrings.xml", """<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">""" +
+            string.Concat(sharedStrings.Select(s => $"<si><t>{s}</t></si>")) + "</sst>"),
+        ("xl/worksheets/sheet1.xml", """<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1">""" +
+            string.Concat(sharedStrings.Select((_, i) => $"""<c r="A{i + 1}" t="s"><v>{i}</v></c>""")) +
+            """<c r="B1"><v>12345678</v></c></row></sheetData></worksheet>"""));
+
+    /// <summary>A shortcut with a LinkInfo block pointing at a local path ([MS-SHLLINK]).</summary>
+    public static byte[] Lnk(string target, bool unicode)
+    {
+        var header = new byte[0x4C];
+        BitConverter.GetBytes(0x4C).CopyTo(header, 0);
+        BitConverter.GetBytes(0x02u).CopyTo(header, 0x14); // HasLinkInfo
+
+        var headerSize = unicode ? 0x24 : 0x1C;
+        var volume = new byte[0x11];
+        BitConverter.GetBytes(0x11).CopyTo(volume, 0);
+        BitConverter.GetBytes(0x10).CopyTo(volume, 0x0C);
+
+        var ansiPath = Encoding.Latin1.GetBytes(target + "\0");
+        var ansiSuffix = new byte[] { 0 };
+        var uniPath = unicode ? Encoding.Unicode.GetBytes(target + "\0") : [];
+        var uniSuffix = unicode ? new byte[] { 0, 0 } : [];
+
+        var volumeOffset = headerSize;
+        var pathOffset = volumeOffset + volume.Length;
+        var suffixOffset = pathOffset + ansiPath.Length;
+        var uniPathOffset = suffixOffset + ansiSuffix.Length;
+        var uniSuffixOffset = uniPathOffset + uniPath.Length;
+        var size = uniSuffixOffset + uniSuffix.Length;
+
+        var info = new byte[size];
+        BitConverter.GetBytes(size).CopyTo(info, 0);
+        BitConverter.GetBytes(headerSize).CopyTo(info, 4);
+        BitConverter.GetBytes(1).CopyTo(info, 8); // VolumeIDAndLocalBasePath
+        BitConverter.GetBytes(volumeOffset).CopyTo(info, 0x0C);
+        BitConverter.GetBytes(pathOffset).CopyTo(info, 0x10);
+        BitConverter.GetBytes(0).CopyTo(info, 0x14);
+        BitConverter.GetBytes(suffixOffset).CopyTo(info, 0x18);
+        if (unicode)
+        {
+            BitConverter.GetBytes(uniPathOffset).CopyTo(info, 0x1C);
+            BitConverter.GetBytes(uniSuffixOffset).CopyTo(info, 0x20);
+        }
+        volume.CopyTo(info, volumeOffset);
+        ansiPath.CopyTo(info, pathOffset);
+        ansiSuffix.CopyTo(info, suffixOffset);
+        uniPath.CopyTo(info, uniPathOffset);
+        uniSuffix.CopyTo(info, uniSuffixOffset);
+
+        return [.. header, .. info];
+    }
+}
+
+public sealed class DocumentReaderTests : IDisposable
+{
+    private readonly string _folder = Directory.CreateTempSubdirectory("taxflow-tests-").FullName;
+
+    private string Save(string name, byte[] content)
+    {
+        var path = Path.Combine(_folder, name);
+        File.WriteAllBytes(path, content);
+        return path;
+    }
+
+    [Fact]
+    public void Word_reads_only_the_first_pages()
+    {
+        var path = Save("a.docx", Samples.Docx("Voorblad", "Jansen BV KvK 12345678", "Pagina drie: geheim NL999999999B99"));
+
+        var two = DocumentReader.ReadStart(path, pages: 2, maxBytes: 1_000_000)!;
+        Assert.Contains("KvK 12345678", two);
+        Assert.DoesNotContain("NL999999999B99", two);
+
+        var one = DocumentReader.ReadStart(path, pages: 1, maxBytes: 1_000_000)!;
+        Assert.DoesNotContain("12345678", one); // the cover page only: why the default is two
+    }
+
+    [Fact]
+    public void Excel_resolves_shared_strings_and_numbers()
+    {
+        var text = DocumentReader.ReadStart(Save("b.xlsx", Samples.Xlsx("Klant", "Jansen BV")), 2, 1_000_000)!;
+        Assert.Contains("Jansen BV", text);
+        Assert.Contains("12345678", text);
+    }
+
+    [Fact]
+    public void Too_large_corrupt_or_unknown_files_give_nothing()
+    {
+        Assert.Null(DocumentReader.ReadStart(Save("c.docx", Samples.Docx("x")), 2, maxBytes: 10));
+        Assert.Null(DocumentReader.ReadStart(Save("d.docx", "not a zip"u8.ToArray()), 2, 1_000_000));
+        Assert.Null(DocumentReader.ReadStart(Save("e.pdf", "%PDF-broken"u8.ToArray()), 2, 1_000_000));
+        Assert.Null(DocumentReader.ReadStart(Save("f.exe", [1, 2, 3]), 2, 1_000_000));
+    }
+
+    [Fact]
+    public void Xml_with_a_dtd_is_refused()
+    {
+        var evil = Samples.Zip(("word/document.xml",
+            """<?xml version="1.0"?><!DOCTYPE x [<!ENTITY e SYSTEM "file:///c:/windows/win.ini">]><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>&e;</w:t></w:r></w:p></w:body></w:document>"""));
+        Assert.Null(DocumentReader.ReadStart(Save("g.docx", evil), 2, 1_000_000));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Shortcut_targets_are_read(bool unicode)
+    {
+        Assert.Equal(@"C:\Klanten\1043 Jansen BV\IB 2025.xlsx", LnkParser.TryGetTarget(Samples.Lnk(@"C:\Klanten\1043 Jansen BV\IB 2025.xlsx", unicode)));
+    }
+
+    [Fact]
+    public void Broken_shortcuts_give_null()
+    {
+        var lnk = Samples.Lnk(@"C:\a.xlsx", unicode: true);
+        Assert.Null(LnkParser.TryGetTarget(lnk.AsSpan(0, 0x50)));
+        Assert.Null(LnkParser.TryGetTarget(new byte[200]));
+    }
+
+    [Fact]
+    public void Scanner_finds_the_document_through_recent_files_and_collects_signals()
+    {
+        var recent = Directory.CreateDirectory(Path.Combine(_folder, "Recent")).FullName;
+        var clientFolder = Directory.CreateDirectory(Path.Combine(_folder, "Klanten", "1043 Jansen BV")).FullName;
+        var document = Path.Combine(clientFolder, "IB 2025.docx");
+        File.WriteAllBytes(document, Samples.Docx("Voorblad", "KvK 12345678, piet@jansen.nl"));
+        File.WriteAllBytes(Path.Combine(recent, "IB 2025.docx.lnk"), Samples.Lnk(document, unicode: true));
+
+        var scanner = new DocumentScanner(new RecentDocuments(recent), new CaptureOptions());
+        var scan = scanner.Scan("IB 2025.docx - Word", CancellationToken.None);
+
+        Assert.Equal(document, scan.Path);
+        Assert.Contains("client:1043", scan.Signals);
+        Assert.Contains("name:Jansen BV", scan.Signals);
+        Assert.Contains("kvk:12345678", scan.Signals);
+        Assert.Contains("domain:jansen.nl", scan.Signals);
+    }
+
+    public void Dispose() => Directory.Delete(_folder, recursive: true);
+}

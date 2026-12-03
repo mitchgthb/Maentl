@@ -60,6 +60,7 @@ builder.Services.AddScoped<IActivityService, ActivityService>();
 builder.Services.AddScoped<ISuggestionService, SuggestionService>();
 builder.Services.AddScoped<ITimeEntryService, TimeEntryService>();
 builder.Services.AddScoped<IAuditService, AuditService>();
+builder.Services.AddScoped<BL.Devices.IDeviceService, BL.Devices.DeviceService>();
 
 // Effort estimation: one service, one strategy per capture source
 builder.Services.AddSingleton<IEffortStrategy, MeasuredEffortStrategy>();

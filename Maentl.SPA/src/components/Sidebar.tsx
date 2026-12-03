@@ -1,6 +1,6 @@
 import type React from "react"
 import { NavLink } from "react-router"
-import { BookOpen, Briefcase, CheckCheck, Clock, Users } from "lucide-react"
+import { BookOpen, Briefcase, CheckCheck, Clock, Laptop, Users } from "lucide-react"
 import { useAuth } from "@/context/AuthContext"
 import { isManager } from "@/lib/roles"
 
@@ -10,6 +10,7 @@ const navItems = [
   { path: "/clients", label: "Clients", icon: Users },
   { path: "/services", label: "Services", icon: BookOpen },
   { path: "/approvals", label: "Approvals", icon: CheckCheck, managerOnly: true },
+  { path: "/devices", label: "Devices", icon: Laptop },
 ]
 
 const Sidebar: React.FC = () => {

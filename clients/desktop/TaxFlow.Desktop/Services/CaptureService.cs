@@ -1,0 +1,111 @@
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using Microsoft.Win32;
+using TaxFlow.Desktop.Core;
+using TaxFlow.Desktop.Core.Capture;
+using TaxFlow.Desktop.Core.Documents;
+using TaxFlow.Desktop.Core.Sync;
+using TaxFlow.Desktop.Platform;
+
+namespace TaxFlow.Desktop.Services
+{
+    /// <summary>
+    /// The capture loop: one sample per second, turned into work blocks. When a block starts, the
+    /// document behind the window is looked up and its first pages scanned (in the background);
+    /// when it ends, it is cleaned and queued. Nothing is captured while paused, locked or unpaired.
+    /// </summary>
+    public sealed class CaptureService(
+        IOptions<CaptureOptions> options,
+        AgentState state,
+        LocalStore store,
+        ForegroundSampler sampler,
+        DocumentScanner scanner,
+        ILogger<CaptureService> logger) : BackgroundService
+    {
+        private static readonly TimeSpan ScanTimeout = TimeSpan.FromSeconds(10);
+        private readonly Dictionary<WorkBlock, Task> _scans = [];
+
+        protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+        {
+            var segmenter = new ActivitySegmenter(options.Value);
+            SystemEvents.SessionSwitch += OnSessionSwitch;
+            try
+            {
+                using var timer = new PeriodicTimer(options.Value.PollInterval);
+                WorkBlock? watched = null;
+                while (await timer.WaitForNextTickAsync(stoppingToken))
+                {
+                    try
+                    {
+                        if (!state.ShouldCapture || state.IsPaused)
+                        {
+                            await FinishAsync(segmenter.Flush(DateTime.UtcNow));
+                            watched = null;
+                            continue;
+                        }
+
+                        var closed = segmenter.Add(sampler.Sample());
+                        if (segmenter.Current is { } current && !ReferenceEquals(current, watched))
+                        {
+                            watched = current;
+                            _scans[current] = ScanAsync(current, stoppingToken);
+                        }
+                        await FinishAsync(closed);
+                    }
+                    catch (Exception e) when (e is not OperationCanceledException)
+                    {
+                        logger.LogWarning(e, "Capture sample failed; continuing.");
+                    }
+                }
+            }
+            catch (OperationCanceledException) { }
+            finally
+            {
+                SystemEvents.SessionSwitch -= OnSessionSwitch;
+                await FinishAsync(segmenter.Flush(DateTime.UtcNow)); // shutdown: keep the last block
+            }
+        }
+
+        private Task ScanAsync(WorkBlock block, CancellationToken stoppingToken) => Task.Run(() =>
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
+            timeout.CancelAfter(ScanTimeout);
+            try
+            {
+                var scan = scanner.Scan(block.Title, timeout.Token);
+                block.DocumentPath = scan.Path;
+                block.AddSignals(scan.Signals);
+            }
+            catch (OperationCanceledException) { /* slow or huge document: name and path only */ }
+            catch (Exception e)
+            {
+                logger.LogDebug(e, "Document scan failed.");
+            }
+        }, CancellationToken.None);
+
+        private async Task FinishAsync(WorkBlock? block)
+        {
+            // Blocks too short to keep still had a scan; forget those.
+            foreach (var done in _scans.Keys.Where(b => b != block && b.EndedAt < DateTime.UtcNow.AddMinutes(-1)).ToList())
+                _scans.Remove(done);
+            if (block is null) return;
+
+            if (_scans.Remove(block, out var scan))
+                await Task.WhenAny(scan, Task.Delay(TimeSpan.FromSeconds(3))); // usually long done
+
+            var device = state.Device;
+            if (device is null) return;
+            store.Enqueue(ActivitySegmenter.ToRequest(block, device.DeviceId));
+            state.Captured();
+        }
+
+        private void OnSessionSwitch(object? sender, SessionSwitchEventArgs e)
+        {
+            if (e.Reason is SessionSwitchReason.SessionLock or SessionSwitchReason.ConsoleDisconnect or SessionSwitchReason.RemoteDisconnect)
+                state.SessionLocked(true);
+            else if (e.Reason is SessionSwitchReason.SessionUnlock or SessionSwitchReason.ConsoleConnect or SessionSwitchReason.RemoteConnect)
+                state.SessionLocked(false);
+        }
+    }
+}

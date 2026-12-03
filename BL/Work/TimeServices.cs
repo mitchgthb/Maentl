@@ -17,7 +17,8 @@ namespace BL.Work
 
     public interface IActivityService
     {
-        Task<ActivityBatchResult> IngestAsync(ActivityBatchRequest request, Guid? deviceId);
+        /// <param name="allowedSources">Sources this caller may send; a browser extension cannot claim desktop activity.</param>
+        Task<ActivityBatchResult> IngestAsync(ActivityBatchRequest request, Guid? deviceId, IReadOnlySet<ActivitySource>? allowedSources = null);
         Task<IReadOnlyList<ActivityResponse>> ListMineAsync(DateTime from, DateTime to);
         Task DeleteMineAsync(Guid id);
     }
@@ -30,7 +31,11 @@ namespace BL.Work
     {
         private static readonly TimeSpan MaxLength = TimeSpan.FromHours(24);
 
-        public async Task<ActivityBatchResult> IngestAsync(ActivityBatchRequest request, Guid? deviceId)
+        // kind:value, e.g. "client:1043", "kvk:12345678", "domain:jansen.nl". No RSIN: it cannot be told apart from a BSN.
+        private static readonly System.Text.RegularExpressions.Regex SignalFormat =
+            new(@"^(client|kvk|vat|domain|email|name|dossier):\S.{0,119}$", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+        public async Task<ActivityBatchResult> IngestAsync(ActivityBatchRequest request, Guid? deviceId, IReadOnlySet<ActivitySource>? allowedSources = null)
         {
             var userId = CurrentUser.Id(tenant);
             var now = DateTime.UtcNow;
@@ -44,6 +49,15 @@ namespace BL.Work
                     throw DomainException.Invalid("Activity start must be within the last 31 days.");
                 if (a.EndedAt is { } end && (end < a.StartedAt || end - a.StartedAt > MaxLength))
                     throw DomainException.Invalid("Activity end must be after its start and within 24 hours.");
+                if (allowedSources is not null && !allowedSources.Contains(a.Source))
+                    throw DomainException.Forbidden($"This device cannot send {a.Source} activity.");
+                foreach (var signal in a.Signals ?? [])
+                {
+                    if (!SignalFormat.IsMatch(signal))
+                        throw DomainException.Invalid($"Signal \"{signal}\" must look like kind:value (client, kvk, vat, domain, email, name or dossier).");
+                    if (Clients.ClientRules.RedactBsns(signal) != signal)
+                        throw DomainException.Invalid("Signals must never contain a BSN.");
+                }
             }
 
             var hashes = request.Activities.Where(a => a.ContentHash is not null).Select(a => a.ContentHash!).ToList();
@@ -64,9 +78,11 @@ namespace BL.Work
                     StartedAt = a.StartedAt,
                     EndedAt = a.EndedAt,
                     App = a.App,
-                    Title = a.Title,
-                    Reference = a.Reference,
+                    // Clients strip BSNs before sending; this is the second line of defence.
+                    Title = Clients.ClientRules.RedactBsns(a.Title),
+                    Reference = Clients.ClientRules.RedactBsns(a.Reference),
                     ContentHash = a.ContentHash,
+                    Signals = a.Signals?.Distinct().ToList() ?? [],
                 });
                 accepted++;
             }
@@ -145,7 +161,8 @@ namespace BL.Work
     {
         private IQueryable<TimeEntry> Entries =>
             db.TimeEntries.Include(t => t.Dossier).ThenInclude(d => d!.Client)
-              .Include(t => t.Dossier).ThenInclude(d => d!.ServiceType);
+              .Include(t => t.Dossier).ThenInclude(d => d!.ServiceType)
+              .Include(t => t.ServiceType);
 
         public async Task<IReadOnlyList<TimeEntryResponse>> ListMineAsync(DateOnly from, DateOnly to)
         {
@@ -242,19 +259,25 @@ namespace BL.Work
             if (r.WorkDate > DateOnly.FromDateTime(DateTime.UtcNow.AddDays(1)))
                 throw DomainException.Invalid("Work date cannot be in the future.");
 
+            // Internal time (training, office work...) is never on a client dossier and never billed.
+            var isInternal = serviceType?.IsInternal == true;
+            if (isInternal && dossier is not null)
+                throw DomainException.Invalid("Internal time cannot be booked on a client dossier.");
+            var billable = r.IsBillable && !isInternal;
+
             entry.DossierId = r.DossierId;
             entry.ServiceTypeId = serviceTypeId;
             entry.WorkDate = r.WorkDate;
             entry.ActualMinutes = r.ActualMinutes;
             entry.ChargeBasis = r.ChargeBasis;
-            entry.IsBillable = r.IsBillable;
+            entry.IsBillable = billable;
             entry.Description = string.IsNullOrWhiteSpace(r.Description) ? null : r.Description.Trim();
-            entry.ChargedAmount = r.IsBillable ? Charge.Suggest(r.ChargeBasis, r.ActualMinutes, serviceType) : null;
+            entry.ChargedAmount = billable ? Charge.Suggest(r.ChargeBasis, r.ActualMinutes, serviceType) : null;
         }
 
         private static TimeEntryResponse ToResponse(TimeEntry t) => new(
             t.Id, t.UserId, t.DossierId, t.Dossier is null ? null : DossierService.Title(t.Dossier), t.ServiceTypeId,
-            t.WorkDate, t.ActualMinutes, t.ChargeBasis, t.ChargedAmount, t.IsBillable, t.Status, t.Description,
+            t.ServiceType?.Name, t.ServiceType?.IsInternal == true, t.WorkDate, t.ActualMinutes, t.ChargeBasis, t.ChargedAmount, t.IsBillable, t.Status, t.Description,
             t.ConfirmedAt, t.ApprovedAt);
     }
 

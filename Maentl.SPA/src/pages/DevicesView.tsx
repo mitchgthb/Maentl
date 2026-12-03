@@ -1,0 +1,172 @@
+import { useEffect, useState } from "react"
+import { useQueryClient } from "@tanstack/react-query"
+import { Laptop, Plus, Puzzle } from "lucide-react"
+import {
+  getListFirmDevicesQueryKey,
+  getListMyDevicesQueryKey,
+  useCreateEnrolmentCode,
+  useListFirmDevices,
+  useListMyDevices,
+  useRevokeDevice,
+} from "@/api/generated/endpoints/devices/devices"
+import { DeviceKind, type DeviceResponse, type EnrolmentCodeResponse } from "@/api/generated/model"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { CodeText } from "@/components/ui/code-text"
+import { Badge, ErrorText, PageHeader } from "@/components/ui/field"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { useAuth } from "@/context/AuthContext"
+import { errorMessage } from "@/lib/forms"
+import { isAdmin } from "@/lib/roles"
+
+const formatTime = (value: string | null) =>
+  value ? new Intl.DateTimeFormat("nl-NL", { dateStyle: "short", timeStyle: "short" }).format(new Date(value)) : "—"
+
+/** Counts down to the code's expiry; the code is useless afterwards. */
+const PairingCode: React.FC<{ code: EnrolmentCodeResponse; onClose: () => void }> = ({ code, onClose }) => {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 1000)
+    return () => window.clearInterval(timer)
+  }, [])
+  const left = Math.max(0, Math.round((new Date(code.expiresAt).getTime() - now) / 1000))
+
+  return (
+    <Card className="mb-6">
+      <CardHeader>
+        <CardTitle>Pairing code</CardTitle>
+        <CardDescription>
+          Type this code into the TaxFlow desktop app or browser extension. It works once and only for your account.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-wrap items-center gap-6">
+        <span className="rounded-md bg-gray-100 px-4 py-3 text-2xl">
+          <CodeText value={code.code.replace("-", "")} className="text-2xl" />
+        </span>
+        <span className="text-sm text-muted-foreground">
+          {left > 0 ? `Valid for ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}` : "Expired: create a new code."}
+        </span>
+        <Button variant="ghost" onClick={onClose} className="ml-auto">
+          Done
+        </Button>
+      </CardContent>
+    </Card>
+  )
+}
+
+const DeviceTable: React.FC<{
+  devices: DeviceResponse[]
+  showOwner?: boolean
+  onRevoke: (device: DeviceResponse) => void
+  busy: boolean
+}> = ({ devices, showOwner, onRevoke, busy }) => (
+  <Table>
+    <TableHeader>
+      <TableRow>
+        {showOwner && <TableHead>Colleague</TableHead>}
+        <TableHead>Device</TableHead>
+        <TableHead>Platform</TableHead>
+        <TableHead>Paired</TableHead>
+        <TableHead>Last seen</TableHead>
+        <TableHead>Status</TableHead>
+        <TableHead />
+      </TableRow>
+    </TableHeader>
+    <TableBody>
+      {devices.map((d) => (
+        <TableRow key={d.id}>
+          {showOwner && <TableCell>{d.userName ?? "—"}</TableCell>}
+          <TableCell>
+            <span className="flex items-center gap-2">
+              {d.kind === DeviceKind.Desktop ? <Laptop className="h-4 w-4" /> : <Puzzle className="h-4 w-4" />}
+              {d.name}
+            </span>
+          </TableCell>
+          <TableCell>{d.platform ?? "—"}</TableCell>
+          <TableCell>{formatTime(d.enrolledAt)}</TableCell>
+          <TableCell>{formatTime(d.lastSeenAt)}</TableCell>
+          <TableCell>
+            {d.revokedAt ? (
+              <span title={d.revokedBy ? `by ${d.revokedBy}` : undefined}>
+                <Badge tone="red">revoked {formatTime(d.revokedAt)}</Badge>
+              </span>
+            ) : (
+              <Badge tone="green">active</Badge>
+            )}
+          </TableCell>
+          <TableCell className="text-right">
+            {!d.revokedAt && (
+              <Button size="sm" variant="outline" disabled={busy} onClick={() => onRevoke(d)}>
+                Revoke
+              </Button>
+            )}
+          </TableCell>
+        </TableRow>
+      ))}
+      {devices.length === 0 && (
+        <TableRow>
+          <TableCell colSpan={showOwner ? 7 : 6} className="text-center text-muted-foreground">
+            No devices paired yet.
+          </TableCell>
+        </TableRow>
+      )}
+    </TableBody>
+  </Table>
+)
+
+/**
+ * Pair the desktop app or browser extension with a one-time code, and revoke devices.
+ * A revoked device stops at its next request. Firm admins see every device in the firm.
+ */
+const DevicesView: React.FC = () => {
+  const { user } = useAuth()
+  const admin = isAdmin(user)
+  const queryClient = useQueryClient()
+  const [code, setCode] = useState<EnrolmentCodeResponse | null>(null)
+
+  const mine = useListMyDevices()
+  const firm = useListFirmDevices({ query: { enabled: admin } })
+  const createCode = useCreateEnrolmentCode()
+  const revoke = useRevokeDevice({
+    mutation: {
+      onSuccess: async () => {
+        await queryClient.invalidateQueries({ queryKey: getListMyDevicesQueryKey() })
+        await queryClient.invalidateQueries({ queryKey: getListFirmDevicesQueryKey() })
+      },
+    },
+  })
+
+  const pair = async () => setCode((await createCode.mutateAsync()).data)
+  const confirmRevoke = (d: DeviceResponse) => {
+    if (window.confirm(`Revoke "${d.name}"? It stops sending activity at once and must be paired again.`)) {
+      revoke.mutate({ id: d.id })
+    }
+  }
+
+  return (
+    <div>
+      <PageHeader title="Devices" description="The desktop app and browser extension that capture your work.">
+        <Button onClick={pair} disabled={createCode.isPending}>
+          <Plus /> Pair a device
+        </Button>
+      </PageHeader>
+
+      {code && <PairingCode code={code} onClose={() => setCode(null)} />}
+      <ErrorText>
+        {createCode.error ? errorMessage(createCode.error) : revoke.error ? errorMessage(revoke.error) : mine.error ? errorMessage(mine.error) : null}
+      </ErrorText>
+
+      <h2 className="mb-2 mt-4 text-lg font-semibold">My devices</h2>
+      <DeviceTable devices={mine.data?.data ?? []} onRevoke={confirmRevoke} busy={revoke.isPending} />
+
+      {admin && (
+        <>
+          <h2 className="mb-2 mt-8 text-lg font-semibold">All devices in the firm</h2>
+          <DeviceTable devices={firm.data?.data ?? []} showOwner onRevoke={confirmRevoke} busy={revoke.isPending} />
+        </>
+      )}
+    </div>
+  )
+}
+
+export default DevicesView

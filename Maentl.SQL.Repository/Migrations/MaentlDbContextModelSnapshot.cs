@@ -62,6 +62,10 @@ namespace Maentl.SQL.Repository.Migrations
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)");
 
+                    b.PrimitiveCollection<List<string>>("Signals")
+                        .IsRequired()
+                        .HasColumnType("text[]");
+
                     b.Property<int>("Source")
                         .HasColumnType("integer");
 
@@ -333,6 +337,91 @@ namespace Maentl.SQL.Repository.Migrations
                     b.ToTable("ClientContacts");
                 });
 
+            modelBuilder.Entity("Maentl.SQL.Model.Device", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("LastSeenAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ModifiedBy")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Platform")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTime?>("RevokedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("RevokedBy")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<string>("SecretHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "UserId");
+
+                    b.ToTable("Devices");
+                });
+
+            modelBuilder.Entity("Maentl.SQL.Model.DeviceEnrolmentCode", b =>
+                {
+                    b.Property<string>("CodeHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("CodeHash");
+
+                    b.HasIndex("ExpiresAt");
+
+                    b.HasIndex("TenantId", "UserId");
+
+                    b.ToTable("DeviceEnrolmentCodes");
+                });
+
             modelBuilder.Entity("Maentl.SQL.Model.Dossier", b =>
                 {
                     b.Property<Guid>("Id")
@@ -415,6 +504,9 @@ namespace Maentl.SQL.Repository.Migrations
                         .HasColumnType("numeric(12,2)");
 
                     b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsInternal")
                         .HasColumnType("boolean");
 
                     b.Property<DateTime?>("ModifiedAt")
@@ -1041,6 +1133,32 @@ namespace Maentl.SQL.Repository.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Maentl.SQL.Model.Device", b =>
+                {
+                    b.HasOne("Maentl.SQL.Model.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Maentl.SQL.Model.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "UserId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Maentl.SQL.Model.DeviceEnrolmentCode", b =>
+                {
+                    b.HasOne("Maentl.SQL.Model.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "UserId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Maentl.SQL.Model.Dossier", b =>
                 {
                     b.HasOne("Maentl.SQL.Model.Tenant", null)
@@ -1125,7 +1243,7 @@ namespace Maentl.SQL.Repository.Migrations
                         .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict);
 
-                    b.HasOne("Maentl.SQL.Model.ServiceType", null)
+                    b.HasOne("Maentl.SQL.Model.ServiceType", "ServiceType")
                         .WithMany()
                         .HasForeignKey("TenantId", "ServiceTypeId")
                         .HasPrincipalKey("TenantId", "Id")
@@ -1145,6 +1263,8 @@ namespace Maentl.SQL.Repository.Migrations
                         .IsRequired();
 
                     b.Navigation("Dossier");
+
+                    b.Navigation("ServiceType");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<System.Guid>", b =>

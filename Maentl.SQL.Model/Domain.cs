@@ -67,6 +67,12 @@ namespace Maentl.SQL.Model
 
         public decimal? FixedFee { get; set; }
 
+        /// <summary>
+        /// Internal work (training, office work, sales, management): never billed, never on a dossier.
+        /// Gives non-client time a category the firm can report on.
+        /// </summary>
+        public bool IsInternal { get; set; }
+
         public bool IsActive { get; set; } = true;
     }
 
@@ -121,6 +127,59 @@ namespace Maentl.SQL.Model
         /// <summary>Hash of the raw payload, to drop duplicates sent twice by an agent.</summary>
         [MaxLength(64)]
         public string? ContentHash { get; set; }
+
+        /// <summary>
+        /// Identifiers the capture client found on the device ("client:1043", "kvk:12345678",
+        /// "domain:jansen.nl"). Document and mail text is read only on the device; only these
+        /// derived signals are sent and stored.
+        /// </summary>
+        public List<string> Signals { get; set; } = [];
+    }
+
+    /// <summary>
+    /// An enrolled capture client (desktop tray app or browser extension) of one user. It signs in
+    /// with its own secret, stored here only as a hash, and can be revoked on its own.
+    /// </summary>
+    public class Device : TenantEntityBase<Guid>, IAuditLogged
+    {
+        public Guid UserId { get; set; }
+
+        [Required, MaxLength(100)]
+        public string Name { get; set; } = string.Empty;
+
+        public DeviceKind Kind { get; set; }
+
+        /// <summary>Operating system or browser, as reported by the client (informational).</summary>
+        [MaxLength(100)]
+        public string? Platform { get; set; }
+
+        /// <summary>SHA-256 of the device secret; the secret itself is shown to the device once.</summary>
+        [Required, MaxLength(64)]
+        public string SecretHash { get; set; } = string.Empty;
+
+        public DateTime? LastSeenAt { get; set; }
+
+        public DateTime? RevokedAt { get; set; }
+
+        [MaxLength(256)]
+        public string? RevokedBy { get; set; }
+    }
+
+    /// <summary>
+    /// A one-time pairing code, valid for a few minutes. Deliberately not row-level secured: the
+    /// device redeeming it is not signed in yet, so the lookup by code hash has no tenant. It holds
+    /// only the hash and ids, and is deleted when used.
+    /// </summary>
+    public class DeviceEnrolmentCode
+    {
+        [MaxLength(64)]
+        public string CodeHash { get; set; } = string.Empty;
+
+        public Guid TenantId { get; set; }
+
+        public Guid UserId { get; set; }
+
+        public DateTime ExpiresAt { get; set; }
     }
 
     /// <summary>A proposed time entry built from activities, shown with confidence and the reason.</summary>
@@ -164,6 +223,7 @@ namespace Maentl.SQL.Model
         public Dossier? Dossier { get; set; }
 
         public Guid? ServiceTypeId { get; set; }
+        public ServiceType? ServiceType { get; set; }
 
         public DateOnly WorkDate { get; set; }
 

@@ -23,6 +23,8 @@ namespace Maentl.Infrastructure
                     DomainErrorKind.Forbidden => StatusCodes.Status403Forbidden,
                     _ => StatusCodes.Status400BadRequest,
                 }, d.Message),
+                // Two requests changed or used the same row at once (e.g. one pairing code redeemed twice).
+                DbUpdateConcurrencyException => (StatusCodes.Status409Conflict, "This was changed at the same time. Try again."),
                 DbUpdateException { InnerException: PostgresException pg } => pg.SqlState switch
                 {
                     PostgresErrorCodes.UniqueViolation => (StatusCodes.Status409Conflict, "This already exists."),

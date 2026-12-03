@@ -105,11 +105,14 @@ namespace DTO
         [Range(0, 1_000_000)]
         public decimal? FixedFee { get; init; }
 
+        /// <summary>Internal category (training, office work...): not billed, not used on dossiers, no rate needed.</summary>
+        public bool IsInternal { get; init; }
+
         public bool IsActive { get; init; } = true;
     }
 
     public sealed record ServiceTypeResponse(
-        Guid Id, string Name, int StandardMinutes, ChargeBasis ChargeBasis, decimal? HourlyRate, decimal? FixedFee, bool IsActive);
+        Guid Id, string Name, int StandardMinutes, ChargeBasis ChargeBasis, decimal? HourlyRate, decimal? FixedFee, bool IsInternal, bool IsActive);
 
     // ---------- Dossiers ----------
 
@@ -174,6 +177,13 @@ namespace DTO
 
         [RegularExpression("^[0-9a-f]{64}$")]
         public string? ContentHash { get; init; }
+
+        /// <summary>
+        /// Identifiers found on the device, as "kind:value": client, kvk, rsin, vat, domain, email, name, dossier.
+        /// The text they were found in stays on the device.
+        /// </summary>
+        [MaxLength(20)]
+        public List<string>? Signals { get; init; }
     }
 
     public sealed class ActivityBatchRequest
@@ -229,6 +239,8 @@ namespace DTO
         Guid? DossierId,
         string? DossierTitle,
         Guid? ServiceTypeId,
+        string? ServiceTypeName,
+        bool IsInternal,
         DateOnly WorkDate,
         int ActualMinutes,
         ChargeBasis ChargeBasis,
@@ -238,6 +250,47 @@ namespace DTO
         string? Description,
         DateTime? ConfirmedAt,
         DateTime? ApprovedAt);
+
+    // ---------- Devices ----------
+
+    /// <summary>A one-time pairing code for a new device of the signed-in user.</summary>
+    public sealed record EnrolmentCodeResponse(string Code, DateTime ExpiresAt);
+
+    public sealed class DeviceEnrolRequest
+    {
+        /// <summary>The pairing code shown in the web app ("ABCD-EFGH").</summary>
+        [Required, StringLength(20, MinimumLength = 8)]
+        public required string Code { get; init; }
+
+        [Required, StringLength(100, MinimumLength = 1)]
+        public required string Name { get; init; }
+
+        public DeviceKind Kind { get; init; }
+
+        [StringLength(100)]
+        public string? Platform { get; init; }
+    }
+
+    /// <summary>
+    /// Returned once to the device. It keeps all three values in protected storage and exchanges
+    /// them at /connect/token for short-lived access tokens.
+    /// </summary>
+    public sealed record DeviceEnrolResponse(Guid TenantId, Guid DeviceId, string DeviceSecret, string UserEmail);
+
+    public sealed record DeviceResponse(
+        Guid Id,
+        Guid UserId,
+        string? UserName,
+        string Name,
+        DeviceKind Kind,
+        string? Platform,
+        DateTime EnrolledAt,
+        DateTime? LastSeenAt,
+        DateTime? RevokedAt,
+        string? RevokedBy);
+
+    /// <summary>What a capture client shows in its status ("signed in as ... on ...").</summary>
+    public sealed record DeviceSessionResponse(Guid DeviceId, string DeviceName, DeviceKind Kind, string UserEmail, string? UserName);
 
     // ---------- Users ----------
 

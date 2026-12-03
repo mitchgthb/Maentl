@@ -24,8 +24,6 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
-  ActivityBatchRequest,
-  ActivityBatchResult,
   ActivityResponse,
   ListMyActivitiesParams
 } from '../../model';
@@ -35,26 +33,6 @@ import { apiFetch } from '../../../fetcher';
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
-
-const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string | number | boolean | bigint | readonly string[] | undefined>)[]) => {
-  const seen = new Set<string>();
-  const layers: [string, string | readonly string[]][][] = [];
-  for (const source of sources.reverse()) {
-    if (!source) continue;
-    const entries = source instanceof Headers
-      ? source.entries()
-      : Symbol.iterator in source
-        ? Array.from(source as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string])
-        : Object.entries<string | number | boolean | bigint | readonly string[] | undefined>(source);
-    const layer: [string, string | readonly string[]][] = [];
-    for (const [name, value] of entries) {
-      if (value !== undefined && !seen.has(name.toLowerCase())) layer.push([name, typeof value === 'object' ? value : String(value)]);
-    }
-    for (const [name] of layer) seen.add(name.toLowerCase());
-    layers.push(layer);
-  }
-  return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
-};
 
 
 const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKey: K } => {
@@ -72,86 +50,7 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   return result;
 };
 
-export type ingestActivitiesResponse200 = {
-  data: ActivityBatchResult
-  status: 200
-}
-
-export type ingestActivitiesResponseSuccess = (ingestActivitiesResponse200) & {
-  headers: Headers;
-};
-;
-
-export type ingestActivitiesResponse = (ingestActivitiesResponseSuccess)
-
-export const getIngestActivitiesUrl = () => {
-
-
-
-
-  return `/api/activities`
-}
-
-export const ingestActivities = async (activityBatchRequest: ActivityBatchRequest, options?: Parameters<typeof apiFetch>[1]): Promise<ingestActivitiesResponse> => {
-
-  return apiFetch<ingestActivitiesResponse>(getIngestActivitiesUrl(),
-  {
-    ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(activityBatchRequest)
-  }
-);}
-
-
-
-
-
-export const getIngestActivitiesMutationKey = () => ['ingestActivities'] as const;
-
-export const getIngestActivitiesMutationOptions = <TError = unknown,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof ingestActivities>>, TError,IngestActivitiesMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof ingestActivities>>, TError,IngestActivitiesMutationVariables, TContext> => {
-
-const mutationKey = getIngestActivitiesMutationKey();
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof ingestActivities>>, IngestActivitiesMutationVariables> = (props) => {
-          const {data} = props ?? {};
-
-          return  ingestActivities(data,requestOptions)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type IngestActivitiesMutationResult = NonNullable<Awaited<ReturnType<typeof ingestActivities>>>
-    export type IngestActivitiesMutationBody = ActivityBatchRequest
-    export type IngestActivitiesMutationError = unknown
-    export type IngestActivitiesMutationVariables = {data: ActivityBatchRequest}
-
-    export const useIngestActivities = <TError = unknown,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof ingestActivities>>, TError,IngestActivitiesMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof ingestActivities>>,
-        TError,
-        IngestActivitiesMutationVariables,
-        TContext
-      > => {
-      return useMutation(getIngestActivitiesMutationOptions(options), queryClient);
-    }
-    export type listMyActivitiesResponse200 = {
+export type listMyActivitiesResponse200 = {
   data: ActivityResponse[]
   status: 200
 }

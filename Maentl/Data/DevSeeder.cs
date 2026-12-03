@@ -54,6 +54,11 @@ namespace Maentl.Data
                         ("B-200", "Bakker Holding BV", "34567890", "bakkerholding.nl"),
                         ("B-201", "Visser Transport BV", "45678901", "vissertransport.nl"),
                     ]);
+
+                // Internal categories for non-client time, added to firms that have none yet.
+                var withInternal = await owner.ServiceTypes.IgnoreQueryFilters().Where(s => s.IsInternal).Select(s => s.TenantId).Distinct().ToListAsync();
+                foreach (var firm in new[] { FirmA, FirmB }.Where(f => firms.Contains(f) && !withInternal.Contains(f)))
+                    SeedInternalCategories(owner, firm);
                 await owner.SaveChangesAsync();
             }
 
@@ -83,6 +88,16 @@ namespace Maentl.Data
                 if (!result.Succeeded)
                     throw new InvalidOperationException($"Seeding {email} failed: {string.Join("; ", result.Errors.Select(e => e.Description))}");
             }
+        }
+
+        // Non-client time the firm wants to see in its reports. Never billed, never on a dossier.
+        private static void SeedInternalCategories(MaentlDbContext db, Guid tenant)
+        {
+            foreach (var name in new[] { "Opleiding", "Kantoorwerk", "Acquisitie", "Management", "Overig intern" })
+                db.ServiceTypes.Add(new ServiceType
+                {
+                    TenantId = tenant, Name = name, StandardMinutes = 60, IsInternal = true, CreatedBy = "seed",
+                });
         }
 
         // A typical Dutch tax firm catalogue: standard time and fee per recurring task.

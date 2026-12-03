@@ -21,6 +21,10 @@ namespace Maentl.Auth
         public const string DisplayName = "display_name";
         public const string AuthMethod = "amr";
         public const string Mfa = "mfa";
+
+        /// <summary>Set only in device tokens (desktop app, extension).</summary>
+        public const string DeviceId = "device_id";
+        public const string DeviceKind = "device_kind";
     }
 
     public static class Policies
@@ -33,6 +37,13 @@ namespace Maentl.Auth
 
         /// <summary>Firm admins only (manage users).</summary>
         public const string FirmAdmin = "firm-admin";
+
+        /// <summary>
+        /// Sending captured activity: an enrolled, not revoked device with the "ingest" scope, or a
+        /// user signed in with MFA. Device tokens reach nothing else: they carry no MFA claim, so the
+        /// default policy refuses them everywhere outside /api/ingest.
+        /// </summary>
+        public const string Ingest = "ingest";
     }
 
     public static class RateLimits
@@ -60,21 +71,32 @@ namespace Maentl.Auth
         public static bool HasMfa(this ClaimsPrincipal user) =>
             user.HasClaim(AppClaims.AuthMethod, AppClaims.Mfa);
 
+        public static Guid? GetDeviceId(this ClaimsPrincipal user) =>
+            Guid.TryParse(user.FindFirstValue(AppClaims.DeviceId), out var id) ? id : null;
+
         public static bool IsManagerOrAbove(this ClaimsPrincipal user) =>
             user.IsInRole(nameof(UserRole.Manager)) || user.IsInRole(nameof(UserRole.Partner)) || user.IsInRole(nameof(UserRole.Admin));
     }
 
     /// <summary>Tenant and user of the current HTTP request, from the authenticated principal only.</summary>
-    public sealed class RequestTenantProvider(IHttpContextAccessor accessor) : ITenantProvider
+    public sealed class RequestTenantProvider(IHttpContextAccessor accessor) : ITenantProvider, ITenantOverride
     {
+        private (Guid TenantId, Guid? UserId, string? Email)? _actingAs;
+
         private ClaimsPrincipal? User =>
             accessor.HttpContext?.User is { Identity.IsAuthenticated: true } user ? user : null;
 
-        public Guid? TenantId => User?.GetTenantId();
+        public void ActAs(Guid tenantId, Guid? userId, string? userEmail)
+        {
+            if (User is not null) throw new InvalidOperationException("A signed-in request already has a tenant.");
+            _actingAs = (tenantId, userId, userEmail);
+        }
 
-        public Guid? UserId => Guid.TryParse(User?.FindFirstValue(Claims.Subject), out var id) ? id : null;
+        public Guid? TenantId => _actingAs?.TenantId ?? User?.GetTenantId();
 
-        public string? UserEmail => User?.FindFirstValue(Claims.Email);
+        public Guid? UserId => _actingAs is { } a ? a.UserId : Guid.TryParse(User?.FindFirstValue(Claims.Subject), out var id) ? id : null;
+
+        public string? UserEmail => _actingAs is { } a ? a.Email : User?.FindFirstValue(Claims.Email);
 
         public string? IpAddress => accessor.HttpContext?.Connection.RemoteIpAddress?.ToString();
     }
@@ -118,6 +140,29 @@ namespace Maentl.Auth
         }
     }
 
+    public sealed class IngestRequirement : IAuthorizationRequirement;
+
+    /// <summary>
+    /// A device token must have the ingest scope and belong to a device that is still enrolled
+    /// (checked in the database on every request, so revoking works at once). Without a device,
+    /// the caller must be a user who signed in with MFA.
+    /// </summary>
+    public sealed class IngestRequirementHandler(BL.Devices.IDeviceService devices) : AuthorizationHandler<IngestRequirement>
+    {
+        protected override async Task HandleRequirementAsync(AuthorizationHandlerContext context, IngestRequirement requirement)
+        {
+            var user = context.User;
+            if (user.GetDeviceId() is { } deviceId)
+            {
+                if (OpenIddict.Abstractions.OpenIddictExtensions.HasScope(user, OpenIddictSetup.IngestScope)
+                    && await devices.IsActiveAsync(deviceId))
+                    context.Succeed(requirement);
+                return;
+            }
+            if (user.HasMfa()) context.Succeed(requirement);
+        }
+    }
+
     public static class AuthServiceCollectionExtensions
     {
         private static readonly string[] ManagerRoles =
@@ -126,7 +171,9 @@ namespace Maentl.Auth
         public static IServiceCollection AddAppAuth(this IServiceCollection services, IWebHostEnvironment env, IConfiguration config)
         {
             services.AddHttpContextAccessor();
-            services.AddScoped<ITenantProvider, RequestTenantProvider>();
+            services.AddScoped<RequestTenantProvider>();
+            services.AddScoped<ITenantProvider>(sp => sp.GetRequiredService<RequestTenantProvider>());
+            services.AddScoped<ITenantOverride>(sp => sp.GetRequiredService<RequestTenantProvider>());
 
             // Identity: users, PBKDF2 password hashing, lockout, TOTP authenticator.
             services.AddIdentity<AppUser, IdentityRole<Guid>>(o =>
@@ -252,7 +299,12 @@ namespace Maentl.Auth
                 .SetDefaultPolicy(FullAccess(new AuthorizationPolicyBuilder()).Build())
                 .AddPolicy(Policies.Session, p => p.RequireAuthenticatedUser())
                 .AddPolicy(Policies.Manager, p => FullAccess(p).RequireRole(ManagerRoles))
-                .AddPolicy(Policies.FirmAdmin, p => FullAccess(p).RequireRole(nameof(UserRole.Admin)));
+                .AddPolicy(Policies.FirmAdmin, p => FullAccess(p).RequireRole(nameof(UserRole.Admin)))
+                .AddPolicy(Policies.Ingest, p => p
+                    .RequireAuthenticatedUser()
+                    .RequireClaim(AppClaims.TenantId)
+                    .AddRequirements(new IngestRequirement()));
+            services.AddScoped<IAuthorizationHandler, IngestRequirementHandler>();
 
             // Brute-force protection on sign-in and token endpoints, per client IP.
             var authPermitsPerMinute = config.GetValue("RateLimits:AuthPerMinute", 10);

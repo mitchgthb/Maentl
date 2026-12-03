@@ -52,6 +52,7 @@ public sealed class TestApp : IAsyncLifetime
     public Guid ClientAId { get; private set; }
     public Guid ClientBId { get; private set; }
     public Guid ServiceTypeAId { get; private set; }
+    public Guid InternalCategoryAId { get; private set; }
     public Guid ServiceTypeBId { get; private set; }
     public Guid DossierAId { get; private set; }
     public Guid DossierBId { get; private set; }
@@ -101,12 +102,14 @@ public sealed class TestApp : IAsyncLifetime
             var clientB = new Client { TenantId = FirmB, ClientNumber = "1001", Name = ClientNameB, EmailDomains = ["bakker.test"], CreatedBy = "seed" };
             var dossierA = new Dossier { TenantId = FirmA, Client = clientA, ServiceType = serviceA, TaxYear = 2025, CreatedBy = "seed" };
             var dossierB = new Dossier { TenantId = FirmB, Client = clientB, ServiceType = serviceB, TaxYear = 2025, CreatedBy = "seed" };
-            db.AddRange(serviceA, serviceB, clientA, clientB, dossierA, dossierB);
+            var trainingA = new ServiceType { TenantId = FirmA, Name = "Opleiding", StandardMinutes = 60, IsInternal = true, CreatedBy = "seed" };
+            db.AddRange(serviceA, serviceB, trainingA, clientA, clientB, dossierA, dossierB);
             await db.SaveChangesAsync();
 
             ClientAId = clientA.Id;
             ClientBId = clientB.Id;
             ServiceTypeAId = serviceA.Id;
+            InternalCategoryAId = trainingA.Id;
             ServiceTypeBId = serviceB.Id;
             DossierAId = dossierA.Id;
             DossierBId = dossierB.Id;
@@ -160,6 +163,15 @@ public sealed class TestApp : IAsyncLifetime
         await conn.OpenAsync();
         await using var cmd = new NpgsqlCommand(sql, conn);
         await cmd.ExecuteNonQueryAsync();
+    }
+
+    /// <summary>Runs a query as the database owner (row-level security bypassed) and returns the first value.</summary>
+    public async Task<T> ScalarAsync<T>(string sql)
+    {
+        await using var conn = new NpgsqlConnection(OwnerConnection);
+        await conn.OpenAsync();
+        await using var cmd = new NpgsqlCommand(sql, conn);
+        return (T)(await cmd.ExecuteScalarAsync())!;
     }
 
     /// <summary>A browser-like client: HTTPS, cookies kept, CSRF header on every request.</summary>

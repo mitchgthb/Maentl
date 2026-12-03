@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Everything of the tray app that does not need Windows: segmenting, redaction, signal
+    extraction, document reading, the API client and the queue. Unit-tested on any OS.
+  -->
+  <PropertyGroup>
+    <RootNamespace>TaxFlow.Desktop.Core</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="PdfPig" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The same request/response contracts the API uses. -->
+    <ProjectReference Include="..\..\..\DTO\DTO.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="TaxFlow.Desktop.Tests" />
+  </ItemGroup>
+
+</Project>

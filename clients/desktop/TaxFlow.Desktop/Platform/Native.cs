@@ -1,0 +1,89 @@
+using System.Runtime.InteropServices;
+
+namespace TaxFlow.Desktop.Platform
+{
+    /// <summary>
+    /// The few Windows calls capture needs: which window is in front, its title, its process, and
+    /// time since the last input. No hooks: nothing sees keystrokes, mouse positions or screen content.
+    /// </summary>
+    internal static unsafe partial class Native
+    {
+        [StructLayout(LayoutKind.Sequential)]
+        private struct LastInputInfo
+        {
+            public uint Size;
+            public uint Time;
+        }
+
+        private const uint ProcessQueryLimitedInformation = 0x1000;
+
+        [LibraryImport("user32.dll")]
+        private static partial nint GetForegroundWindow();
+
+        [LibraryImport("user32.dll", EntryPoint = "GetWindowTextLengthW")]
+        private static partial int GetWindowTextLength(nint window);
+
+        [LibraryImport("user32.dll", EntryPoint = "GetWindowTextW")]
+        private static partial int GetWindowText(nint window, char* text, int max);
+
+        [LibraryImport("user32.dll")]
+        private static partial uint GetWindowThreadProcessId(nint window, out uint processId);
+
+        [LibraryImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static partial bool GetLastInputInfo(ref LastInputInfo info);
+
+        [LibraryImport("kernel32.dll")]
+        private static partial nint OpenProcess(uint access, [MarshalAs(UnmanagedType.Bool)] bool inherit, uint processId);
+
+        [LibraryImport("kernel32.dll", EntryPoint = "QueryFullProcessImageNameW")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static partial bool QueryFullProcessImageName(nint process, uint flags, char* name, ref uint size);
+
+        [LibraryImport("kernel32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static partial bool CloseHandle(nint handle);
+
+        /// <summary>The foreground window's title and process id, or nulls (e.g. on the lock screen).</summary>
+        public static (string? Title, uint ProcessId) Foreground()
+        {
+            var window = GetForegroundWindow();
+            if (window == 0) return (null, 0);
+            GetWindowThreadProcessId(window, out var processId);
+
+            var length = Math.Min(GetWindowTextLength(window), 1024);
+            if (length <= 0) return (null, processId);
+            var buffer = stackalloc char[length + 1];
+            var read = GetWindowText(window, buffer, length + 1);
+            return (read > 0 ? new string(buffer, 0, read) : null, processId);
+        }
+
+        /// <summary>Executable name without .exe ("EXCEL"), or null when the process cannot be queried.</summary>
+        public static string? ProcessName(uint processId)
+        {
+            if (processId == 0) return null;
+            var process = OpenProcess(ProcessQueryLimitedInformation, false, processId);
+            if (process == 0) return null;
+            try
+            {
+                var buffer = stackalloc char[1024];
+                uint size = 1024;
+                return QueryFullProcessImageName(process, 0, buffer, ref size)
+                    ? Path.GetFileNameWithoutExtension(new string(buffer, 0, (int)size))
+                    : null;
+            }
+            finally
+            {
+                CloseHandle(process);
+            }
+        }
+
+        /// <summary>Time since the last keyboard or mouse input in this session.</summary>
+        public static TimeSpan Idle()
+        {
+            var info = new LastInputInfo { Size = (uint)sizeof(LastInputInfo) };
+            if (!GetLastInputInfo(ref info)) return TimeSpan.Zero;
+            return TimeSpan.FromMilliseconds(unchecked((uint)Environment.TickCount - info.Time));
+        }
+    }
+}

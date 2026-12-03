@@ -22,6 +22,16 @@ namespace Maentl.Auth
     {
         public const string ApiScope = "api";
         public const string DesktopClientId = "maentl-desktop";
+        public const string ExtensionClientId = "maentl-extension";
+
+        /// <summary>Scope of device tokens: sending captured activity, nothing else.</summary>
+        public const string IngestScope = "ingest";
+
+        /// <summary>
+        /// Enrolled devices exchange their own credential (tenant_id, device_id, device_secret) for a
+        /// short-lived access token. No user password or MFA code ever lives on the device.
+        /// </summary>
+        public const string DeviceGrantType = "urn:taxflow:params:oauth:grant-type:device_credential";
 
         /// <summary>Environments where throwaway signing keys and plain HTTP are acceptable.</summary>
         public static bool IsLocal(IWebHostEnvironment env) =>
@@ -38,9 +48,10 @@ namespace Maentl.Auth
 
                     o.AllowAuthorizationCodeFlow()
                      .RequireProofKeyForCodeExchange()
-                     .AllowRefreshTokenFlow();
+                     .AllowRefreshTokenFlow()
+                     .AllowCustomFlow(DeviceGrantType);
 
-                    o.RegisterScopes(Scopes.OfflineAccess, ApiScope);
+                    o.RegisterScopes(Scopes.OfflineAccess, ApiScope, IngestScope);
 
                     o.SetAccessTokenLifetime(TimeSpan.FromMinutes(15))
                      .SetRefreshTokenLifetime(TimeSpan.FromDays(14));
@@ -79,13 +90,12 @@ namespace Maentl.Auth
             return X509CertificateLoader.LoadPkcs12FromFile(path, config[$"{section}:Password"]);
         }
 
-        /// <summary>Registers the first-party native clients. Safe to run on every start.</summary>
+        /// <summary>Registers (or updates) the first-party native clients. Safe to run on every start.</summary>
         public static async Task RegisterClientsAsync(IServiceProvider services, IConfiguration config)
         {
             var manager = services.GetRequiredService<IOpenIddictApplicationManager>();
-            if (await manager.FindByClientIdAsync(DesktopClientId) is not null) return;
 
-            var descriptor = new OpenIddictApplicationDescriptor
+            var desktop = new OpenIddictApplicationDescriptor
             {
                 ClientId = DesktopClientId,
                 DisplayName = "TaxFlow desktop app",
@@ -97,15 +107,38 @@ namespace Maentl.Auth
                     Permissions.Endpoints.Token,
                     Permissions.GrantTypes.AuthorizationCode,
                     Permissions.GrantTypes.RefreshToken,
+                    Permissions.Prefixes.GrantType + DeviceGrantType,
                     Permissions.ResponseTypes.Code,
                     Permissions.Prefixes.Scope + ApiScope,
                     Permissions.Prefixes.Scope + Scopes.OfflineAccess,
+                    Permissions.Prefixes.Scope + IngestScope,
                 },
                 Requirements = { Requirements.Features.ProofKeyForCodeExchange },
             };
-            descriptor.RedirectUris.Add(new Uri(config["OpenIddict:DesktopRedirectUri"] ?? "http://127.0.0.1:53712/callback"));
+            desktop.RedirectUris.Add(new Uri(config["OpenIddict:DesktopRedirectUri"] ?? "http://127.0.0.1:53712/callback"));
 
-            await manager.CreateAsync(descriptor);
+            // The extension only ever uses its device credential.
+            var extension = new OpenIddictApplicationDescriptor
+            {
+                ClientId = ExtensionClientId,
+                DisplayName = "TaxFlow browser extension",
+                ClientType = ClientTypes.Public,
+                ConsentType = ConsentTypes.Implicit,
+                Permissions =
+                {
+                    Permissions.Endpoints.Token,
+                    Permissions.Prefixes.GrantType + DeviceGrantType,
+                    Permissions.Prefixes.Scope + IngestScope,
+                },
+            };
+
+            foreach (var descriptor in new[] { desktop, extension })
+            {
+                if (await manager.FindByClientIdAsync(descriptor.ClientId!) is { } existing)
+                    await manager.UpdateAsync(existing, descriptor);
+                else
+                    await manager.CreateAsync(descriptor);
+            }
         }
 
         public static void MapOpenIddictEndpoints(this IEndpointRouteBuilder app)
@@ -142,6 +175,8 @@ namespace Maentl.Auth
         private static async Task<IResult> TokenAsync(HttpContext http, UserManager<AppUser> users, SignInManager<AppUser> signIn)
         {
             var request = http.GetOpenIddictServerRequest() ?? throw new InvalidOperationException("Not an OpenID Connect request.");
+            if (request.GrantType == DeviceGrantType)
+                return await DeviceTokenAsync(request, http.RequestServices.GetRequiredService<BL.Devices.IDeviceService>(), signIn);
             if (!request.IsAuthorizationCodeGrantType() && !request.IsRefreshTokenGrantType())
                 return Forbid(Errors.UnsupportedGrantType, "Grant type not supported.");
 
@@ -155,6 +190,35 @@ namespace Maentl.Auth
 
             var principal = await CreateTokenPrincipalAsync(signIn, user, result.Principal!.GetScopes());
             return Results.SignIn(principal, authenticationScheme: OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
+        }
+
+        // A device token: the user it belongs to, the device, and only the ingest scope. It has no
+        // MFA claim, so it opens /api/ingest and nothing else. No refresh token: the device asks
+        // again with its credential, which is re-checked (revoked device, deactivated user) each time.
+        private static async Task<IResult> DeviceTokenAsync(
+            OpenIddictRequest request, BL.Devices.IDeviceService devices, SignInManager<AppUser> signIn)
+        {
+            static IResult Refused() => Forbid(Errors.InvalidGrant, "The device is not enrolled or was revoked. Pair it again in TaxFlow.");
+
+            if (!Guid.TryParse((string?)request["tenant_id"], out var tenantId)
+                || !Guid.TryParse((string?)request["device_id"], out var deviceId)
+                || (string?)request["device_secret"] is not { Length: > 0 and <= 200 } secret)
+                return Refused();
+
+            var match = await devices.AuthenticateAsync(tenantId, deviceId, secret);
+            if (match is null || !await signIn.CanSignInAsync(match.User)) return Refused();
+
+            var identity = new ClaimsIdentity(OpenIddictServerAspNetCoreDefaults.AuthenticationScheme, Claims.Name, Claims.Role);
+            identity.SetClaim(Claims.Subject, match.User.Id.ToString())
+                    .SetClaim(Claims.Email, match.User.Email)
+                    .SetClaim(Claims.Name, match.User.DisplayName)
+                    .SetClaim(Claims.Role, match.User.Role.ToString())
+                    .SetClaim(AppClaims.TenantId, tenantId.ToString())
+                    .SetClaim(AppClaims.DeviceId, match.Device.Id.ToString())
+                    .SetClaim(AppClaims.DeviceKind, match.Device.Kind.ToString());
+            identity.SetScopes(IngestScope);
+            identity.SetDestinations(_ => [Destinations.AccessToken]);
+            return Results.SignIn(new ClaimsPrincipal(identity), authenticationScheme: OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
         }
 
         private static async Task<ClaimsPrincipal> CreateTokenPrincipalAsync(

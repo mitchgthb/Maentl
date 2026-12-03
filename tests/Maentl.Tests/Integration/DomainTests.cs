@@ -100,7 +100,7 @@ public sealed class DomainTests(TestApp app) : IClassFixture<TestApp>
         Assert.Equal(HttpStatusCode.NotFound, (await dave.DeleteAsync($"/api/time-entries/{entry.Id}", Ct)).StatusCode);
 
         var now = DateTime.UtcNow;
-        var batch = await alice.PostAsJsonAsync("/api/activities", new
+        var batch = await alice.PostAsJsonAsync("/api/ingest/activities", new
         {
             activities = new[] { new { source = "Desktop", startedAt = now.AddMinutes(-30), endedAt = now.AddMinutes(-10), app = "Excel", title = "Alice private" } },
         }, Ct);
@@ -123,21 +123,21 @@ public sealed class DomainTests(TestApp app) : IClassFixture<TestApp>
         var now = DateTime.UtcNow;
         var hash = new string('a', 64);
 
-        var future = await alice.PostAsJsonAsync("/api/activities", new
+        var future = await alice.PostAsJsonAsync("/api/ingest/activities", new
         {
             activities = new[] { new { source = "Browser", startedAt = now.AddDays(2) } },
         }, Ct);
         Assert.Equal(HttpStatusCode.BadRequest, future.StatusCode);
 
-        var badHash = await alice.PostAsJsonAsync("/api/activities", new
+        var badHash = await alice.PostAsJsonAsync("/api/ingest/activities", new
         {
             activities = new[] { new { source = "Browser", startedAt = now.AddMinutes(-5), contentHash = "<script>" } },
         }, Ct);
         Assert.Equal(HttpStatusCode.BadRequest, badHash.StatusCode);
 
         var twice = new { activities = new[] { new { source = "Browser", startedAt = now.AddMinutes(-5), contentHash = hash } } };
-        var first = await (await alice.PostAsJsonAsync("/api/activities", twice, Ct)).Content.ReadFromJsonAsync<BatchBody>(Ct);
-        var second = await (await alice.PostAsJsonAsync("/api/activities", twice, Ct)).Content.ReadFromJsonAsync<BatchBody>(Ct);
+        var first = await (await alice.PostAsJsonAsync("/api/ingest/activities", twice, Ct)).Content.ReadFromJsonAsync<BatchBody>(Ct);
+        var second = await (await alice.PostAsJsonAsync("/api/ingest/activities", twice, Ct)).Content.ReadFromJsonAsync<BatchBody>(Ct);
         Assert.Equal(new BatchBody(1, 0), first);
         Assert.Equal(new BatchBody(0, 1), second);
     }

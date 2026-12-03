@@ -355,6 +355,196 @@
         }
       }
     },
+    "/api/devices/enrolment-codes": {
+      "post": {
+        "tags": [
+          "Devices"
+        ],
+        "operationId": "createEnrolmentCode",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnrolmentCodeResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/devices/enrol": {
+      "post": {
+        "tags": [
+          "Devices"
+        ],
+        "operationId": "enrolDevice",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceEnrolRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceEnrolRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceEnrolRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceEnrolResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/devices": {
+      "get": {
+        "tags": [
+          "Devices"
+        ],
+        "operationId": "listMyDevices",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DeviceResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/devices/firm": {
+      "get": {
+        "tags": [
+          "Devices"
+        ],
+        "operationId": "listFirmDevices",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DeviceResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/devices/{id}/revoke": {
+      "post": {
+        "tags": [
+          "Devices"
+        ],
+        "operationId": "revokeDevice",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/ingest/activities": {
+      "post": {
+        "tags": [
+          "Ingest"
+        ],
+        "operationId": "ingestActivities",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActivityBatchRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActivityBatchRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActivityBatchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityBatchResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ingest/session": {
+      "get": {
+        "tags": [
+          "Ingest"
+        ],
+        "operationId": "getDeviceSession",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceSessionResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/users": {
       "get": {
         "tags": [
@@ -779,44 +969,6 @@
       }
     },
     "/api/activities": {
-      "post": {
-        "tags": [
-          "Activities"
-        ],
-        "operationId": "ingestActivities",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ActivityBatchRequest"
-              }
-            },
-            "text/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ActivityBatchRequest"
-              }
-            },
-            "application/*+json": {
-              "schema": {
-                "$ref": "#/components/schemas/ActivityBatchRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ActivityBatchResult"
-                }
-              }
-            }
-          }
-        }
-      },
       "get": {
         "tags": [
           "Activities"
@@ -1360,6 +1512,16 @@
               "null",
               "string"
             ]
+          },
+          "signals": {
+            "maxItems": 20,
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
@@ -1715,6 +1877,165 @@
           }
         }
       },
+      "DeviceEnrolRequest": {
+        "required": [
+          "code",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "maxLength": 20,
+            "minLength": 8,
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/DeviceKind"
+          },
+          "platform": {
+            "maxLength": 100,
+            "minLength": 0,
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "DeviceEnrolResponse": {
+        "required": [
+          "tenantId",
+          "deviceId",
+          "deviceSecret",
+          "userEmail"
+        ],
+        "type": "object",
+        "properties": {
+          "tenantId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "deviceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "deviceSecret": {
+            "type": "string"
+          },
+          "userEmail": {
+            "type": "string"
+          }
+        }
+      },
+      "DeviceKind": {
+        "enum": [
+          "Desktop",
+          "BrowserExtension"
+        ]
+      },
+      "DeviceResponse": {
+        "required": [
+          "id",
+          "userId",
+          "userName",
+          "name",
+          "kind",
+          "platform",
+          "enrolledAt",
+          "lastSeenAt",
+          "revokedAt",
+          "revokedBy"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "userName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/DeviceKind"
+          },
+          "platform": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "enrolledAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastSeenAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "revokedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "revokedBy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "DeviceSessionResponse": {
+        "required": [
+          "deviceId",
+          "deviceName",
+          "kind",
+          "userEmail",
+          "userName"
+        ],
+        "type": "object",
+        "properties": {
+          "deviceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "deviceName": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/DeviceKind"
+          },
+          "userEmail": {
+            "type": "string"
+          },
+          "userName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "DossierRequest": {
         "required": [
           "clientId",
@@ -1842,6 +2163,22 @@
           }
         }
       },
+      "EnrolmentCodeResponse": {
+        "required": [
+          "code",
+          "expiresAt"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "IFormFile": {
         "type": "string",
         "format": "binary"
@@ -1936,6 +2273,9 @@
             ],
             "format": "double"
           },
+          "isInternal": {
+            "type": "boolean"
+          },
           "isActive": {
             "type": "boolean"
           }
@@ -1949,6 +2289,7 @@
           "chargeBasis",
           "hourlyRate",
           "fixedFee",
+          "isInternal",
           "isActive"
         ],
         "type": "object",
@@ -1980,6 +2321,9 @@
               "number"
             ],
             "format": "double"
+          },
+          "isInternal": {
+            "type": "boolean"
           },
           "isActive": {
             "type": "boolean"
@@ -2116,6 +2460,8 @@
           "dossierId",
           "dossierTitle",
           "serviceTypeId",
+          "serviceTypeName",
+          "isInternal",
           "workDate",
           "actualMinutes",
           "chargeBasis",
@@ -2155,6 +2501,15 @@
               "string"
             ],
             "format": "uuid"
+          },
+          "serviceTypeName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isInternal": {
+            "type": "boolean"
           },
           "workDate": {
             "type": "string",
@@ -2281,6 +2636,12 @@
     },
     {
       "name": "Clients"
+    },
+    {
+      "name": "Devices"
+    },
+    {
+      "name": "Ingest"
     },
     {
       "name": "Users"

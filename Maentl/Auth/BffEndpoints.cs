@@ -159,7 +159,11 @@ namespace Maentl.Auth
             var method = http.Request.Method;
             var safe = HttpMethods.IsGet(method) || HttpMethods.IsHead(method) || HttpMethods.IsOptions(method);
 
-            if (!safe && !http.Request.Path.StartsWithSegments("/connect")
+            // Bearer-token requests (desktop app, extension) are exempt: CSRF abuses the cookie a
+            // browser attaches by itself, and no page can attach an Authorization header cross-site.
+            var bearer = http.Request.Headers.Authorization.ToString().StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase);
+
+            if (!safe && !bearer && !http.Request.Path.StartsWithSegments("/connect")
                       && http.Request.Headers[HeaderName] != "1")
             {
                 http.Response.StatusCode = StatusCodes.Status400BadRequest;

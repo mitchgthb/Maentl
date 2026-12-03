@@ -15,5 +15,6 @@ export interface ServiceTypeResponse {
   hourlyRate: number | null;
   /** @nullable */
   fixedFee: number | null;
+  isInternal: boolean;
   isActive: boolean;
 }

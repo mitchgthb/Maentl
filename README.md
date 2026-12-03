@@ -47,8 +47,9 @@ dotnet run --project Maentl
   with mandatory TOTP MFA. A password-only session can only reach the MFA setup endpoints.
 - **Web session**: one `__Host-maentl` cookie, HttpOnly, Secure, SameSite=Strict, 30 min idle,
   12 h absolute. No tokens in the browser. State-changing requests must send `X-CSRF: 1`.
-- **Desktop app / extension**: OpenIddict authorization code + PKCE, 15-minute access tokens,
-  rotating refresh tokens that stop working when the user is deactivated or changes password.
+- **Desktop app / extension**: paired with a one-time code (see Devices below). Each device has its
+  own secret, stored only as a hash, and exchanges it for 15-minute access tokens that can only send
+  activity. Revoking a device or deactivating its user stops it at its next request.
 - **Tenant isolation**: every business table has `TenantId`; EF Core query filters add it to every
   query, and PostgreSQL row-level security enforces it again underneath. The API connects as the
   restricted role `maentl_app`, which cannot bypass RLS or change the schema.
@@ -67,8 +68,10 @@ dotnet run --project Maentl
 | --- | --- |
 | Client | Client number, name, KvK, VAT, mail domains, folder patterns, contacts |
 | Service | Catalogue item with standard time and hourly rate or fixed fee (charge basis Standard or Hourly) |
+| Internal category | A service marked internal (training, office work, sales, management): never billed, never on a dossier |
 | Dossier | One client + service + tax year, with deadline and status |
-| Activity event | Raw signal from the desktop app, extension, mail or calendar (personal) |
+| Activity event | Raw signal from the desktop app, extension, mail or calendar (personal), with identifiers found on the device |
+| Device | A paired desktop app or browser extension of one user; revocable |
 | Suggestion | Proposed time and charge built from activity; the user accepts or rejects it, nothing is submitted automatically |
 | Time entry | Draft → Confirmed (final) → Approved by a manager → Exported |
 | Audit event | Who changed what, with before and after values |
@@ -80,6 +83,63 @@ Clients page. The template is at `/api/clients/import/template`. One row per con
 the same client number are merged. The file is always checked first (dry run) and the result is shown
 per row before anything is saved. The import adds and updates; it never deletes. BSN columns are ignored,
 and rows that contain a BSN are refused.
+
+### Devices and capture
+
+1. In the web app, **Devices → Pair a device** shows a one-time code (8 characters, no 0/O or 1/I,
+   valid 10 minutes).
+2. The desktop app or extension sends it to `POST /api/devices/enrol` and receives `tenantId`,
+   `deviceId` and `deviceSecret` once. It keeps them in protected storage (Windows DPAPI, extension
+   storage).
+3. It gets access tokens from `POST /connect/token` with
+   `grant_type=urn:taxflow:params:oauth:grant-type:device_credential`, `client_id` (`maentl-desktop`
+   or `maentl-extension`) and the three values. A token has only the `ingest` scope.
+4. With the token it calls `POST /api/ingest/activities` and `GET /api/ingest/session`. Every other
+   endpoint refuses device tokens.
+
+Rules on what a device may send:
+- A desktop device sends Desktop, Call or Manual activity; an extension sends Browser activity only.
+- Document and mail text is read only on the device. What is sent is metadata (app, title, path, times)
+  plus `signals`: identifiers found locally, as `kind:value` (`client`, `kvk`, `vat`, `domain`,
+  `email`, `name`, `dossier`).
+- BSNs never get in: a signal containing one is refused, and BSN-like numbers in titles and paths are
+  replaced with `[bsn]` (the clients strip them first; the server is the second line).
+- Firm admins see and revoke every device of the firm; users see and revoke their own.
+
+## Desktop tray app (Windows)
+
+`clients/desktop` holds the tray app that captures desktop work:
+
+| Project | What it is |
+| --- | --- |
+| `TaxFlow.Desktop.Core` | Segmenting, redaction, signal extraction, document reading, API client, encrypted queue. No Windows code; tested on any OS. |
+| `TaxFlow.Desktop` | The tray app (.NET 10, WinForms): foreground window and idle time, DPAPI storage, menu, pairing and "See my data". |
+| `TaxFlow.Desktop.Tests` | Unit tests for the core. |
+
+Run it against the local stack:
+
+```powershell
+dotnet run --project clients/desktop/TaxFlow.Desktop
+```
+
+The tray icon asks for a pairing code: in the web app open **Devices → Pair a device** and type the
+code. The address defaults to `http://localhost:8080` (plain HTTP is only accepted for this machine).
+
+What it captures, once per second, with no hooks:
+- the foreground app and window title, and idle time (2 minutes without input ends a block);
+- the document behind the window, found through Windows' recent-files shortcuts (no COM, no hooks);
+- identifiers in the document's first pages (default 2, `Capture:DocumentPages` 1–3): client number and
+  name from folder names, labelled KvK numbers, VAT numbers, e-mail addresses and domains. The text
+  itself is dropped right after; only these signals are sent.
+
+What it never does: record keystrokes, screenshots or document text; record titles of private/incognito
+windows; send BSNs (replaced with `[bsn]` before anything is stored); run while paused, locked or unpaired.
+Excluded apps (`Capture:ExcludedApps`) are not recorded at all.
+
+Local data lives in `%LOCALAPPDATA%\TaxFlow`, encrypted with DPAPI for the Windows user: the device
+credential and activity waiting to be sent (kept while offline). "See my data" shows today's blocks
+exactly as sent, and lets the user remove blocks before they are sent. Unpairing, or the firm revoking
+the device, removes everything.
 
 ## API contract and web client
 

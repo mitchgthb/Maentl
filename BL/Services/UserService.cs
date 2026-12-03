@@ -73,6 +73,15 @@ namespace BL.Services
 
             user.IsActive = false;
             ThrowOnError(await _userManager.UpdateAsync(user));
+
+            // Their desktop apps and extensions stop at their next request.
+            var now = DateTime.UtcNow;
+            foreach (var device in await _db.Devices.Where(d => d.UserId == user.Id && d.RevokedAt == null).ToListAsync())
+            {
+                device.RevokedAt = now;
+                device.RevokedBy = _tenant.UserEmail;
+            }
+            await _db.SaveChangesAsync();
             // Invalidates existing sessions at the next security stamp check.
             ThrowOnError(await _userManager.UpdateSecurityStampAsync(user));
             return true;

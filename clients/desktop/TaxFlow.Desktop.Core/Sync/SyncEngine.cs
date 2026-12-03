@@ -1,0 +1,72 @@
+using DTO;
+
+namespace TaxFlow.Desktop.Core.Sync
+{
+    public enum SyncOutcome { NothingToSend, Sent, Offline, Revoked }
+
+    public sealed record SyncResult(SyncOutcome Outcome, int Sent, int Dropped, string? Message = null);
+
+    /// <summary>
+    /// Sends queued activity in batches. Network trouble keeps everything queued for the next
+    /// round; a batch the server refuses is retried one item at a time so one bad block cannot
+    /// block the rest (the refused one is dropped and reported).
+    /// </summary>
+    public sealed class SyncEngine(TaxFlowApiClient api, LocalStore store)
+    {
+        public const int BatchSize = 200;
+
+        public async Task<SyncResult> SyncOnceAsync(DeviceCredential device, CancellationToken ct)
+        {
+            int sent = 0, dropped = 0;
+            string? lastProblem = null;
+            try
+            {
+                while (!ct.IsCancellationRequested)
+                {
+                    var batch = store.PeekPending(BatchSize);
+                    if (batch.Count == 0) break;
+                    try
+                    {
+                        await api.SendAsync(device, batch, ct);
+                        store.Complete(batch, sent: true);
+                        sent += batch.Count;
+                    }
+                    catch (BatchRejectedException) when (batch.Count > 1)
+                    {
+                        foreach (var item in batch)
+                        {
+                            try
+                            {
+                                await api.SendAsync(device, [item], ct);
+                                store.Complete([item], sent: true);
+                                sent++;
+                            }
+                            catch (BatchRejectedException e)
+                            {
+                                store.Complete([item], sent: false);
+                                dropped++;
+                                lastProblem = e.Message;
+                            }
+                        }
+                    }
+                    catch (BatchRejectedException e)
+                    {
+                        store.Complete(batch, sent: false);
+                        dropped += batch.Count;
+                        lastProblem = e.Message;
+                    }
+                }
+            }
+            catch (DeviceRevokedException e)
+            {
+                return new SyncResult(SyncOutcome.Revoked, sent, dropped, e.Message);
+            }
+            catch (Exception e) when (e is HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
+            {
+                return new SyncResult(SyncOutcome.Offline, sent, dropped, e.Message);
+            }
+
+            return new SyncResult(sent + dropped == 0 ? SyncOutcome.NothingToSend : SyncOutcome.Sent, sent, dropped, lastProblem);
+        }
+    }
+}

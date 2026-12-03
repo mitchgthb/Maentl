@@ -17,6 +17,13 @@ namespace Enums
         Closed = 4,
     }
 
+    /// <summary>What kind of capture client a device is; it limits which activity sources the device may send.</summary>
+    public enum DeviceKind
+    {
+        Desktop = 0,
+        BrowserExtension = 1,
+    }
+
     /// <summary>Which capture source produced an activity.</summary>
     public enum ActivitySource
     {

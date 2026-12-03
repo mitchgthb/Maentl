@@ -30,5 +30,6 @@ export interface ServiceTypeRequest {
      * @nullable
      */
   fixedFee?: number | null;
+  isInternal?: boolean;
   isActive?: boolean;
 }

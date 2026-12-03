@@ -20,6 +20,7 @@ export const ListServiceTypesResponseItem = zod.object({
   "chargeBasis": zod.enum(['Hourly', 'Standard']),
   "hourlyRate": zod.number().nullable(),
   "fixedFee": zod.number().nullable(),
+  "isInternal": zod.boolean(),
   "isActive": zod.boolean()
 })
 export const ListServiceTypesResponse = zod.array(ListServiceTypesResponseItem)
@@ -44,6 +45,7 @@ export const CreateServiceTypeBody = zod.object({
   "chargeBasis": zod.enum(['Hourly', 'Standard']).optional(),
   "hourlyRate": zod.number().min(createServiceTypeBodyHourlyRateMin).max(createServiceTypeBodyHourlyRateMax).nullish(),
   "fixedFee": zod.number().min(createServiceTypeBodyFixedFeeMin).max(createServiceTypeBodyFixedFeeMax).nullish(),
+  "isInternal": zod.boolean().optional(),
   "isActive": zod.boolean().optional()
 })
 
@@ -54,6 +56,7 @@ export const CreateServiceTypeResponse = zod.object({
   "chargeBasis": zod.enum(['Hourly', 'Standard']),
   "hourlyRate": zod.number().nullable(),
   "fixedFee": zod.number().nullable(),
+  "isInternal": zod.boolean(),
   "isActive": zod.boolean()
 })
 
@@ -81,6 +84,7 @@ export const UpdateServiceTypeBody = zod.object({
   "chargeBasis": zod.enum(['Hourly', 'Standard']).optional(),
   "hourlyRate": zod.number().min(updateServiceTypeBodyHourlyRateMin).max(updateServiceTypeBodyHourlyRateMax).nullish(),
   "fixedFee": zod.number().min(updateServiceTypeBodyFixedFeeMin).max(updateServiceTypeBodyFixedFeeMax).nullish(),
+  "isInternal": zod.boolean().optional(),
   "isActive": zod.boolean().optional()
 })
 
@@ -91,6 +95,7 @@ export const UpdateServiceTypeResponse = zod.object({
   "chargeBasis": zod.enum(['Hourly', 'Standard']),
   "hourlyRate": zod.number().nullable(),
   "fixedFee": zod.number().nullable(),
+  "isInternal": zod.boolean(),
   "isActive": zod.boolean()
 })
 

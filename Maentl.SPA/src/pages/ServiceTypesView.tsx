@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { useForm } from "react-hook-form"
+import { useForm, useWatch } from "react-hook-form"
 import { useQueryClient } from "@tanstack/react-query"
 import { Plus } from "lucide-react"
 import {
@@ -25,6 +25,7 @@ interface ServiceTypeForm {
   chargeBasis: ChargeBasis
   hourlyRate: string
   fixedFee: string
+  isInternal: boolean
   isActive: boolean
 }
 
@@ -34,6 +35,7 @@ const toForm = (s?: ServiceTypeResponse): ServiceTypeForm => ({
   chargeBasis: s?.chargeBasis ?? ChargeBasis.Standard,
   hourlyRate: s?.hourlyRate?.toString() ?? "",
   fixedFee: s?.fixedFee?.toString() ?? "",
+  isInternal: s?.isInternal ?? false,
   isActive: s?.isActive ?? true,
 })
 
@@ -52,12 +54,14 @@ const ServiceTypeEditor: React.FC<{ serviceType?: ServiceTypeResponse; onDone: (
       name: v.name.trim(),
       standardMinutes: Number(v.standardMinutes),
       chargeBasis: v.chargeBasis,
-      hourlyRate: toNumberOrNull(v.hourlyRate),
-      fixedFee: toNumberOrNull(v.fixedFee),
+      hourlyRate: v.isInternal ? null : toNumberOrNull(v.hourlyRate),
+      fixedFee: v.isInternal ? null : toNumberOrNull(v.fixedFee),
+      isInternal: v.isInternal,
       isActive: v.isActive,
     })),
   })
   const { errors } = form.formState
+  const internal = useWatch({ control: form.control, name: "isInternal" })
 
   const submit = form.handleSubmit(async (body) => {
     if (serviceType) await update.mutateAsync({ id: serviceType.id, data: body })
@@ -76,8 +80,12 @@ const ServiceTypeEditor: React.FC<{ serviceType?: ServiceTypeResponse; onDone: (
           <Field label="Name" error={errors.name?.message} className="md:col-span-2">
             <Input {...form.register("name")} placeholder="IB-aangifte" autoComplete="off" />
           </Field>
+          <label className="flex items-center gap-2 text-sm md:col-span-3">
+            <input type="checkbox" {...form.register("isInternal")} />
+            Internal category (training, office work, sales…): not billed, not used on client dossiers
+          </label>
           <Field label="Charge basis" error={errors.chargeBasis?.message}>
-            <Select {...form.register("chargeBasis")}>
+            <Select {...form.register("chargeBasis")} disabled={internal}>
               <option value={ChargeBasis.Standard}>Standard (fixed fee or standard time)</option>
               <option value={ChargeBasis.Hourly}>Hourly (actual time)</option>
             </Select>
@@ -86,10 +94,10 @@ const ServiceTypeEditor: React.FC<{ serviceType?: ServiceTypeResponse; onDone: (
             <Input type="number" min={1} {...form.register("standardMinutes")} />
           </Field>
           <Field label="Hourly rate (€)" error={errors.hourlyRate?.message}>
-            <Input type="number" min={0} step="0.01" {...form.register("hourlyRate")} />
+            <Input type="number" min={0} step="0.01" {...form.register("hourlyRate")} disabled={internal} />
           </Field>
           <Field label="Fixed fee (€)" error={errors.fixedFee?.message}>
-            <Input type="number" min={0} step="0.01" {...form.register("fixedFee")} />
+            <Input type="number" min={0} step="0.01" {...form.register("fixedFee")} disabled={internal} />
           </Field>
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" {...form.register("isActive")} /> Active
@@ -153,7 +161,11 @@ const ServiceTypesView: React.FC = () => {
                 {s.name} {!s.isActive && <Badge>inactive</Badge>}
               </TableCell>
               <TableCell>
-                <Badge tone={s.chargeBasis === ChargeBasis.Hourly ? "amber" : "blue"}>{s.chargeBasis}</Badge>
+                {s.isInternal ? (
+                  <Badge>internal</Badge>
+                ) : (
+                  <Badge tone={s.chargeBasis === ChargeBasis.Hourly ? "amber" : "blue"}>{s.chargeBasis}</Badge>
+                )}
               </TableCell>
               <TableCell>{formatMinutes(s.standardMinutes)}</TableCell>
               <TableCell>{formatMoney(s.hourlyRate)}</TableCell>

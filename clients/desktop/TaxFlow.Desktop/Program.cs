@@ -1,0 +1,64 @@
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using TaxFlow.Desktop.Core;
+using TaxFlow.Desktop.Core.Documents;
+using TaxFlow.Desktop.Core.Sync;
+using TaxFlow.Desktop.Platform;
+using TaxFlow.Desktop.Services;
+using TaxFlow.Desktop.UI;
+
+namespace TaxFlow.Desktop
+{
+    internal static class Program
+    {
+        [STAThread]
+        private static void Main(string[] args)
+        {
+            // One tray app per Windows session.
+            using var single = new Mutex(initiallyOwned: true, @"Local\TaxFlow.Desktop", out var first);
+            if (!first) return;
+
+            ApplicationConfiguration.Initialize();
+
+            var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings
+            {
+                Args = args,
+                ContentRootPath = AppContext.BaseDirectory,
+            });
+
+            var dataFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "TaxFlow");
+            var recentFolder = Environment.GetFolderPath(Environment.SpecialFolder.Recent);
+
+            builder.Services.Configure<CaptureOptions>(builder.Configuration.GetSection(CaptureOptions.Section));
+            builder.Services.AddSingleton<IDataProtector, DpapiProtector>();
+            builder.Services.AddSingleton(sp => new LocalStore(dataFolder, sp.GetRequiredService<IDataProtector>()));
+            builder.Services.AddSingleton<AgentState>();
+            builder.Services.AddSingleton(_ => new TaxFlowApiClient(new HttpClient(new SocketsHttpHandler
+            {
+                PooledConnectionLifetime = TimeSpan.FromMinutes(5),
+                AllowAutoRedirect = false, // never follow a redirect to another host with the token
+            })
+            { Timeout = TimeSpan.FromSeconds(30) }));
+            builder.Services.AddSingleton<SyncEngine>();
+            builder.Services.AddSingleton<ForegroundSampler>();
+            builder.Services.AddSingleton(_ => new RecentDocuments(recentFolder));
+            builder.Services.AddSingleton(sp => new DocumentScanner(
+                sp.GetRequiredService<RecentDocuments>(),
+                sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<CaptureOptions>>().Value));
+
+            builder.Services.AddSingleton<SyncService>();
+            builder.Services.AddHostedService(sp => sp.GetRequiredService<SyncService>());
+            builder.Services.AddHostedService<CaptureService>();
+
+            builder.Services.AddSingleton<TrayApplication>();
+            builder.Services.AddTransient<PairForm>();
+            builder.Services.AddTransient<MyDataForm>();
+
+            using var host = builder.Build();
+            host.Start();
+            Application.Run(host.Services.GetRequiredService<TrayApplication>());
+            host.StopAsync(TimeSpan.FromSeconds(10)).GetAwaiter().GetResult();
+        }
+    }
+}

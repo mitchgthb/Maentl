@@ -7,38 +7,6 @@
 import * as zod from 'zod';
 
 
-export const ingestActivitiesBodyActivitiesItemAppMin = 0;
-export const ingestActivitiesBodyActivitiesItemAppMax = 200;
-
-export const ingestActivitiesBodyActivitiesItemTitleMin = 0;
-export const ingestActivitiesBodyActivitiesItemTitleMax = 500;
-
-export const ingestActivitiesBodyActivitiesItemReferenceMin = 0;
-export const ingestActivitiesBodyActivitiesItemReferenceMax = 1000;
-
-export const ingestActivitiesBodyActivitiesItemContentHashRegExp = new RegExp('^[0-9a-f]{64}$');
-export const ingestActivitiesBodyActivitiesMin = 1;
-export const ingestActivitiesBodyActivitiesMax = 500;
-
-
-
-export const IngestActivitiesBody = zod.object({
-  "activities": zod.array(zod.object({
-  "source": zod.enum(['Desktop', 'Browser', 'Mail', 'Calendar', 'Call', 'Manual']).optional(),
-  "startedAt": zod.iso.datetime({"offset":true}).optional(),
-  "endedAt": zod.iso.datetime({"offset":true}).nullish(),
-  "app": zod.string().min(ingestActivitiesBodyActivitiesItemAppMin).max(ingestActivitiesBodyActivitiesItemAppMax).nullish(),
-  "title": zod.string().min(ingestActivitiesBodyActivitiesItemTitleMin).max(ingestActivitiesBodyActivitiesItemTitleMax).nullish(),
-  "reference": zod.string().min(ingestActivitiesBodyActivitiesItemReferenceMin).max(ingestActivitiesBodyActivitiesItemReferenceMax).nullish(),
-  "contentHash": zod.string().regex(ingestActivitiesBodyActivitiesItemContentHashRegExp).nullish()
-})).min(ingestActivitiesBodyActivitiesMin).max(ingestActivitiesBodyActivitiesMax)
-})
-
-export const IngestActivitiesResponse = zod.object({
-  "accepted": zod.int(),
-  "duplicates": zod.int()
-})
-
 export const ListMyActivitiesQueryParams = zod.object({
   "from": zod.iso.datetime({"offset":true}).optional(),
   "to": zod.iso.datetime({"offset":true}).optional()

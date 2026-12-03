@@ -6,6 +6,7 @@ import DossiersView from "@/pages/DossiersView"
 import ClientsView from "@/pages/ClientsView"
 import ServiceTypesView from "@/pages/ServiceTypesView"
 import ApprovalsView from "@/pages/ApprovalsView"
+import DevicesView from "@/pages/DevicesView"
 import LoginView from "@/pages/LoginView"
 import MfaSetupView from "@/pages/MfaSetupView"
 import Sidebar from "@/components/Sidebar"
@@ -55,6 +56,7 @@ const AppRoutes: React.FC = () => (
       <Route path="/clients" element={<ClientsView />} />
       <Route path="/services" element={<ServiceTypesView />} />
       <Route path="/approvals" element={<ApprovalsView />} />
+      <Route path="/devices" element={<DevicesView />} />
     </Route>
 
     <Route path="*" element={<Navigate to="/time" replace />} />

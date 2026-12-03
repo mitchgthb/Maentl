@@ -19,6 +19,16 @@ namespace Maentl.SQL.Repository.Tenancy
     }
 
     /// <summary>
+    /// For the few anonymous requests that must work inside one firm after proving who they are
+    /// (a device redeeming its pairing code or exchanging its secret for a token). Row-level
+    /// security still applies: this only says which firm, it bypasses nothing.
+    /// </summary>
+    public interface ITenantOverride
+    {
+        void ActAs(Guid tenantId, Guid? userId, string? userEmail);
+    }
+
+    /// <summary>
     /// Sets the PostgreSQL session setting <c>app.tenant_id</c> every time EF Core opens a
     /// connection. The row-level security policies read it; without it they return no rows.
     /// </summary>

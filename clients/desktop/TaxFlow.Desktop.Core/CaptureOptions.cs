@@ -1,0 +1,32 @@
+namespace TaxFlow.Desktop.Core
+{
+    /// <summary>Capture settings (appsettings.json, section "Capture"). Later sent by the firm through the API.</summary>
+    public sealed class CaptureOptions
+    {
+        public const string Section = "Capture";
+
+        /// <summary>How often the foreground window is sampled.</summary>
+        public TimeSpan PollInterval { get; set; } = TimeSpan.FromSeconds(1);
+
+        /// <summary>No keyboard or mouse input for this long ends the current block (time away from the screen).</summary>
+        public TimeSpan IdleThreshold { get; set; } = TimeSpan.FromMinutes(2);
+
+        /// <summary>Blocks shorter than this are dropped (alt-tab flicker).</summary>
+        public TimeSpan MinimumBlock { get; set; } = TimeSpan.FromSeconds(3);
+
+        /// <summary>Long blocks are split, so a crash or sleep never loses more than this.</summary>
+        public TimeSpan MaximumBlock { get; set; } = TimeSpan.FromMinutes(30);
+
+        /// <summary>Pages read at the start of an open document to find client identifiers (1–3).</summary>
+        public int DocumentPages { get; set; } = 2;
+
+        /// <summary>Documents larger than this are not read (only their name and path are used).</summary>
+        public long MaxDocumentBytes { get; set; } = 25 * 1024 * 1024;
+
+        /// <summary>Process names (without .exe) never recorded at all, e.g. private apps.</summary>
+        public List<string> ExcludedApps { get; set; } = [];
+
+        /// <summary>How often queued activity is sent.</summary>
+        public TimeSpan SyncInterval { get; set; } = TimeSpan.FromSeconds(60);
+    }
+}

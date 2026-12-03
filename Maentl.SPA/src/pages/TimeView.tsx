@@ -1,8 +1,9 @@
 import { useState } from "react"
-import { useForm } from "react-hook-form"
+import { useForm, useWatch } from "react-hook-form"
 import { useQueryClient } from "@tanstack/react-query"
 import { Check, Plus, Trash2 } from "lucide-react"
 import { useListDossiers } from "@/api/generated/endpoints/dossiers/dossiers"
+import { useListServiceTypes } from "@/api/generated/endpoints/service-types/service-types"
 import {
   getListMyTimeEntriesQueryKey,
   useConfirmTimeEntry,
@@ -14,14 +15,15 @@ import { CreateTimeEntryBody } from "@/api/generated/zod/time-entries/time-entri
 import { ChargeBasis, TimeEntryStatus, type TimeEntryRequest } from "@/api/generated/model"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { ErrorText, Field, PageHeader, Select } from "@/components/ui/field"
+import { Badge, ErrorText, Field, PageHeader, Select } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { TimeStatusBadge } from "@/pages/timeStatus"
 import { blankToNull, errorMessage, formatMinutes, formatMoney, isoDate, payloadResolver } from "@/lib/forms"
 
 interface TimeForm {
-  dossierId: string
+  /** "d:<dossier id>" for client work, "i:<category id>" for internal time, "" for neither. */
+  workFor: string
   workDate: string
   hours: string
   minutes: string
@@ -33,11 +35,13 @@ interface TimeForm {
 const TimeEditor: React.FC<{ onDone: () => void }> = ({ onDone }) => {
   const queryClient = useQueryClient()
   const dossiers = useListDossiers()
+  const services = useListServiceTypes()
+  const internalCategories = (services.data?.data ?? []).filter((s) => s.isInternal)
   const create = useCreateTimeEntry()
 
   const form = useForm<TimeForm, unknown, TimeEntryRequest>({
     defaultValues: {
-      dossierId: "",
+      workFor: "",
       workDate: isoDate(new Date()),
       hours: "0",
       minutes: "30",
@@ -46,24 +50,27 @@ const TimeEditor: React.FC<{ onDone: () => void }> = ({ onDone }) => {
       description: "",
     },
     resolver: payloadResolver(CreateTimeEntryBody, (v: TimeForm) => {
-      const dossier = dossiers.data?.data.find((d) => d.id === v.dossierId)
+      const internal = v.workFor.startsWith("i:")
+      const dossier = v.workFor.startsWith("d:") ? dossiers.data?.data.find((d) => `d:${d.id}` === v.workFor) : undefined
       return {
         dossierId: dossier?.id ?? null,
-        serviceTypeId: dossier?.serviceTypeId ?? null,
+        serviceTypeId: internal ? v.workFor.slice(2) : (dossier?.serviceTypeId ?? null),
         workDate: v.workDate,
         actualMinutes: Number(v.hours || 0) * 60 + Number(v.minutes || 0),
         chargeBasis: v.chargeBasis,
-        isBillable: v.isBillable,
+        isBillable: internal ? false : v.isBillable, // internal time is never billed
         description: blankToNull(v.description),
       }
-    }, { actualMinutes: "minutes" }),
+    }, { actualMinutes: "minutes", dossierId: "workFor", serviceTypeId: "workFor" }),
   })
   const { errors } = form.formState
+  const isInternal = useWatch({ control: form.control, name: "workFor" }).startsWith("i:")
 
   // The dossier sets the charge basis; it can still be changed per entry.
-  const pickDossier = (id: string) => {
-    const dossier = dossiers.data?.data.find((d) => d.id === id)
+  const pickWork = (value: string) => {
+    const dossier = dossiers.data?.data.find((d) => `d:${d.id}` === value)
     if (dossier) form.setValue("chargeBasis", dossier.chargeBasis)
+    if (value.startsWith("i:")) form.setValue("isBillable", false)
   }
 
   const submit = form.handleSubmit(async (body) => {
@@ -79,14 +86,23 @@ const TimeEditor: React.FC<{ onDone: () => void }> = ({ onDone }) => {
       </CardHeader>
       <CardContent>
         <form onSubmit={submit} className="grid gap-4 md:grid-cols-4" noValidate>
-          <Field label="Dossier" error={errors.dossierId?.message} className="md:col-span-2">
-            <Select {...form.register("dossierId", { onChange: (e) => pickDossier(e.target.value) })}>
-              <option value="">No dossier (internal)</option>
-              {dossiers.data?.data.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.title}
-                </option>
-              ))}
+          <Field label="Work for" error={errors.workFor?.message} className="md:col-span-2">
+            <Select {...form.register("workFor", { onChange: (e) => pickWork(e.target.value) })}>
+              <option value="">Choose a dossier or internal category…</option>
+              <optgroup label="Client dossiers">
+                {dossiers.data?.data.map((d) => (
+                  <option key={d.id} value={`d:${d.id}`}>
+                    {d.title}
+                  </option>
+                ))}
+              </optgroup>
+              <optgroup label="Internal (not billed)">
+                {internalCategories.map((s) => (
+                  <option key={s.id} value={`i:${s.id}`}>
+                    {s.name}
+                  </option>
+                ))}
+              </optgroup>
             </Select>
           </Field>
           <Field label="Date" error={errors.workDate?.message}>
@@ -101,7 +117,7 @@ const TimeEditor: React.FC<{ onDone: () => void }> = ({ onDone }) => {
             </div>
           </Field>
           <Field label="Charge basis" error={errors.chargeBasis?.message}>
-            <Select {...form.register("chargeBasis")}>
+            <Select {...form.register("chargeBasis")} disabled={isInternal}>
               <option value={ChargeBasis.Standard}>Standard</option>
               <option value={ChargeBasis.Hourly}>Hourly</option>
             </Select>
@@ -110,7 +126,7 @@ const TimeEditor: React.FC<{ onDone: () => void }> = ({ onDone }) => {
             <Input {...form.register("description")} autoComplete="off" />
           </Field>
           <label className="flex items-center gap-2 self-end pb-2 text-sm">
-            <input type="checkbox" {...form.register("isBillable")} /> Billable
+            <input type="checkbox" {...form.register("isBillable")} disabled={isInternal} /> Billable
           </label>
           <p className="text-xs text-muted-foreground md:col-span-4">
             The amount is worked out by the server from the service's rate or fixed fee. Saved as a draft: you can change or delete it until you confirm it.
@@ -198,7 +214,13 @@ const TimeView: React.FC = () => {
           {rows.map((e) => (
             <TableRow key={e.id}>
               <TableCell>{e.workDate}</TableCell>
-              <TableCell>{e.dossierTitle ?? <span className="text-muted-foreground">internal</span>}</TableCell>
+              <TableCell>
+                {e.dossierTitle ?? (
+                  <span className="flex items-center gap-2">
+                    {e.serviceTypeName ?? "Internal"} {e.isInternal && <Badge>internal</Badge>}
+                  </span>
+                )}
+              </TableCell>
               <TableCell>{e.description ?? ""}</TableCell>
               <TableCell>{formatMinutes(e.actualMinutes)}</TableCell>
               <TableCell>{e.isBillable ? formatMoney(e.chargedAmount) : "not billable"}</TableCell>

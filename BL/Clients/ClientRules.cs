@@ -83,6 +83,13 @@ namespace BL.Clients
             return sum % 11 == 0;
         }
 
+        /// <summary>Replaces anything that looks like a BSN (9 digits passing the elfproef) with "[bsn]".</summary>
+        public static string? RedactBsns(string? input) =>
+            input is null ? null : BsnCandidate().Replace(input, m => LooksLikeBsn(m.Value) ? "[bsn]" : m.Value);
+
+        [System.Text.RegularExpressions.GeneratedRegex(@"(?<![0-9])[0-9]{4}[ .-]?[0-9]{2}[ .-]?[0-9]{3}(?![0-9])")]
+        private static partial System.Text.RegularExpressions.Regex BsnCandidate();
+
         /// <summary>Validates and cleans the domain list; returns problems for the caller to report.</summary>
         public static (List<string> Domains, List<string> Problems) CleanDomains(IEnumerable<string> raw)
         {

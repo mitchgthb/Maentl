@@ -50,21 +50,23 @@ namespace BL.Work
 
         private static void Apply(ServiceType s, ServiceTypeRequest r)
         {
-            if (r.ChargeBasis == ChargeBasis.Standard && r.FixedFee is null && r.HourlyRate is null)
+            if (!r.IsInternal && r.ChargeBasis == ChargeBasis.Standard && r.FixedFee is null && r.HourlyRate is null)
                 throw DomainException.Invalid("A standard-fee service needs a fixed fee or an hourly rate.");
-            if (r.ChargeBasis == ChargeBasis.Hourly && r.HourlyRate is null)
+            if (!r.IsInternal && r.ChargeBasis == ChargeBasis.Hourly && r.HourlyRate is null)
                 throw DomainException.Invalid("An hourly service needs an hourly rate.");
 
             s.Name = r.Name.Trim();
             s.StandardMinutes = r.StandardMinutes;
-            s.ChargeBasis = r.ChargeBasis;
-            s.HourlyRate = r.HourlyRate;
-            s.FixedFee = r.FixedFee;
+            s.IsInternal = r.IsInternal;
+            // Internal categories are never charged: no basis, rate or fee to keep.
+            s.ChargeBasis = r.IsInternal ? ChargeBasis.Hourly : r.ChargeBasis;
+            s.HourlyRate = r.IsInternal ? null : r.HourlyRate;
+            s.FixedFee = r.IsInternal ? null : r.FixedFee;
             s.IsActive = r.IsActive;
         }
 
         internal static ServiceTypeResponse ToResponse(ServiceType s) =>
-            new(s.Id, s.Name, s.StandardMinutes, s.ChargeBasis, s.HourlyRate, s.FixedFee, s.IsActive);
+            new(s.Id, s.Name, s.StandardMinutes, s.ChargeBasis, s.HourlyRate, s.FixedFee, s.IsInternal, s.IsActive);
     }
 
     public interface IDossierService
@@ -129,7 +131,8 @@ namespace BL.Work
         private async Task CheckReferencesAsync(DossierRequest r)
         {
             if (!await db.Clients.AnyAsync(c => c.Id == r.ClientId)) throw DomainException.Invalid("Unknown client.");
-            if (!await db.ServiceTypes.AnyAsync(s => s.Id == r.ServiceTypeId)) throw DomainException.Invalid("Unknown service type.");
+            var serviceType = await db.ServiceTypes.FirstOrDefaultAsync(s => s.Id == r.ServiceTypeId) ?? throw DomainException.Invalid("Unknown service type.");
+            if (serviceType.IsInternal) throw DomainException.Invalid("Internal categories cannot be used for a client dossier.");
         }
 
         private async Task EnsureUniqueAsync(DossierRequest r, Guid? self)

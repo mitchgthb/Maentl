@@ -84,7 +84,7 @@ const ApprovalsView: React.FC = () => {
             <TableRow key={e.id}>
               <TableCell>{names.get(e.userId) ?? "—"}</TableCell>
               <TableCell>{e.workDate}</TableCell>
-              <TableCell>{e.dossierTitle ?? "internal"}</TableCell>
+              <TableCell>{e.dossierTitle ?? `${e.serviceTypeName ?? "Internal"} (internal)`}</TableCell>
               <TableCell>{formatMinutes(e.actualMinutes)}</TableCell>
               <TableCell>{e.isBillable ? formatMoney(e.chargedAmount) : "not billable"}</TableCell>
               <TableCell>

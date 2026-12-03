@@ -35,13 +35,15 @@ namespace Maentl.SQL.Repository
         public DbSet<Suggestion> Suggestions => Set<Suggestion>();
         public DbSet<TimeEntry> TimeEntries => Set<TimeEntry>();
         public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
+        public DbSet<Device> Devices => Set<Device>();
+        public DbSet<DeviceEnrolmentCode> DeviceEnrolmentCodes => Set<DeviceEnrolmentCode>();
         public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
         /// <summary>Tables protected by row-level security. A new tenant table must be added here and get a policy in its migration.</summary>
         public static readonly string[] TenantTables =
         [
             "Clients", "ClientContacts", "ServiceTypes", "Dossiers",
-            "ActivityEvents", "Suggestions", "TimeEntries", "AuditEvents",
+            "ActivityEvents", "Suggestions", "TimeEntries", "AuditEvents", "Devices",
         ];
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -144,7 +146,7 @@ namespace Maentl.SQL.Repository
                     .HasForeignKey(t => new { t.TenantId, t.DossierId })
                     .HasPrincipalKey(d => new { d.TenantId, d.Id })
                     .OnDelete(DeleteBehavior.Restrict);
-                e.HasOne<ServiceType>().WithMany()
+                e.HasOne(t => t.ServiceType).WithMany()
                     .HasForeignKey(t => new { t.TenantId, t.ServiceTypeId })
                     .HasPrincipalKey(s => new { s.TenantId, s.Id })
                     .OnDelete(DeleteBehavior.Restrict);
@@ -154,6 +156,25 @@ namespace Maentl.SQL.Repository
                     .OnDelete(DeleteBehavior.Restrict);
             });
             modelBuilder.Entity<Suggestion>().HasAlternateKey(s => new { s.TenantId, s.Id });
+
+            modelBuilder.Entity<Device>(e =>
+            {
+                e.HasIndex(d => new { d.TenantId, d.UserId });
+                e.HasOne<AppUser>().WithMany()
+                    .HasForeignKey(d => new { d.TenantId, d.UserId })
+                    .HasPrincipalKey(u => new { u.TenantId, u.Id })
+                    .OnDelete(DeleteBehavior.Cascade);
+            });
+
+            modelBuilder.Entity<DeviceEnrolmentCode>(e =>
+            {
+                e.HasKey(c => c.CodeHash);
+                e.HasIndex(c => c.ExpiresAt);
+                e.HasOne<AppUser>().WithMany()
+                    .HasForeignKey(c => new { c.TenantId, c.UserId })
+                    .HasPrincipalKey(u => new { u.TenantId, u.Id })
+                    .OnDelete(DeleteBehavior.Cascade);
+            });
 
             modelBuilder.Entity<AuditEvent>(e =>
             {
@@ -225,6 +246,8 @@ namespace Maentl.SQL.Repository
             nameof(IAuditable.CreatedAt), nameof(IAuditable.CreatedBy),
             nameof(IAuditable.ModifiedAt), nameof(IAuditable.ModifiedBy),
             nameof(ITenantOwned.TenantId),
+            nameof(Device.SecretHash), // never in the audit log
+            nameof(Device.LastSeenAt), // a heartbeat, not a change
         ];
 
         /// <summary>One append-only AuditEvent per created, changed or deleted audited row, in the same transaction.</summary>

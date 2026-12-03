@@ -60,17 +60,12 @@ namespace Maentl.WebApi.Controllers
 
     /// <summary>
     /// Captured activity. Personal: only the employee it belongs to can send, read or delete it.
-    /// The desktop agent and browser extension post batches here with their bearer token.
+    /// Capture clients send it through /api/ingest (IngestController).
     /// </summary>
     [Route("api/activities")]
     [ApiController]
     public sealed class ActivitiesController(IActivityService activities) : ControllerBase
     {
-        [HttpPost(Name = "ingestActivities")]
-        [RequestSizeLimit(1024 * 1024)]
-        public async Task<ActionResult<ActivityBatchResult>> Ingest(ActivityBatchRequest request) =>
-            Ok(await activities.IngestAsync(request, deviceId: null)); // device credential: week 4
-
         [HttpGet(Name = "listMyActivities")]
         public async Task<ActionResult<IReadOnlyList<ActivityResponse>>> ListMine([FromQuery] DateTime from, [FromQuery] DateTime to) =>
             Ok(await activities.ListMineAsync(from.ToUniversalTime(), to.ToUniversalTime()));

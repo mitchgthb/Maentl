@@ -1,0 +1,213 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace Maentl.Tests.Integration;
+
+/// <summary>
+/// Capture clients: pairing with a one-time code, the device's own credential and token, what
+/// that token may reach, revocation, and the rules on what a device may send. Also internal time.
+/// </summary>
+public sealed class DeviceTests(TestApp app) : IClassFixture<TestApp>
+{
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } };
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private const string DeviceGrant = "urn:taxflow:params:oauth:grant-type:device_credential";
+
+    private sealed record CodeBody(string Code, DateTime ExpiresAt);
+    private sealed record CredentialBody(Guid TenantId, Guid DeviceId, string DeviceSecret, string UserEmail);
+    private sealed record DeviceBody(Guid Id, Guid UserId, string Name, string Kind, DateTime? RevokedAt);
+    private sealed record SessionBody(Guid DeviceId, string DeviceName, string Kind, string UserEmail);
+    private sealed record BatchBody(int Accepted, int Duplicates);
+    private sealed record EntryBody(Guid Id, bool IsBillable, decimal? ChargedAmount, string? ServiceTypeName, bool IsInternal);
+
+    private async Task<CredentialBody> PairAsync(HttpClient user, string kind = "Desktop")
+    {
+        var code = (await (await user.PostAsync("/api/devices/enrolment-codes", null, Ct)).Content.ReadFromJsonAsync<CodeBody>(Ct))!;
+        Assert.Matches("^[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$", code.Code); // no 0/O, 1/I
+
+        // Typed loosely on the device: lowercase, no dash.
+        var enrol = await app.CreateClient().PostAsJsonAsync("/api/devices/enrol",
+            new { code = code.Code.Replace("-", "").ToLowerInvariant(), name = "Test " + kind, kind, platform = "test" }, Ct);
+        Assert.Equal(HttpStatusCode.OK, enrol.StatusCode);
+        return (await enrol.Content.ReadFromJsonAsync<CredentialBody>(Ct))!;
+    }
+
+    private async Task<HttpResponseMessage> RequestTokenAsync(CredentialBody device, string clientId = "maentl-desktop", Guid? tenant = null, string? secret = null) =>
+        await app.CreateClient(csrfHeader: false).PostAsync("/connect/token", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["grant_type"] = DeviceGrant,
+            ["client_id"] = clientId,
+            ["tenant_id"] = (tenant ?? device.TenantId).ToString(),
+            ["device_id"] = device.DeviceId.ToString(),
+            ["device_secret"] = secret ?? device.DeviceSecret,
+        }), Ct);
+
+    // A device client: bearer token only, no cookie, no CSRF header (bearer requests do not need it).
+    private async Task<HttpClient> DeviceClientAsync(CredentialBody device, string clientId = "maentl-desktop")
+    {
+        var token = await RequestTokenAsync(device, clientId);
+        Assert.Equal(HttpStatusCode.OK, token.StatusCode);
+        var accessToken = (await token.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("access_token").GetString();
+
+        var client = app.CreateClient(csrfHeader: false);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+        return client;
+    }
+
+    private static object Batch(string source, string title = "Jansen IB 2025.xlsx", params string[] signals)
+    {
+        var start = DateTime.UtcNow.AddMinutes(-Random.Shared.Next(20, 600));
+        return new
+        {
+            activities = new[]
+            {
+                new
+                {
+                    source, startedAt = start, endedAt = start.AddMinutes(5), app = "EXCEL.EXE", title,
+                    reference = @"\\Klanten\1001 Jansen\2025\IB", signals,
+                },
+            },
+        };
+    }
+
+    [Fact]
+    public async Task Paired_device_sends_activity_with_its_own_token_and_reaches_nothing_else()
+    {
+        app.SkipIfUnavailable();
+        var alice = await app.SignInAsync(TestApp.AliceA);
+        var credential = await PairAsync(alice);
+        Assert.Equal(TestApp.AliceA, credential.UserEmail);
+
+        var device = await DeviceClientAsync(credential);
+        var session = await device.GetFromJsonAsync<SessionBody>("/api/ingest/session", Json, Ct);
+        Assert.Equal(TestApp.AliceA, session!.UserEmail);
+
+        var sent = await device.PostAsJsonAsync("/api/ingest/activities", Batch("Desktop", signals: ["client:1001", "kvk:12345678"]), Json, Ct);
+        Assert.Equal(HttpStatusCode.OK, sent.StatusCode);
+        Assert.Equal(1, (await sent.Content.ReadFromJsonAsync<BatchBody>(Ct))!.Accepted);
+
+        // The device token opens the ingest endpoints only.
+        Assert.Equal(HttpStatusCode.Forbidden, (await device.GetAsync("/api/clients", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await device.GetAsync("/api/time-entries", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await device.PostAsync("/api/devices/enrolment-codes", null, Ct)).StatusCode);
+
+        // The device shows up for its owner, with a last-seen time.
+        var mine = await alice.GetFromJsonAsync<DeviceBody[]>("/api/devices", Json, Ct);
+        Assert.Contains(mine!, d => d.Id == credential.DeviceId && d.RevokedAt == null);
+    }
+
+    [Fact]
+    public async Task Pairing_code_works_once()
+    {
+        app.SkipIfUnavailable();
+        var alice = await app.SignInAsync(TestApp.AliceA);
+        var code = (await (await alice.PostAsync("/api/devices/enrolment-codes", null, Ct)).Content.ReadFromJsonAsync<CodeBody>(Ct))!;
+
+        var body = new { code = code.Code, name = "Laptop", kind = "Desktop" };
+        Assert.Equal(HttpStatusCode.OK, (await app.CreateClient().PostAsJsonAsync("/api/devices/enrol", body, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await app.CreateClient().PostAsJsonAsync("/api/devices/enrol", body, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await app.CreateClient().PostAsJsonAsync("/api/devices/enrol",
+            new { code = "ABCD-EFGH", name = "Guess", kind = "Desktop" }, Ct)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Revoked_device_is_refused_at_once()
+    {
+        app.SkipIfUnavailable();
+        var alice = await app.SignInAsync(TestApp.AliceA);
+        var credential = await PairAsync(alice);
+        var device = await DeviceClientAsync(credential);
+
+        Assert.Equal(HttpStatusCode.NoContent, (await alice.PostAsync($"/api/devices/{credential.DeviceId}/revoke", null, Ct)).StatusCode);
+
+        // Its still-valid access token stops working, and it cannot get a new one.
+        Assert.Equal(HttpStatusCode.Forbidden, (await device.PostAsJsonAsync("/api/ingest/activities", Batch("Desktop"), Json, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await RequestTokenAsync(credential)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Wrong_secret_or_other_firm_gets_no_token()
+    {
+        app.SkipIfUnavailable();
+        var credential = await PairAsync(await app.SignInAsync(TestApp.AliceA));
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await RequestTokenAsync(credential, secret: "not-the-secret")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await RequestTokenAsync(credential, tenant: TestApp.FirmB)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Extension_can_only_send_browser_activity()
+    {
+        app.SkipIfUnavailable();
+        var credential = await PairAsync(await app.SignInAsync(TestApp.AliceA), kind: "BrowserExtension");
+        var extension = await DeviceClientAsync(credential, clientId: "maentl-extension");
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await extension.PostAsJsonAsync("/api/ingest/activities", Batch("Desktop"), Json, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await extension.PostAsJsonAsync("/api/ingest/activities", Batch("Browser"), Json, Ct)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Only_the_owner_or_a_firm_admin_manages_a_device()
+    {
+        app.SkipIfUnavailable();
+        var credential = await PairAsync(await app.SignInAsync(TestApp.AliceA));
+
+        // A manager of the same firm is not the owner and not a firm admin.
+        var bob = await app.SignInAsync(TestApp.BobA);
+        Assert.Equal(HttpStatusCode.NotFound, (await bob.PostAsync($"/api/devices/{credential.DeviceId}/revoke", null, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await bob.GetAsync("/api/devices/firm", Ct)).StatusCode);
+
+        // The admin of another firm does not see it and cannot revoke it.
+        var carol = await app.SignInAsync(TestApp.CarolB);
+        var firmB = await carol.GetFromJsonAsync<DeviceBody[]>("/api/devices/firm", Json, Ct);
+        Assert.DoesNotContain(firmB!, d => d.Id == credential.DeviceId);
+        Assert.Equal(HttpStatusCode.NotFound, (await carol.PostAsync($"/api/devices/{credential.DeviceId}/revoke", null, Ct)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Bsns_never_get_stored_from_activity()
+    {
+        app.SkipIfUnavailable();
+        var device = await DeviceClientAsync(await PairAsync(await app.SignInAsync(TestApp.AliceA)));
+
+        // 111222333 passes the elfproef.
+        Assert.Equal(HttpStatusCode.BadRequest,
+            (await device.PostAsJsonAsync("/api/ingest/activities", Batch("Desktop", signals: ["name:111222333"]), Json, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest,
+            (await device.PostAsJsonAsync("/api/ingest/activities", Batch("Desktop", signals: ["no format"]), Json, Ct)).StatusCode);
+
+        var title = "Aangifte 1112 22 333 Jansen.pdf";
+        Assert.Equal(HttpStatusCode.OK, (await device.PostAsJsonAsync("/api/ingest/activities", Batch("Desktop", title), Json, Ct)).StatusCode);
+        var stored = await app.ScalarAsync<long>("""SELECT count(*) FROM "ActivityEvents" WHERE "Title" LIKE '%1112%333%'""");
+        Assert.Equal(0, stored);
+    }
+
+    [Fact]
+    public async Task Internal_time_is_never_billed_or_put_on_a_dossier()
+    {
+        app.SkipIfUnavailable();
+        var alice = await app.SignInAsync(TestApp.AliceA);
+
+        var training = await alice.PostAsJsonAsync("/api/time-entries",
+            new { serviceTypeId = app.InternalCategoryAId, workDate = "2026-11-03", actualMinutes = 90, chargeBasis = "Hourly", isBillable = true }, Ct);
+        Assert.Equal(HttpStatusCode.Created, training.StatusCode);
+        var entry = (await training.Content.ReadFromJsonAsync<EntryBody>(Json, Ct))!;
+        Assert.True(entry.IsInternal);
+        Assert.False(entry.IsBillable);
+        Assert.Null(entry.ChargedAmount);
+        Assert.Equal("Opleiding", entry.ServiceTypeName);
+
+        var onDossier = await alice.PostAsJsonAsync("/api/time-entries",
+            new { dossierId = app.DossierAId, serviceTypeId = app.InternalCategoryAId, workDate = "2026-11-03", actualMinutes = 30, chargeBasis = "Hourly" }, Ct);
+        Assert.Equal(HttpStatusCode.BadRequest, onDossier.StatusCode);
+
+        var bob = await app.SignInAsync(TestApp.BobA);
+        var dossier = await bob.PostAsJsonAsync("/api/dossiers",
+            new { clientId = app.ClientAId, serviceTypeId = app.InternalCategoryAId, taxYear = 2031, chargeBasis = "Hourly", status = "InProgress" }, Ct);
+        Assert.Equal(HttpStatusCode.BadRequest, dossier.StatusCode);
+    }
+}
