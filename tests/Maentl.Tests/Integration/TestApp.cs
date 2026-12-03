@@ -37,6 +37,7 @@ public sealed class TestApp : IAsyncLifetime
     public const string CarolB = "carol@b.test";      // admin, firm B, MFA on
     public const string DaveA = "dave@a.test";        // consultant, firm A, no MFA yet
     public const string LockA = "lock@a.test";        // for the lockout test
+    public const string RecoverA = "recover@a.test";  // consultant, firm A, MFA on, for the recovery-code test
 
     public const string ClientNameA = "Jansen BV (firm A)";
     public const string ClientNameB = "Bakker BV (firm B)";
@@ -125,6 +126,7 @@ public sealed class TestApp : IAsyncLifetime
         await CreateUserAsync(users, CarolB, UserRole.Admin, FirmB, mfa: true);
         await CreateUserAsync(users, DaveA, UserRole.Consultant, FirmA, mfa: false);
         await CreateUserAsync(users, LockA, UserRole.Consultant, FirmA, mfa: false);
+        await CreateUserAsync(users, RecoverA, UserRole.Consultant, FirmA, mfa: true);
 
         Available = true;
     }
@@ -196,6 +198,34 @@ public sealed class TestApp : IAsyncLifetime
         var user = await users.FindByEmailAsync(email) ?? throw new InvalidOperationException(email);
         var key = await users.GetAuthenticatorKeyAsync(user) ?? throw new InvalidOperationException("No key.");
         return Totp(Base32Decode(key), DateTimeOffset.UtcNow);
+    }
+
+    /// <summary>New recovery codes for a user, as the user would see them once.</summary>
+    public async Task<string[]> NewRecoveryCodesAsync(string email)
+    {
+        using var scope = Factory.Services.CreateScope();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
+        var user = await users.FindByEmailAsync(email) ?? throw new InvalidOperationException(email);
+        return (await users.GenerateNewTwoFactorRecoveryCodesAsync(user, 10))!.ToArray();
+    }
+
+    /// <summary>Stores codes the way the standard Identity store did (plain text), as older accounts have them.</summary>
+    public async Task StorePlainRecoveryCodesAsync(string email, params string[] codes)
+    {
+        using var scope = Factory.Services.CreateScope();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
+        var user = await users.FindByEmailAsync(email) ?? throw new InvalidOperationException(email);
+        await users.SetAuthenticationTokenAsync(user, "[AspNetUserStore]", "RecoveryCodes", string.Join(";", codes));
+    }
+
+    /// <summary>What the database holds for a user's recovery codes.</summary>
+    public async Task<(string? Stored, int Count)> StoredRecoveryCodesAsync(string email)
+    {
+        using var scope = Factory.Services.CreateScope();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
+        var user = await users.FindByEmailAsync(email) ?? throw new InvalidOperationException(email);
+        return (await users.GetAuthenticationTokenAsync(user, "[AspNetUserStore]", "RecoveryCodes"),
+                await users.CountRecoveryCodesAsync(user));
     }
 
     public sealed record StatusBody(string Status);

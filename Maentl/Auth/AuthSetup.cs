@@ -152,6 +152,7 @@ namespace Maentl.Auth
                     o.ClaimsIdentity.EmailClaimType = Claims.Email;
                 })
                 .AddEntityFrameworkStores<MaentlDbContext>()
+                .AddUserStore<HashedRecoveryCodeUserStore>() // recovery codes stored as hashes only
                 .AddSignInManager<AppSignInManager>()
                 .AddClaimsPrincipalFactory<AppClaimsPrincipalFactory>()
                 .AddDefaultTokenProviders();

@@ -6,7 +6,9 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Alert, AlertDescription } from "@/components/ui/alert"
-import { Loader2, ShieldCheck } from "lucide-react"
+import { Check, Copy, Loader2, ShieldCheck } from "lucide-react"
+import { QRCodeSVG } from "qrcode.react"
+import { CodeText } from "@/components/ui/code-text"
 import { useAuth } from "../context/AuthContext"
 import { enableMfa, getMfaSetup } from "../services/authService"
 
@@ -18,6 +20,7 @@ const MfaSetupView: React.FC = () => {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null)
+  const [copied, setCopied] = useState(false)
 
   const setup = useQuery({
     queryKey: ["mfa-setup"],
@@ -56,7 +59,9 @@ const MfaSetupView: React.FC = () => {
       <Page title="Save your recovery codes" description="Each code works once if you lose your phone. They are shown only now.">
         <ul className="grid grid-cols-2 gap-2 rounded-md border bg-gray-50 p-4 font-mono text-sm">
           {recoveryCodes.map((c) => (
-            <li key={c}>{c}</li>
+            <li key={c}>
+              <CodeText value={c} group={c.length} className="text-sm" />
+            </li>
           ))}
         </ul>
         <Button className="w-full" onClick={done}>
@@ -77,12 +82,45 @@ const MfaSetupView: React.FC = () => {
       {setup.data && (
         <form onSubmit={submit} className="space-y-4">
           <ol className="list-decimal space-y-2 pl-5 text-sm">
-            <li>In your authenticator app, add an account and choose to enter a key manually.</li>
             <li>
-              Enter this key:
-              <code className="mt-1 block break-all rounded bg-gray-100 p-2 font-mono">
-                {setup.data.sharedKey.match(/.{1,4}/g)?.join(" ")}
-              </code>
+              In your authenticator app, add an account and scan this code:
+              <div className="mt-2 flex justify-center">
+                {/* Drawn in the browser: the secret never goes to another service. */}
+                <QRCodeSVG
+                  value={setup.data.authenticatorUri}
+                  size={192}
+                  level="M"
+                  marginSize={4}
+                  title="QR code for your authenticator app"
+                  className="rounded border bg-white"
+                />
+              </div>
+            </li>
+            <li>
+              Can't scan? Enter this key instead:
+              <span className="mt-1 flex items-center gap-2">
+                <span className="block flex-1 break-all rounded bg-gray-100 p-2">
+                  <CodeText value={setup.data.sharedKey} />
+                </span>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={async () => {
+                    await navigator.clipboard.writeText(setup.data.sharedKey)
+                    setCopied(true)
+                  }}
+                >
+                  {copied ? <Check /> : <Copy />}
+                  {copied ? "Copied" : "Copy"}
+                </Button>
+              </span>
+              <span className="mt-1 block text-xs text-muted-foreground">
+                The key has only letters A–Z and the digits 2–7 (shown in{" "}
+                <span className="font-semibold text-blue-700 underline decoration-dotted">blue</span>). It never
+                contains a zero or a one, so every round character is the letter O. Settings: time-based (TOTP),
+                SHA-1, 6 digits, 30 seconds.
+              </span>
             </li>
             <li>Type the 6-digit code the app shows.</li>
           </ol>

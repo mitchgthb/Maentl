@@ -142,6 +142,52 @@ public sealed class SecurityTests(TestApp app) : IClassFixture<TestApp>
     }
 
     [Fact]
+    public async Task Recovery_code_signs_in_once_and_is_stored_only_as_a_hash()
+    {
+        app.SkipIfUnavailable();
+        var codes = await app.NewRecoveryCodesAsync(TestApp.RecoverA);
+        Assert.All(codes, c => Assert.Matches("^[A-Z0-9]{5}-[A-Z0-9]{5}$", c));
+
+        // The database never holds a usable code.
+        var (stored, _) = await app.StoredRecoveryCodesAsync(TestApp.RecoverA);
+        Assert.All(codes, c => Assert.DoesNotContain(c, stored!));
+
+        async Task<HttpResponseMessage> RecoverAsync(HttpClient client, string code)
+        {
+            var login = await client.PostAsJsonAsync("/bff/login", new { email = TestApp.RecoverA, password = TestApp.Password }, Ct);
+            Assert.Equal("mfa_required", (await login.Content.ReadFromJsonAsync<TestApp.StatusBody>(Ct))!.Status);
+            return await client.PostAsJsonAsync("/bff/login/recovery", new { code }, Ct);
+        }
+
+        // Typed as people do: lowercase, without the dash, with spaces around it.
+        var typed = " " + codes[0].Replace("-", "").ToLowerInvariant() + " ";
+        var client = app.CreateClient();
+        Assert.Equal(HttpStatusCode.OK, (await RecoverAsync(client, typed)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/clients", Ct)).StatusCode);
+
+        // Exactly as shown also works (another code), and a used code is spent.
+        Assert.Equal(HttpStatusCode.OK, (await RecoverAsync(app.CreateClient(), codes[1])).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await RecoverAsync(app.CreateClient(), codes[0])).StatusCode);
+        Assert.Equal(8, (await app.StoredRecoveryCodesAsync(TestApp.RecoverA)).Count);
+    }
+
+    [Fact]
+    public async Task Plain_text_recovery_codes_from_before_hashing_still_work_and_get_hashed()
+    {
+        app.SkipIfUnavailable();
+        await app.StorePlainRecoveryCodesAsync(TestApp.RecoverA, "AAAAA-BBBBB", "CCCCC-DDDDD");
+
+        var client = app.CreateClient();
+        await client.PostAsJsonAsync("/bff/login", new { email = TestApp.RecoverA, password = TestApp.Password }, Ct);
+        var recover = await client.PostAsJsonAsync("/bff/login/recovery", new { code = "AAAAA-BBBBB" }, Ct);
+        Assert.Equal(HttpStatusCode.OK, recover.StatusCode);
+
+        var (stored, count) = await app.StoredRecoveryCodesAsync(TestApp.RecoverA);
+        Assert.Equal(1, count);
+        Assert.DoesNotContain("CCCCC-DDDDD", stored!); // the remaining code is now a hash
+    }
+
+    [Fact]
     public async Task State_changing_request_without_csrf_header_is_rejected()
     {
         app.SkipIfUnavailable();

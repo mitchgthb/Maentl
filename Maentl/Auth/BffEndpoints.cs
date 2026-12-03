@@ -63,7 +63,7 @@ namespace Maentl.Auth
 
         private static async Task<IResult> LoginRecoveryAsync(CodeRequest body, SignInManager<AppUser> signIn)
         {
-            var result = await signIn.TwoFactorRecoveryCodeSignInAsync(Clean(body.Code));
+            var result = await signIn.TwoFactorRecoveryCodeSignInAsync(CleanRecoveryCode(body.Code));
             return result.Succeeded ? Results.Ok(new LoginResponse("signed_in")) : SignInFailed();
         }
 
@@ -132,7 +132,16 @@ namespace Maentl.Auth
             return Results.Ok(new MfaEnabledResponse(codes?.ToArray() ?? []));
         }
 
+        // Authenticator codes: digits only, spaces and dashes the user typed are dropped.
         private static string Clean(string? code) => (code ?? string.Empty).Replace(" ", string.Empty).Replace("-", string.Empty);
+
+        // Recovery codes are stored as "XXXXX-XXXXX": keep the dash, accept lowercase, spaces or a missing dash.
+        internal static string CleanRecoveryCode(string? code)
+        {
+            var compact = new string((code ?? string.Empty).Where(c => !char.IsWhiteSpace(c) && c != '-').ToArray())
+                .ToUpperInvariant();
+            return compact.Length == 10 ? $"{compact[..5]}-{compact[5..]}" : compact;
+        }
     }
 
     /// <summary>
