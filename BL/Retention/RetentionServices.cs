@@ -1,0 +1,130 @@
+using System.Text.Json;
+using BL.Work;
+using DTO;
+using Enums;
+using Maentl.SQL.Model;
+using Maentl.SQL.Repository;
+using Maentl.SQL.Repository.Tenancy;
+using Microsoft.EntityFrameworkCore;
+
+namespace BL.Retention
+{
+    public interface IFirmSettingsService
+    {
+        Task<FirmSettingsResponse> GetAsync();
+        Task<FirmSettingsResponse> UpdateAsync(FirmSettingsRequest request);
+    }
+
+    /// <summary>The signed-in user's own firm. Everyone may read the settings; only firm admins change them.</summary>
+    public sealed class FirmSettingsService(MaentlDbContext db, ITenantProvider tenant) : IFirmSettingsService
+    {
+        public async Task<FirmSettingsResponse> GetAsync() => ToResponse(await LoadAsync());
+
+        public async Task<FirmSettingsResponse> UpdateAsync(FirmSettingsRequest request)
+        {
+            var firm = await LoadAsync();
+            var before = firm.ActivityRetentionDays;
+            if (before == request.ActivityRetentionDays) return ToResponse(firm);
+
+            firm.ActivityRetentionDays = request.ActivityRetentionDays;
+            // Tenant is not a tenant-owned row, so the automatic audit log does not see it: written here.
+            db.AuditEvents.Add(new AuditEvent
+            {
+                TenantId = firm.Id,
+                ActorUserId = tenant.UserId,
+                ActorEmail = tenant.UserEmail,
+                IpAddress = tenant.IpAddress,
+                Action = "Updated",
+                EntityType = nameof(Tenant),
+                EntityId = firm.Id.ToString(),
+                Before = JsonSerializer.Serialize(new { ActivityRetentionDays = before }),
+                After = JsonSerializer.Serialize(new { request.ActivityRetentionDays }),
+            });
+            await db.SaveChangesAsync();
+            return ToResponse(firm);
+        }
+
+        private async Task<Tenant> LoadAsync()
+        {
+            var tenantId = tenant.TenantId ?? throw new InvalidOperationException("No tenant.");
+            return await db.Tenants.FirstOrDefaultAsync(t => t.Id == tenantId) ?? throw DomainException.NotFound("Firm");
+        }
+
+        private static FirmSettingsResponse ToResponse(Tenant firm) =>
+            new(firm.Name, firm.ActivityRetentionDays, RetentionLimits.MinDays, RetentionLimits.MaxDays);
+    }
+
+    public sealed record RetentionResult(DateTime Cutoff, int Activities, int Suggestions, int SuggestionsUnlinked);
+
+    public interface IActivityRetentionService
+    {
+        /// <summary>The oldest start time the current firm still keeps.</summary>
+        Task<DateTime> CutoffAsync(DateTime now);
+
+        /// <summary>Deletes the current firm's raw activity older than its retention period.</summary>
+        Task<RetentionResult> PurgeAsync(DateTime now);
+    }
+
+    /// <summary>
+    /// Deletes raw captured activity once the firm's retention period has passed, within the
+    /// current tenant (row-level security applies; the worker acts as each firm in turn).
+    /// Suggestions built from it go too, unless a time entry was made from them: those stay as
+    /// the record of what was suggested, without their links to the deleted activity.
+    /// Confirmed time entries are business records and are never touched here.
+    /// </summary>
+    public sealed class ActivityRetentionService(MaentlDbContext db, ITenantProvider tenant) : IActivityRetentionService
+    {
+        public const string Actor = "system:retention";
+
+        public async Task<DateTime> CutoffAsync(DateTime now)
+        {
+            var tenantId = tenant.TenantId ?? throw new InvalidOperationException("No tenant.");
+            var days = await db.Tenants.Where(t => t.Id == tenantId).Select(t => (int?)t.ActivityRetentionDays).FirstOrDefaultAsync()
+                       ?? RetentionLimits.DefaultDays;
+            return now.AddDays(-Math.Clamp(days, RetentionLimits.MinDays, RetentionLimits.MaxDays));
+        }
+
+        public async Task<RetentionResult> PurgeAsync(DateTime now)
+        {
+            var tenantId = tenant.TenantId ?? throw new InvalidOperationException("No tenant.");
+            var cutoff = await CutoffAsync(now);
+
+            // Retries on connection failures re-run the whole unit, so it is one transaction inside the strategy.
+            var strategy = db.Database.CreateExecutionStrategy();
+            return await strategy.ExecuteAsync(async () =>
+            {
+                await using var transaction = await db.Database.BeginTransactionAsync();
+
+                var activities = await db.ActivityEvents.Where(a => a.StartedAt < cutoff).ExecuteDeleteAsync();
+
+                var suggestions = await db.Suggestions
+                    .Where(s => s.StartedAt < cutoff && s.Status != SuggestionStatus.Accepted
+                                && !db.TimeEntries.Any(t => t.SuggestionId == s.Id))
+                    .ExecuteDeleteAsync();
+
+                var unlinked = await db.Suggestions
+                    .Where(s => s.StartedAt < cutoff && s.ActivityEventIds.Count > 0)
+                    .ExecuteUpdateAsync(set => set.SetProperty(s => s.ActivityEventIds, new List<Guid>()));
+
+                if (activities + suggestions + unlinked > 0)
+                {
+                    // Counts only: what was deleted is gone, and the log must not keep a copy of it.
+                    db.AuditEvents.Add(new AuditEvent
+                    {
+                        TenantId = tenantId,
+                        ActorEmail = Actor,
+                        Action = "Deleted",
+                        EntityType = nameof(ActivityEvent),
+                        EntityId = "retention",
+                        After = JsonSerializer.Serialize(new { Cutoff = cutoff, Activities = activities, Suggestions = suggestions, SuggestionsUnlinked = unlinked }),
+                    });
+                    await db.SaveChangesAsync();
+                }
+
+                await transaction.CommitAsync();
+                db.ChangeTracker.Clear();
+                return new RetentionResult(cutoff, activities, suggestions, unlinked);
+            });
+        }
+    }
+}

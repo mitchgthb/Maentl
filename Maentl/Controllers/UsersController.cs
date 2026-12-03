@@ -6,6 +6,19 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Maentl.WebApi.Controllers
 {
+    /// <summary>The caller's own firm. Everyone sees the settings (employees should know how long their activity is kept); firm admins change them.</summary>
+    [Route("api/firm/settings")]
+    [ApiController]
+    public sealed class FirmSettingsController(BL.Retention.IFirmSettingsService settings) : ControllerBase
+    {
+        [HttpGet(Name = "getFirmSettings")]
+        public async Task<ActionResult<FirmSettingsResponse>> Get() => Ok(await settings.GetAsync());
+
+        [HttpPut(Name = "updateFirmSettings")]
+        [Authorize(Policy = Policies.FirmAdmin)]
+        public async Task<ActionResult<FirmSettingsResponse>> Update(FirmSettingsRequest request) => Ok(await settings.UpdateAsync(request));
+    }
+
     /// <summary>Users of the caller's own firm only (UserService filters on the tenant).</summary>
     [Route("api/users")]
     [ApiController]

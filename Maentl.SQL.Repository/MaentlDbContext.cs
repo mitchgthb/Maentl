@@ -105,6 +105,7 @@ namespace Maentl.SQL.Repository
             modelBuilder.Entity<ActivityEvent>(e =>
             {
                 e.HasIndex(a => new { a.TenantId, a.UserId, a.StartedAt });
+                e.HasIndex(a => new { a.TenantId, a.StartedAt }); // retention: delete by age per firm
                 e.HasIndex(a => new { a.TenantId, a.UserId, a.ContentHash }).IsUnique().HasFilter("\"ContentHash\" IS NOT NULL");
                 e.HasOne<AppUser>().WithMany()
                     .HasForeignKey(a => new { a.TenantId, a.UserId })

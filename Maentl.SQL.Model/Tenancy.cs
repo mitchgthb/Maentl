@@ -17,6 +17,20 @@ namespace Maentl.SQL.Model
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
         public bool IsActive { get; set; } = true;
+
+        /// <summary>
+        /// Days raw captured activity is kept before it is deleted (see BL.Retention). Confirmed
+        /// time entries are business records and are not affected.
+        /// </summary>
+        public int ActivityRetentionDays { get; set; } = RetentionLimits.DefaultDays;
+    }
+
+    /// <summary>Bounds of the firm's retention setting for raw activity.</summary>
+    public static class RetentionLimits
+    {
+        public const int DefaultDays = 60;
+        public const int MinDays = 7;
+        public const int MaxDays = 365;
     }
 
     /// <summary>

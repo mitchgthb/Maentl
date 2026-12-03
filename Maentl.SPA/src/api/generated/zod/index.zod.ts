@@ -3,6 +3,7 @@ export * from './audit/audit.zod';
 export * from './clients/clients.zod';
 export * from './devices/devices.zod';
 export * from './dossiers/dossiers.zod';
+export * from './firm-settings/firm-settings.zod';
 export * from './ingest/ingest.zod';
 export * from './service-types/service-types.zod';
 export * from './suggestions/suggestions.zod';

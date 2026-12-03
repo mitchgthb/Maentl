@@ -84,6 +84,8 @@ namespace Maentl.SQL.Repository.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("TenantId", "StartedAt");
+
                     b.HasIndex("TenantId", "UserId", "ContentHash")
                         .IsUnique()
                         .HasFilter("\"ContentHash\" IS NOT NULL");
@@ -617,6 +619,9 @@ namespace Maentl.SQL.Repository.Migrations
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
+
+                    b.Property<int>("ActivityRetentionDays")
+                        .HasColumnType("integer");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");

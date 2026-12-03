@@ -27,7 +27,7 @@ namespace BL.Work
     /// Raw captured activity. It is personal: every query is limited to the signed-in user,
     /// and nobody else (not even a manager) can read it.
     /// </summary>
-    public sealed class ActivityService(MaentlDbContext db, ITenantProvider tenant, IEffortService effort) : IActivityService
+    public sealed class ActivityService(MaentlDbContext db, ITenantProvider tenant, IEffortService effort, Retention.IActivityRetentionService retention) : IActivityService
     {
         private static readonly TimeSpan MaxLength = TimeSpan.FromHours(24);
 
@@ -66,9 +66,13 @@ namespace BL.Work
                     .Select(e => e.ContentHash!).ToListAsync())
                 .ToHashSet();
 
-            int accepted = 0, duplicates = 0;
+            // Activity older than the firm keeps it (a device that was offline a long time) is not stored at all.
+            var cutoff = await retention.CutoffAsync(now);
+
+            int accepted = 0, duplicates = 0, expired = 0;
             foreach (var a in request.Activities)
             {
+                if (a.StartedAt < cutoff) { expired++; continue; }
                 if (a.ContentHash is not null && !known.Add(a.ContentHash)) { duplicates++; continue; }
                 db.ActivityEvents.Add(new ActivityEvent
                 {
@@ -87,7 +91,7 @@ namespace BL.Work
                 accepted++;
             }
             await db.SaveChangesAsync();
-            return new ActivityBatchResult(accepted, duplicates);
+            return new ActivityBatchResult(accepted, duplicates, expired);
         }
 
         public async Task<IReadOnlyList<ActivityResponse>> ListMineAsync(DateTime from, DateTime to)

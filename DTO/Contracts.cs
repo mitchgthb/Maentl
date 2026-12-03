@@ -192,7 +192,8 @@ namespace DTO
         public required List<ActivityRequest> Activities { get; init; }
     }
 
-    public sealed record ActivityBatchResult(int Accepted, int Duplicates);
+    /// <summary>Expired: older than the firm keeps raw activity, so not stored.</summary>
+    public sealed record ActivityBatchResult(int Accepted, int Duplicates, int Expired = 0);
 
     public sealed record ActivityResponse(
         Guid Id, ActivitySource Source, DateTime StartedAt, DateTime? EndedAt, string? App, string? Title, string? Reference, double EstimatedMinutes);
@@ -291,6 +292,17 @@ namespace DTO
 
     /// <summary>What a capture client shows in its status ("signed in as ... on ...").</summary>
     public sealed record DeviceSessionResponse(Guid DeviceId, string DeviceName, DeviceKind Kind, string UserEmail, string? UserName);
+
+    // ---------- Firm settings ----------
+
+    public sealed class FirmSettingsRequest
+    {
+        /// <summary>Days raw captured activity is kept before it is deleted. Time entries are not affected.</summary>
+        [Range(Maentl.SQL.Model.RetentionLimits.MinDays, Maentl.SQL.Model.RetentionLimits.MaxDays)]
+        public int ActivityRetentionDays { get; init; }
+    }
+
+    public sealed record FirmSettingsResponse(string FirmName, int ActivityRetentionDays, int MinRetentionDays, int MaxRetentionDays);
 
     // ---------- Users ----------
 

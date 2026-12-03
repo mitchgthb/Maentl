@@ -37,9 +37,12 @@ export const IngestActivitiesBody = zod.object({
 })).min(ingestActivitiesBodyActivitiesMin).max(ingestActivitiesBodyActivitiesMax)
 })
 
+export const ingestActivitiesResponseExpiredDefault = 0;
+
 export const IngestActivitiesResponse = zod.object({
   "accepted": zod.int(),
-  "duplicates": zod.int()
+  "duplicates": zod.int(),
+  "expired": zod.int().default(ingestActivitiesResponseExpiredDefault)
 })
 
 export const GetDeviceSessionResponse = zod.object({

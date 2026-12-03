@@ -545,6 +545,64 @@
         }
       }
     },
+    "/api/firm/settings": {
+      "get": {
+        "tags": [
+          "FirmSettings"
+        ],
+        "operationId": "getFirmSettings",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FirmSettingsResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "FirmSettings"
+        ],
+        "operationId": "updateFirmSettings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FirmSettingsRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FirmSettingsRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/FirmSettingsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FirmSettingsResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/users": {
       "get": {
         "tags": [
@@ -1462,6 +1520,11 @@
           "duplicates": {
             "type": "integer",
             "format": "int32"
+          },
+          "expired": {
+            "type": "integer",
+            "format": "int32",
+            "default": 0
           }
         }
       },
@@ -2179,6 +2242,43 @@
           }
         }
       },
+      "FirmSettingsRequest": {
+        "type": "object",
+        "properties": {
+          "activityRetentionDays": {
+            "maximum": 365,
+            "minimum": 7,
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "FirmSettingsResponse": {
+        "required": [
+          "firmName",
+          "activityRetentionDays",
+          "minRetentionDays",
+          "maxRetentionDays"
+        ],
+        "type": "object",
+        "properties": {
+          "firmName": {
+            "type": "string"
+          },
+          "activityRetentionDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "minRetentionDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "maxRetentionDays": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "IFormFile": {
         "type": "string",
         "format": "binary"
@@ -2642,6 +2742,9 @@
     },
     {
       "name": "Ingest"
+    },
+    {
+      "name": "FirmSettings"
     },
     {
       "name": "Users"

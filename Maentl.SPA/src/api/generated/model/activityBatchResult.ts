@@ -8,4 +8,5 @@
 export interface ActivityBatchResult {
   accepted: number;
   duplicates: number;
+  expired?: number;
 }

@@ -9,11 +9,17 @@ import {
   useListMyDevices,
   useRevokeDevice,
 } from "@/api/generated/endpoints/devices/devices"
-import { DeviceKind, type DeviceResponse, type EnrolmentCodeResponse } from "@/api/generated/model"
+import {
+  getGetFirmSettingsQueryKey,
+  useGetFirmSettings,
+  useUpdateFirmSettings,
+} from "@/api/generated/endpoints/firm-settings/firm-settings"
+import { DeviceKind, type DeviceResponse, type EnrolmentCodeResponse, type FirmSettingsResponse } from "@/api/generated/model"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { CodeText } from "@/components/ui/code-text"
 import { Badge, ErrorText, PageHeader } from "@/components/ui/field"
+import { Input } from "@/components/ui/input"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { useAuth } from "@/context/AuthContext"
 import { errorMessage } from "@/lib/forms"
@@ -114,6 +120,72 @@ const DeviceTable: React.FC<{
   </Table>
 )
 
+/** Firm admins change it; everyone sees it, because it is their activity. */
+const RetentionEditor: React.FC<{ settings: FirmSettingsResponse }> = ({ settings }) => {
+  const queryClient = useQueryClient()
+  const [days, setDays] = useState(String(settings.activityRetentionDays))
+  const update = useUpdateFirmSettings({
+    mutation: { onSuccess: () => queryClient.invalidateQueries({ queryKey: getGetFirmSettingsQueryKey() }) },
+  })
+  const value = Number(days)
+  const valid = Number.isInteger(value) && value >= settings.minRetentionDays && value <= settings.maxRetentionDays
+
+  return (
+    <form
+      className="mt-3 flex flex-wrap items-center gap-3"
+      onSubmit={(e) => {
+        e.preventDefault()
+        if (valid) update.mutate({ data: { activityRetentionDays: value } })
+      }}
+    >
+      <label htmlFor="retention-days" className="text-sm">
+        Keep captured activity for
+      </label>
+      <Input
+        id="retention-days"
+        type="number"
+        min={settings.minRetentionDays}
+        max={settings.maxRetentionDays}
+        value={days}
+        onChange={(e) => setDays(e.target.value)}
+        className="w-24"
+      />
+      <span className="text-sm">days</span>
+      <Button type="submit" size="sm" disabled={!valid || update.isPending || value === settings.activityRetentionDays}>
+        Save
+      </Button>
+      {!valid && (
+        <span className="text-sm text-red-600">
+          Between {settings.minRetentionDays} and {settings.maxRetentionDays} days.
+        </span>
+      )}
+      <ErrorText>{update.error ? errorMessage(update.error) : null}</ErrorText>
+    </form>
+  )
+}
+
+const RetentionCard: React.FC<{ admin: boolean }> = ({ admin }) => {
+  const settings = useGetFirmSettings()
+  const data = settings.data?.data
+  if (!data) return null
+  return (
+    <Card className="mt-8">
+      <CardHeader>
+        <CardTitle>How long activity is kept</CardTitle>
+        <CardDescription>
+          Captured activity is deleted automatically after {data.activityRetentionDays} days. Confirmed time entries are
+          kept; they are the firm's records.
+        </CardDescription>
+      </CardHeader>
+      {admin && (
+        <CardContent>
+          <RetentionEditor key={data.activityRetentionDays} settings={data} />
+        </CardContent>
+      )}
+    </Card>
+  )
+}
+
 /**
  * Pair the desktop app or browser extension with a one-time code, and revoke devices.
  * A revoked device stops at its next request. Firm admins see every device in the firm.
@@ -165,6 +237,8 @@ const DevicesView: React.FC = () => {
           <DeviceTable devices={firm.data?.data ?? []} showOwner onRevoke={confirmRevoke} busy={revoke.isPending} />
         </>
       )}
+
+      <RetentionCard admin={admin} />
     </div>
   )
 }

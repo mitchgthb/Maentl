@@ -27,6 +27,8 @@ export * from './dossierResponse';
 export * from './dossierStatus';
 export * from './dossierStatusRequest';
 export * from './enrolmentCodeResponse';
+export * from './firmSettingsRequest';
+export * from './firmSettingsResponse';
 export * from './iFormFile';
 export * from './importClientsBody';
 export * from './importClientsParams';

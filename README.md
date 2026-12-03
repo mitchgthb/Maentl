@@ -106,6 +106,23 @@ Rules on what a device may send:
   replaced with `[bsn]` (the clients strip them first; the server is the second line).
 - Firm admins see and revoke every device of the firm; users see and revoke their own.
 
+### Retention of raw activity
+
+Raw captured activity is deleted automatically once it is older than the firm's retention period:
+60 days by default, 7 to 365 days, set by a firm admin on the **Devices** page
+(`PUT /api/firm/settings`; everyone can read it with `GET`). The database refuses values outside
+that range.
+
+- `RetentionWorker` runs 5 minutes after start and then every 24 hours (`Retention:FirstRunDelay`,
+  `Retention:Interval`). It works as each firm in turn, so row-level security applies.
+- It deletes activity older than the period, and suggestions from that time unless a time entry was
+  made from them; those are kept without their links to the deleted activity.
+- Confirmed time entries are business records and are never deleted by it.
+- Each run that deletes something writes the counts (never the content) to the audit log, as
+  `system:retention`. Changing the period is audited too.
+- Ingest does not store activity that is already past the period (a device that was offline a long
+  time); the batch result counts it as `expired`.
+
 ## Desktop tray app (Windows)
 
 `clients/desktop` holds the tray app that captures desktop work:

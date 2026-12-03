@@ -61,6 +61,12 @@ builder.Services.AddScoped<ISuggestionService, SuggestionService>();
 builder.Services.AddScoped<ITimeEntryService, TimeEntryService>();
 builder.Services.AddScoped<IAuditService, AuditService>();
 builder.Services.AddScoped<BL.Devices.IDeviceService, BL.Devices.DeviceService>();
+builder.Services.AddScoped<BL.Retention.IFirmSettingsService, BL.Retention.FirmSettingsService>();
+builder.Services.AddScoped<BL.Retention.IActivityRetentionService, BL.Retention.ActivityRetentionService>();
+
+// Raw activity is deleted once a day after each firm's retention period (not while writing the OpenAPI document).
+builder.Services.AddSingleton<RetentionWorker>();
+if (!generatingOpenApi) builder.Services.AddHostedService(sp => sp.GetRequiredService<RetentionWorker>());
 
 // Effort estimation: one service, one strategy per capture source
 builder.Services.AddSingleton<IEffortStrategy, MeasuredEffortStrategy>();

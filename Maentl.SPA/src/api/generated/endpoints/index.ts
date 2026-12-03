@@ -3,6 +3,7 @@ export * from './audit/audit';
 export * from './clients/clients';
 export * from './devices/devices';
 export * from './dossiers/dossiers';
+export * from './firm-settings/firm-settings';
 export * from './ingest/ingest';
 export * from './service-types/service-types';
 export * from './suggestions/suggestions';
