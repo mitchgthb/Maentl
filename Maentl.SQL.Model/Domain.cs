@@ -209,6 +209,12 @@ namespace Maentl.SQL.Model
         public string Reason { get; set; } = string.Empty;
 
         public SuggestionStatus Status { get; set; } = SuggestionStatus.Open;
+
+        /// <summary>
+        /// The user changed it (split it); rebuilding the day's suggestions keeps it as it is and
+        /// does not suggest its time again.
+        /// </summary>
+        public bool EditedByUser { get; set; }
     }
 
     /// <summary>

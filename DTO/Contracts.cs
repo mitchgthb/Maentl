@@ -198,7 +198,10 @@ namespace DTO
     public sealed record ActivityResponse(
         Guid Id, ActivitySource Source, DateTime StartedAt, DateTime? EndedAt, string? App, string? Title, string? Reference, double EstimatedMinutes);
 
-    // ---------- Suggestions ----------
+    // ---------- Suggestions (the timesheet inbox) ----------
+
+    /// <summary>What the suggested time was spent on: the user's own activity, never shown to anyone else.</summary>
+    public sealed record SuggestionActivity(ActivitySource Source, string? App, string? Title, string? Reference, int Minutes);
 
     public sealed record SuggestionResponse(
         Guid Id,
@@ -206,12 +209,53 @@ namespace DTO
         DateTime EndedAt,
         int Minutes,
         Guid? ClientId,
+        string? ClientName,
         Guid? DossierId,
+        string? DossierTitle,
         Guid? ServiceTypeId,
+        ChargeBasis? ChargeBasis,
         decimal? SuggestedCharge,
         double Confidence,
         string Reason,
-        SuggestionStatus Status);
+        SuggestionStatus Status,
+        bool EditedByUser,
+        IReadOnlyList<SuggestionActivity> Activities);
+
+    /// <summary>Removed: open suggestions that no longer fit the activity; Kept: unchanged.</summary>
+    public sealed record SuggestionBuildResult(DateOnly Day, int Created, int Kept, int Removed);
+
+    /// <summary>
+    /// Accepting a suggestion makes a time entry from it, as the user decides: dossier or internal
+    /// category, minutes, billable. With Confirm the entry is final at once.
+    /// </summary>
+    public sealed class AcceptSuggestionRequest
+    {
+        public Guid? DossierId { get; init; }
+
+        /// <summary>For internal time (no dossier): the internal category.</summary>
+        public Guid? ServiceTypeId { get; init; }
+
+        /// <summary>The time to record; the suggested minutes when left out.</summary>
+        [Range(1, 1440)]
+        public int? ActualMinutes { get; init; }
+
+        /// <summary>The dossier's charge basis when left out.</summary>
+        public ChargeBasis? ChargeBasis { get; init; }
+
+        public bool IsBillable { get; init; } = true;
+
+        [StringLength(1000)]
+        public string? Description { get; init; }
+
+        public bool Confirm { get; init; }
+    }
+
+    /// <summary>Splits off this many minutes into a second suggestion, e.g. to book part of it elsewhere.</summary>
+    public sealed class SplitSuggestionRequest
+    {
+        [Range(1, 1439)]
+        public int Minutes { get; init; }
+    }
 
     // ---------- Time entries ----------
 

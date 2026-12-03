@@ -564,6 +564,9 @@ namespace Maentl.SQL.Repository.Migrations
                     b.Property<Guid?>("DossierId")
                         .HasColumnType("uuid");
 
+                    b.Property<bool>("EditedByUser")
+                        .HasColumnType("boolean");
+
                     b.Property<DateTime>("EndedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -608,6 +611,8 @@ namespace Maentl.SQL.Repository.Migrations
                     b.HasIndex("TenantId", "DossierId");
 
                     b.HasIndex("TenantId", "ServiceTypeId");
+
+                    b.HasIndex("TenantId", "UserId", "StartedAt");
 
                     b.HasIndex("TenantId", "UserId", "Status");
 
@@ -717,7 +722,9 @@ namespace Maentl.SQL.Repository.Migrations
 
                     b.HasIndex("TenantId", "ServiceTypeId");
 
-                    b.HasIndex("TenantId", "SuggestionId");
+                    b.HasIndex("TenantId", "SuggestionId")
+                        .IsUnique()
+                        .HasFilter("\"SuggestionId\" IS NOT NULL");
 
                     b.HasIndex("TenantId", "UserId", "WorkDate");
 

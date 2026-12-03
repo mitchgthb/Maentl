@@ -4,6 +4,8 @@
  * TaxFlow API
  * OpenAPI spec version: v1
  */
+import type { ChargeBasis } from './chargeBasis';
+import type { SuggestionActivity } from './suggestionActivity';
 import type { SuggestionStatus } from './suggestionStatus';
 
 export interface SuggestionResponse {
@@ -14,12 +16,19 @@ export interface SuggestionResponse {
   /** @nullable */
   clientId: string | null;
   /** @nullable */
+  clientName: string | null;
+  /** @nullable */
   dossierId: string | null;
   /** @nullable */
+  dossierTitle: string | null;
+  /** @nullable */
   serviceTypeId: string | null;
+  chargeBasis: null | ChargeBasis;
   /** @nullable */
   suggestedCharge: number | null;
   confidence: number;
   reason: string;
   status: SuggestionStatus;
+  editedByUser: boolean;
+  activities: SuggestionActivity[];
 }

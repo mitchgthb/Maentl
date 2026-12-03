@@ -8,6 +8,7 @@ import * as zod from 'zod';
 
 
 export const ListMySuggestionsQueryParams = zod.object({
+  "day": zod.iso.date().optional(),
   "status": zod.enum(['Open', 'Accepted', 'Rejected', 'Expired']).optional()
 })
 
@@ -17,14 +18,116 @@ export const ListMySuggestionsResponseItem = zod.object({
   "endedAt": zod.iso.datetime({"offset":true}),
   "minutes": zod.int(),
   "clientId": zod.uuid().nullable(),
+  "clientName": zod.string().nullable(),
   "dossierId": zod.uuid().nullable(),
+  "dossierTitle": zod.string().nullable(),
   "serviceTypeId": zod.uuid().nullable(),
+  "chargeBasis": zod.union([zod.null(),zod.enum(['Hourly', 'Standard'])]),
   "suggestedCharge": zod.number().nullable(),
   "confidence": zod.number(),
   "reason": zod.string(),
-  "status": zod.enum(['Open', 'Accepted', 'Rejected', 'Expired'])
+  "status": zod.enum(['Open', 'Accepted', 'Rejected', 'Expired']),
+  "editedByUser": zod.boolean(),
+  "activities": zod.array(zod.object({
+  "source": zod.enum(['Desktop', 'Browser', 'Mail', 'Calendar', 'Call', 'Manual']),
+  "app": zod.string().nullable(),
+  "title": zod.string().nullable(),
+  "reference": zod.string().nullable(),
+  "minutes": zod.int()
+}))
 })
 export const ListMySuggestionsResponse = zod.array(ListMySuggestionsResponseItem)
+
+export const BuildMySuggestionsQueryParams = zod.object({
+  "day": zod.iso.date().optional()
+})
+
+export const BuildMySuggestionsResponse = zod.object({
+  "day": zod.iso.date(),
+  "created": zod.int(),
+  "kept": zod.int(),
+  "removed": zod.int()
+})
+
+export const AcceptSuggestionParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const acceptSuggestionBodyActualMinutesMin = 1;
+export const acceptSuggestionBodyActualMinutesMax = 1440;
+
+export const acceptSuggestionBodyDescriptionMin = 0;
+export const acceptSuggestionBodyDescriptionMax = 1000;
+
+
+
+export const AcceptSuggestionBody = zod.object({
+  "dossierId": zod.uuid().nullish(),
+  "serviceTypeId": zod.uuid().nullish(),
+  "actualMinutes": zod.int().min(acceptSuggestionBodyActualMinutesMin).max(acceptSuggestionBodyActualMinutesMax).nullish(),
+  "chargeBasis": zod.union([zod.null(),zod.enum(['Hourly', 'Standard'])]).optional(),
+  "isBillable": zod.boolean().optional(),
+  "description": zod.string().min(acceptSuggestionBodyDescriptionMin).max(acceptSuggestionBodyDescriptionMax).nullish(),
+  "confirm": zod.boolean().optional()
+})
+
+export const AcceptSuggestionResponse = zod.object({
+  "id": zod.uuid(),
+  "userId": zod.uuid(),
+  "dossierId": zod.uuid().nullable(),
+  "dossierTitle": zod.string().nullable(),
+  "serviceTypeId": zod.uuid().nullable(),
+  "serviceTypeName": zod.string().nullable(),
+  "isInternal": zod.boolean(),
+  "workDate": zod.iso.date(),
+  "actualMinutes": zod.int(),
+  "chargeBasis": zod.enum(['Hourly', 'Standard']),
+  "chargedAmount": zod.number().nullable(),
+  "isBillable": zod.boolean(),
+  "status": zod.enum(['Draft', 'Confirmed', 'Approved', 'Exported']),
+  "description": zod.string().nullable(),
+  "confirmedAt": zod.iso.datetime({"offset":true}).nullable(),
+  "approvedAt": zod.iso.datetime({"offset":true}).nullable()
+})
+
+export const SplitSuggestionParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const splitSuggestionBodyMinutesMin = 1;
+export const splitSuggestionBodyMinutesMax = 1439;
+
+
+
+export const SplitSuggestionBody = zod.object({
+  "minutes": zod.int().min(splitSuggestionBodyMinutesMin).max(splitSuggestionBodyMinutesMax).optional()
+})
+
+export const SplitSuggestionResponseItem = zod.object({
+  "id": zod.uuid(),
+  "startedAt": zod.iso.datetime({"offset":true}),
+  "endedAt": zod.iso.datetime({"offset":true}),
+  "minutes": zod.int(),
+  "clientId": zod.uuid().nullable(),
+  "clientName": zod.string().nullable(),
+  "dossierId": zod.uuid().nullable(),
+  "dossierTitle": zod.string().nullable(),
+  "serviceTypeId": zod.uuid().nullable(),
+  "chargeBasis": zod.union([zod.null(),zod.enum(['Hourly', 'Standard'])]),
+  "suggestedCharge": zod.number().nullable(),
+  "confidence": zod.number(),
+  "reason": zod.string(),
+  "status": zod.enum(['Open', 'Accepted', 'Rejected', 'Expired']),
+  "editedByUser": zod.boolean(),
+  "activities": zod.array(zod.object({
+  "source": zod.enum(['Desktop', 'Browser', 'Mail', 'Calendar', 'Call', 'Manual']),
+  "app": zod.string().nullable(),
+  "title": zod.string().nullable(),
+  "reference": zod.string().nullable(),
+  "minutes": zod.int()
+}))
+})
+export const SplitSuggestionResponse = zod.array(SplitSuggestionResponseItem)
 
 export const RejectSuggestionParams = zod.object({
   "id": zod.uuid()

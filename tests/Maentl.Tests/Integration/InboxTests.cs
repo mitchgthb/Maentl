@@ -1,0 +1,141 @@
+using System.Net;
+using System.Net.Http.Json;
+using BL.Suggestions;
+using BL.Work;
+using DTO;
+using Enums;
+using Maentl.SQL.Repository.Tenancy;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Maentl.Tests.Integration;
+
+/// <summary>
+/// The timesheet inbox end to end: captured activity becomes suggestions with the right client,
+/// dossier and charge; accepting makes a time entry exactly once; split and reject are kept when
+/// the day is rebuilt; and nobody but the owner can see or act on suggestions.
+/// </summary>
+public sealed class InboxTests(TestApp app) : IClassFixture<TestApp>
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private sealed record ActivityBody(string Source, string? App, string? Title, string? Reference, int Minutes);
+    private sealed record SuggestionBody(Guid Id, int Minutes, Guid? ClientId, string? ClientName, Guid? DossierId, string? DossierTitle,
+        decimal? SuggestedCharge, double Confidence, string Reason, string Status, bool EditedByUser, ActivityBody[] Activities);
+    private sealed record BuildBody(DateOnly Day, int Created, int Kept, int Removed);
+    private sealed record EntryBody(Guid Id, Guid? DossierId, DateOnly WorkDate, int ActualMinutes, decimal? ChargedAmount, string Status, bool IsBillable);
+
+    [Fact]
+    public async Task Activity_becomes_suggestions_that_the_user_accepts_splits_and_rejects()
+    {
+        app.SkipIfUnavailable();
+        var day = FirmClock.Today.AddDays(-2);
+        var nine = FirmClock.Day(day).From.AddHours(9);
+        await IngestForAliceAsync(
+            new ActivityRequest { Source = ActivitySource.Desktop, StartedAt = nine, EndedAt = nine.AddMinutes(30), App = "EXCEL",
+                Title = "IB 2025 Jansen.xlsx", Reference = @"K:\Klanten\1001 Jansen\IB 2025.xlsx", Signals = ["client:1001"] },
+            new ActivityRequest { Source = ActivitySource.Desktop, StartedAt = nine.AddMinutes(45), EndedAt = nine.AddMinutes(65), App = "chrome",
+                Title = "Other browsing" });
+
+        var alice = await app.SignInAsync(TestApp.AliceA);
+        var built = await BuildAsync(alice, day);
+        Assert.Equal((2, 0, 0), (built.Created, built.Kept, built.Removed));
+
+        var list = await ListAsync(alice, day);
+        var jansen = list.Single(s => s.ClientId == app.ClientAId);
+        Assert.Equal((30, app.DossierAId, 62.50m), (jansen.Minutes, jansen.DossierId, jansen.SuggestedCharge)); // 30 min × €125 hourly
+        Assert.Equal(TestApp.ClientNameA, jansen.ClientName);
+        Assert.StartsWith("Client number 1001", jansen.Reason);
+        Assert.EndsWith(@"IB 2025.xlsx", jansen.Activities.Single().Reference);
+        var other = list.Single(s => s.ClientId is null);
+        Assert.Equal((20, 0.0, "Open"), (other.Minutes, other.Confidence, other.Status));
+
+        // Building again changes nothing the user may be looking at.
+        Assert.Equal((0, 2, 0), Counts(await BuildAsync(alice, day)));
+
+        // Accept and confirm in one click: a final time entry, made once.
+        var accepted = await alice.PostAsJsonAsync($"/api/suggestions/{jansen.Id}/accept", new { dossierId = app.DossierAId, confirm = true }, Ct);
+        Assert.Equal(HttpStatusCode.OK, accepted.StatusCode);
+        var entry = (await accepted.Content.ReadFromJsonAsync<EntryBody>(Ct))!;
+        Assert.Equal((app.DossierAId, day, 30, 62.50m, "Confirmed"), (entry.DossierId, entry.WorkDate, entry.ActualMinutes, entry.ChargedAmount, entry.Status));
+        Assert.Equal(HttpStatusCode.Conflict,
+            (await alice.PostAsJsonAsync($"/api/suggestions/{jansen.Id}/accept", new { dossierId = app.DossierAId }, Ct)).StatusCode);
+        Assert.Equal(1L, await app.ScalarAsync<long>($"SELECT count(*) FROM \"TimeEntries\" WHERE \"SuggestionId\" = '{jansen.Id}'"));
+
+        // Split the rest: 5 minutes to book elsewhere. Both parts survive a rebuild, and accepted time is not suggested again.
+        var split = await alice.PostAsJsonAsync($"/api/suggestions/{other.Id}/split", new { minutes = 5 }, Ct);
+        Assert.Equal(HttpStatusCode.OK, split.StatusCode);
+        var parts = (await split.Content.ReadFromJsonAsync<SuggestionBody[]>(Ct))!;
+        Assert.Equal([15, 5], parts.Select(p => p.Minutes).ToArray());
+        Assert.All(parts, p => Assert.True(p.EditedByUser));
+        Assert.Equal((0, 0, 0), Counts(await BuildAsync(alice, day)));
+
+        // Internal time from one part (never billable), reject the other.
+        var internalEntry = await alice.PostAsJsonAsync($"/api/suggestions/{parts[1].Id}/accept",
+            new { serviceTypeId = app.InternalCategoryAId, isBillable = true }, Ct);
+        Assert.Equal(HttpStatusCode.OK, internalEntry.StatusCode);
+        var draft = (await internalEntry.Content.ReadFromJsonAsync<EntryBody>(Ct))!;
+        Assert.Equal(("Draft", false, 5), (draft.Status, draft.IsBillable, draft.ActualMinutes));
+        Assert.Equal(HttpStatusCode.NoContent, (await alice.PostAsync($"/api/suggestions/{parts[0].Id}/reject", null, Ct)).StatusCode);
+
+        // Deleting the draft puts its suggestion back in the inbox.
+        Assert.Equal(HttpStatusCode.NoContent, (await alice.DeleteAsync($"/api/time-entries/{draft.Id}", Ct)).StatusCode);
+        Assert.Equal("Open", (await ListAsync(alice, day)).Single(s => s.Id == parts[1].Id).Status);
+    }
+
+    [Fact]
+    public async Task Suggestions_are_private_to_their_owner()
+    {
+        app.SkipIfUnavailable();
+        var day = FirmClock.Today.AddDays(-3);
+        var ten = FirmClock.Day(day).From.AddHours(10);
+        await IngestForAliceAsync(new ActivityRequest { Source = ActivitySource.Desktop, StartedAt = ten, EndedAt = ten.AddMinutes(15),
+            App = "WINWORD", Title = "Brief Jansen", Signals = ["domain:jansen.test"] });
+
+        var alice = await app.SignInAsync(TestApp.AliceA);
+        await BuildAsync(alice, day);
+        var mine = (await ListAsync(alice, day)).Single();
+        Assert.Equal(app.ClientAId, mine.ClientId);
+
+        // A manager of the same firm sees none of it and cannot act on it; nor can another firm.
+        var bob = await app.SignInAsync(TestApp.BobA);
+        Assert.Empty(await ListAsync(bob, day));
+        Assert.Equal(HttpStatusCode.NotFound, (await bob.PostAsJsonAsync($"/api/suggestions/{mine.Id}/accept", new { }, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await bob.PostAsync($"/api/suggestions/{mine.Id}/reject", null, Ct)).StatusCode);
+        var carol = await app.SignInAsync(TestApp.CarolB);
+        Assert.Equal(HttpStatusCode.NotFound, (await carol.PostAsJsonAsync($"/api/suggestions/{mine.Id}/split", new { minutes = 5 }, Ct)).StatusCode);
+
+        // Bob's own build of that day finds nothing of Alice's.
+        Assert.Equal(0, (await BuildAsync(bob, day)).Created);
+
+        // Accepting onto another firm's dossier is refused: it does not exist for firm A.
+        Assert.Equal(HttpStatusCode.BadRequest,
+            (await alice.PostAsJsonAsync($"/api/suggestions/{mine.Id}/accept", new { dossierId = app.DossierBId }, Ct)).StatusCode);
+        Assert.Equal("Open", (await ListAsync(alice, day)).Single().Status);
+
+        // No suggestions for days that have not happened yet.
+        Assert.Equal(HttpStatusCode.BadRequest,
+            (await alice.PostAsync($"/api/suggestions/build?day={FirmClock.Today.AddDays(2):yyyy-MM-dd}", null, Ct)).StatusCode);
+    }
+
+    private async Task IngestForAliceAsync(params ActivityRequest[] activities)
+    {
+        var alice = await app.ScalarAsync<Guid>($"SELECT \"Id\" FROM \"AspNetUsers\" WHERE \"Email\" = '{TestApp.AliceA}'");
+        using var scope = app.Factory.Services.CreateScope();
+        scope.ServiceProvider.GetRequiredService<ITenantOverride>().ActAs(TestApp.FirmA, alice, TestApp.AliceA);
+        var result = await scope.ServiceProvider.GetRequiredService<IActivityService>()
+            .IngestAsync(new ActivityBatchRequest { Activities = [.. activities] }, deviceId: null);
+        Assert.Equal(activities.Length, result.Accepted);
+    }
+
+    private static async Task<BuildBody> BuildAsync(HttpClient client, DateOnly day)
+    {
+        var response = await client.PostAsync($"/api/suggestions/build?day={day:yyyy-MM-dd}", null, Ct);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return (await response.Content.ReadFromJsonAsync<BuildBody>(Ct))!;
+    }
+
+    private static async Task<SuggestionBody[]> ListAsync(HttpClient client, DateOnly day) =>
+        (await client.GetFromJsonAsync<SuggestionBody[]>($"/api/suggestions?day={day:yyyy-MM-dd}", Ct))!;
+
+    private static (int, int, int) Counts(BuildBody b) => (b.Created, b.Kept, b.Removed);
+}

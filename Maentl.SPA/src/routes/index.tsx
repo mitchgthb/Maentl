@@ -1,6 +1,7 @@
 import type React from "react"
 import { Routes, Route, Navigate, Outlet, useLocation } from "react-router"
 import { Loader2 } from "lucide-react"
+import InboxView from "@/pages/InboxView"
 import TimeView from "@/pages/TimeView"
 import DossiersView from "@/pages/DossiersView"
 import ClientsView from "@/pages/ClientsView"
@@ -50,7 +51,8 @@ const AppRoutes: React.FC = () => (
     <Route path="/mfa-setup" element={<MfaSetupView />} />
 
     <Route element={<ProtectedLayout />}>
-      <Route path="/" element={<Navigate to="/time" replace />} />
+      <Route path="/" element={<Navigate to="/inbox" replace />} />
+      <Route path="/inbox" element={<InboxView />} />
       <Route path="/time" element={<TimeView />} />
       <Route path="/dossiers" element={<DossiersView />} />
       <Route path="/clients" element={<ClientsView />} />
@@ -59,7 +61,7 @@ const AppRoutes: React.FC = () => (
       <Route path="/devices" element={<DevicesView />} />
     </Route>
 
-    <Route path="*" element={<Navigate to="/time" replace />} />
+    <Route path="*" element={<Navigate to="/inbox" replace />} />
   </Routes>
 )
 

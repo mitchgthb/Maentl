@@ -123,6 +123,32 @@ that range.
 - Ingest does not store activity that is already past the period (a device that was offline a long
   time); the batch result counts it as `expired`.
 
+### Timesheet inbox (suggestions)
+
+The **Inbox** page turns a day's captured activity into suggested time. Opening a day (or **Refresh**)
+calls `POST /api/suggestions/build?day=…`; nothing is booked until the user confirms.
+
+1. **Timeline** (`BL/Suggestions/Timeline.cs`): the sources are merged into one timeline without
+   overlaps. The most specific source wins: a call or meeting over the screen, the extension's page
+   over the tray app's "Chrome is in front". Mail is not on the timeline. Days are Dutch days
+   (Europe/Amsterdam).
+2. **Rules** (`Attribution.cs`): each stretch gets a client from the signals and the title or address,
+   with a fixed confidence per rule: client number 0.95, KvK/VAT 0.9, contact or client folder 0.85,
+   domain 0.75, name 0.7, client number or name in the title 0.6. Rules that agree add up; a second
+   client that fits as well halves the confidence. The dossier is the client's only open one, else the
+   one whose year and service are in the titles, else the nearest deadline.
+3. **Planner** (`SuggestionPlanner.cs`): one suggestion per stretch of work for one client (breaks up
+   to 5 minutes joined, never counted); a glance elsewhere under 2 minutes stays with the client. Work
+   without a client is suggested too, so the user can book it. Hourly dossiers get time × rate;
+   a standard fee belongs to the task, not to each stretch.
+
+Per suggestion the user can **Confirm** (final time entry at once), **Save as draft**, change the
+dossier or internal category and the minutes, **Split** off minutes into a second suggestion, or mark it
+**Not work**. Rebuilding a day replaces only open suggestions that no longer fit; accepted, rejected
+and split ones stay, and their time is not suggested again. Deleting a draft puts its suggestion back.
+Suggestions are personal like activity: managers see confirmed time only. A suggestion becomes at most
+one time entry (unique index), and changes to one user's inbox are serialised with an advisory lock.
+
 ## Desktop tray app (Windows)
 
 `clients/desktop` holds the tray app that captures desktop work:

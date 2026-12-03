@@ -32,7 +32,7 @@ const MfaSetupView: React.FC = () => {
 
   if (loading) return null
   if (!isAuthenticated) return <Navigate to="/login" replace />
-  if (isFullySignedIn && !recoveryCodes) return <Navigate to="/time" replace />
+  if (isFullySignedIn && !recoveryCodes) return <Navigate to="/" replace />
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -50,7 +50,7 @@ const MfaSetupView: React.FC = () => {
 
   const done = async () => {
     await refresh()
-    navigate("/time", { replace: true })
+    navigate("/", { replace: true })
   }
 
   // Shown once: the server stores only hashes of these codes.

@@ -1,10 +1,11 @@
 import type React from "react"
 import { NavLink } from "react-router"
-import { BookOpen, Briefcase, CheckCheck, Clock, Laptop, Users } from "lucide-react"
+import { BookOpen, Briefcase, CheckCheck, Clock, Inbox, Laptop, Users } from "lucide-react"
 import { useAuth } from "@/context/AuthContext"
 import { isManager } from "@/lib/roles"
 
 const navItems = [
+  { path: "/inbox", label: "Inbox", icon: Inbox },
   { path: "/time", label: "My time", icon: Clock },
   { path: "/dossiers", label: "Dossiers", icon: Briefcase },
   { path: "/clients", label: "Clients", icon: Users },

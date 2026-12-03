@@ -57,7 +57,7 @@ builder.Services.AddScoped<IClientImportService, ClientImportService>();
 builder.Services.AddScoped<IServiceTypeService, ServiceTypeService>();
 builder.Services.AddScoped<IDossierService, DossierService>();
 builder.Services.AddScoped<IActivityService, ActivityService>();
-builder.Services.AddScoped<ISuggestionService, SuggestionService>();
+builder.Services.AddScoped<BL.Suggestions.ISuggestionService, BL.Suggestions.SuggestionService>();
 builder.Services.AddScoped<ITimeEntryService, TimeEntryService>();
 builder.Services.AddScoped<IAuditService, AuditService>();
 builder.Services.AddScoped<BL.Devices.IDeviceService, BL.Devices.DeviceService>();

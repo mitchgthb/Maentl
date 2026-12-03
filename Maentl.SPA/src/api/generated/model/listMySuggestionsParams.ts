@@ -7,5 +7,6 @@
 import type { SuggestionStatus } from './suggestionStatus';
 
 export type ListMySuggestionsParams = {
+  day?: string;
   status?: SuggestionStatus;
 };

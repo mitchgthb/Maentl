@@ -1099,6 +1099,14 @@
         "operationId": "listMySuggestions",
         "parameters": [
           {
+            "name": "day",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
             "name": "status",
             "in": "query",
             "schema": {
@@ -1106,6 +1114,141 @@
             }
           }
         ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SuggestionResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/suggestions/build": {
+      "post": {
+        "tags": [
+          "Suggestions"
+        ],
+        "operationId": "buildMySuggestions",
+        "parameters": [
+          {
+            "name": "day",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuggestionBuildResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/suggestions/{id}/accept": {
+      "post": {
+        "tags": [
+          "Suggestions"
+        ],
+        "operationId": "acceptSuggestion",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptSuggestionRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptSuggestionRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptSuggestionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimeEntryResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/suggestions/{id}/split": {
+      "post": {
+        "tags": [
+          "Suggestions"
+        ],
+        "operationId": "splitSuggestion",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SplitSuggestionRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SplitSuggestionRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/SplitSuggestionRequest"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK",
@@ -1490,6 +1633,58 @@
   },
   "components": {
     "schemas": {
+      "AcceptSuggestionRequest": {
+        "type": "object",
+        "properties": {
+          "dossierId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "serviceTypeId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "actualMinutes": {
+            "maximum": 1440,
+            "minimum": 1,
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "chargeBasis": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ChargeBasis"
+              }
+            ]
+          },
+          "isBillable": {
+            "type": "boolean"
+          },
+          "description": {
+            "maxLength": 1000,
+            "minLength": 0,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "confirm": {
+            "type": "boolean"
+          }
+        }
+      },
       "ActivityBatchRequest": {
         "required": [
           "activities"
@@ -2457,6 +2652,81 @@
           }
         }
       },
+      "SplitSuggestionRequest": {
+        "type": "object",
+        "properties": {
+          "minutes": {
+            "maximum": 1439,
+            "minimum": 1,
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "SuggestionActivity": {
+        "required": [
+          "source",
+          "app",
+          "title",
+          "reference",
+          "minutes"
+        ],
+        "type": "object",
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/ActivitySource"
+          },
+          "app": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "reference": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "minutes": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "SuggestionBuildResult": {
+        "required": [
+          "day",
+          "created",
+          "kept",
+          "removed"
+        ],
+        "type": "object",
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date"
+          },
+          "created": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "kept": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "removed": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "SuggestionResponse": {
         "required": [
           "id",
@@ -2464,12 +2734,17 @@
           "endedAt",
           "minutes",
           "clientId",
+          "clientName",
           "dossierId",
+          "dossierTitle",
           "serviceTypeId",
+          "chargeBasis",
           "suggestedCharge",
           "confidence",
           "reason",
-          "status"
+          "status",
+          "editedByUser",
+          "activities"
         ],
         "type": "object",
         "properties": {
@@ -2496,6 +2771,12 @@
             ],
             "format": "uuid"
           },
+          "clientName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
           "dossierId": {
             "type": [
               "null",
@@ -2503,12 +2784,28 @@
             ],
             "format": "uuid"
           },
+          "dossierTitle": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
           "serviceTypeId": {
             "type": [
               "null",
               "string"
             ],
             "format": "uuid"
+          },
+          "chargeBasis": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ChargeBasis"
+              }
+            ]
           },
           "suggestedCharge": {
             "type": [
@@ -2526,6 +2823,15 @@
           },
           "status": {
             "$ref": "#/components/schemas/SuggestionStatus"
+          },
+          "editedByUser": {
+            "type": "boolean"
+          },
+          "activities": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SuggestionActivity"
+            }
           }
         }
       },

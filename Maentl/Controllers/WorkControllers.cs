@@ -1,3 +1,4 @@
+using BL.Suggestions;
 using BL.Work;
 using DTO;
 using Enums;
@@ -78,13 +79,30 @@ namespace Maentl.WebApi.Controllers
         }
     }
 
+    /// <summary>
+    /// The timesheet inbox: the signed-in user's own suggestions. Building a day turns its captured
+    /// activity into suggestions; the user accepts (makes a time entry), splits or rejects each one.
+    /// </summary>
     [Route("api/suggestions")]
     [ApiController]
     public sealed class SuggestionsController(ISuggestionService suggestions) : ControllerBase
     {
+        /// <param name="day">A day in the firm's time (Europe/Amsterdam); all days when left out.</param>
         [HttpGet(Name = "listMySuggestions")]
-        public async Task<ActionResult<IReadOnlyList<SuggestionResponse>>> ListMine([FromQuery] SuggestionStatus? status) =>
-            Ok(await suggestions.ListMineAsync(status));
+        public async Task<ActionResult<IReadOnlyList<SuggestionResponse>>> ListMine([FromQuery] DateOnly? day, [FromQuery] SuggestionStatus? status) =>
+            Ok(await suggestions.ListMineAsync(day, status));
+
+        [HttpPost("build", Name = "buildMySuggestions")]
+        public async Task<ActionResult<SuggestionBuildResult>> Build([FromQuery] DateOnly day) =>
+            Ok(await suggestions.BuildMineAsync(day));
+
+        [HttpPost("{id:guid}/accept", Name = "acceptSuggestion")]
+        public async Task<ActionResult<TimeEntryResponse>> Accept(Guid id, AcceptSuggestionRequest request) =>
+            Ok(await suggestions.AcceptAsync(id, request));
+
+        [HttpPost("{id:guid}/split", Name = "splitSuggestion")]
+        public async Task<ActionResult<IReadOnlyList<SuggestionResponse>>> Split(Guid id, SplitSuggestionRequest request) =>
+            Ok(await suggestions.SplitAsync(id, request.Minutes));
 
         [HttpPost("{id:guid}/reject", Name = "rejectSuggestion")]
         public async Task<IActionResult> Reject(Guid id)

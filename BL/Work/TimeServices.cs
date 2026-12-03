@@ -114,43 +114,14 @@ namespace BL.Work
         }
     }
 
-    public interface ISuggestionService
-    {
-        Task<IReadOnlyList<SuggestionResponse>> ListMineAsync(SuggestionStatus? status);
-        Task RejectAsync(Guid id);
-    }
-
-    /// <summary>Suggestions are personal; the timeline builder (week 5) creates them.</summary>
-    public sealed class SuggestionService(MaentlDbContext db, ITenantProvider tenant) : ISuggestionService
-    {
-        public async Task<IReadOnlyList<SuggestionResponse>> ListMineAsync(SuggestionStatus? status)
-        {
-            var userId = CurrentUser.Id(tenant);
-            var list = await db.Suggestions.AsNoTracking()
-                .Where(s => s.UserId == userId && (status == null || s.Status == status))
-                .OrderByDescending(s => s.StartedAt).Take(500).ToListAsync();
-            return list.Select(s => new SuggestionResponse(
-                s.Id, s.StartedAt, s.EndedAt, s.Minutes, s.ClientId, s.DossierId, s.ServiceTypeId,
-                s.SuggestedCharge, s.Confidence, s.Reason, s.Status)).ToList();
-        }
-
-        public async Task RejectAsync(Guid id)
-        {
-            var userId = CurrentUser.Id(tenant);
-            var suggestion = await db.Suggestions.FirstOrDefaultAsync(s => s.Id == id && s.UserId == userId)
-                             ?? throw DomainException.NotFound("Suggestion");
-            if (suggestion.Status != SuggestionStatus.Open) throw DomainException.Conflict("Only open suggestions can be rejected.");
-            suggestion.Status = SuggestionStatus.Rejected;
-            await db.SaveChangesAsync();
-        }
-    }
-
     public interface ITimeEntryService
     {
         Task<IReadOnlyList<TimeEntryResponse>> ListMineAsync(DateOnly from, DateOnly to);
         Task<IReadOnlyList<TimeEntryResponse>> ListFirmAsync(DateOnly from, DateOnly to, Guid? userId);
         Task<TimeEntryResponse> GetAsync(Guid id, bool canSeeFirm);
         Task<TimeEntryResponse> CreateAsync(TimeEntryRequest request);
+        /// <summary>A time entry made from a suggestion; with confirm it is final at once.</summary>
+        Task<TimeEntryResponse> CreateAsync(TimeEntryRequest request, Guid? suggestionId, bool confirm);
         Task<TimeEntryResponse> UpdateAsync(Guid id, TimeEntryRequest request);
         Task<TimeEntryResponse> ConfirmAsync(Guid id);
         Task<TimeEntryResponse> ApproveAsync(Guid id);
@@ -190,10 +161,18 @@ namespace BL.Work
             return ToResponse(entry);
         }
 
-        public async Task<TimeEntryResponse> CreateAsync(TimeEntryRequest request)
+        public Task<TimeEntryResponse> CreateAsync(TimeEntryRequest request) => CreateAsync(request, null, false);
+
+        public async Task<TimeEntryResponse> CreateAsync(TimeEntryRequest request, Guid? suggestionId, bool confirm)
         {
-            var entry = new TimeEntry { UserId = CurrentUser.Id(tenant) };
+            if (request.ActualMinutes is < 1 or > 1440) throw DomainException.Invalid("Time must be between 1 minute and 24 hours.");
+            var entry = new TimeEntry { UserId = CurrentUser.Id(tenant), SuggestionId = suggestionId };
             await ApplyAsync(entry, request);
+            if (confirm)
+            {
+                entry.Status = TimeEntryStatus.Confirmed;
+                entry.ConfirmedAt = DateTime.UtcNow;
+            }
             db.TimeEntries.Add(entry);
             await db.SaveChangesAsync();
             return ToResponse(await LoadAsync(entry.Id));
@@ -236,6 +215,10 @@ namespace BL.Work
         {
             var entry = await LoadOwnAsync(id);
             if (entry.Status != TimeEntryStatus.Draft) throw DomainException.Conflict("Only draft entries can be deleted.");
+            // A draft made from a suggestion: the suggestion goes back to the inbox.
+            if (entry.SuggestionId is { } suggestionId
+                && await db.Suggestions.FirstOrDefaultAsync(s => s.Id == suggestionId && s.Status == SuggestionStatus.Accepted) is { } suggestion)
+                suggestion.Status = SuggestionStatus.Open;
             db.TimeEntries.Remove(entry);
             await db.SaveChangesAsync();
         }

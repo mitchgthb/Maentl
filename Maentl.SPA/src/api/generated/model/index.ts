@@ -5,12 +5,14 @@
  * OpenAPI spec version: v1
  */
 
+export * from './acceptSuggestionRequest';
 export * from './activityBatchRequest';
 export * from './activityBatchResult';
 export * from './activityRequest';
 export * from './activityResponse';
 export * from './activitySource';
 export * from './auditEventResponse';
+export * from './buildMySuggestionsParams';
 export * from './chargeBasis';
 export * from './clientImportResult';
 export * from './clientRequest';
@@ -44,6 +46,9 @@ export * from './listMyTimeEntriesParams';
 export * from './listServiceTypesParams';
 export * from './serviceTypeRequest';
 export * from './serviceTypeResponse';
+export * from './splitSuggestionRequest';
+export * from './suggestionActivity';
+export * from './suggestionBuildResult';
 export * from './suggestionResponse';
 export * from './suggestionStatus';
 export * from './timeEntryRequest';

@@ -24,8 +24,13 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AcceptSuggestionRequest,
+  BuildMySuggestionsParams,
   ListMySuggestionsParams,
-  SuggestionResponse
+  SplitSuggestionRequest,
+  SuggestionBuildResult,
+  SuggestionResponse,
+  TimeEntryResponse
 } from '../../model';
 
 import { apiFetch } from '../../../fetcher';
@@ -33,6 +38,26 @@ import { apiFetch } from '../../../fetcher';
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
+
+const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string | number | boolean | bigint | readonly string[] | undefined>)[]) => {
+  const seen = new Set<string>();
+  const layers: [string, string | readonly string[]][][] = [];
+  for (const source of sources.reverse()) {
+    if (!source) continue;
+    const entries = source instanceof Headers
+      ? source.entries()
+      : Symbol.iterator in source
+        ? Array.from(source as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string])
+        : Object.entries<string | number | boolean | bigint | readonly string[] | undefined>(source);
+    const layer: [string, string | readonly string[]][] = [];
+    for (const [name, value] of entries) {
+      if (value !== undefined && !seen.has(name.toLowerCase())) layer.push([name, typeof value === 'object' ? value : String(value)]);
+    }
+    for (const [name] of layer) seen.add(name.toLowerCase());
+    layers.push(layer);
+  }
+  return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
+};
 
 
 const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKey: K } => {
@@ -162,7 +187,253 @@ export function useListMySuggestions<TData = Awaited<ReturnType<typeof listMySug
 
 
 
-export type rejectSuggestionResponse200 = {
+export type buildMySuggestionsResponse200 = {
+  data: SuggestionBuildResult
+  status: 200
+}
+
+export type buildMySuggestionsResponseSuccess = (buildMySuggestionsResponse200) & {
+  headers: Headers;
+};
+;
+
+export type buildMySuggestionsResponse = (buildMySuggestionsResponseSuccess)
+
+export const getBuildMySuggestionsUrl = (params?: BuildMySuggestionsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/suggestions/build?${stringifiedParams}` : `/api/suggestions/build`
+}
+
+export const buildMySuggestions = async (params?: BuildMySuggestionsParams, options?: Parameters<typeof apiFetch>[1]): Promise<buildMySuggestionsResponse> => {
+
+  return apiFetch<buildMySuggestionsResponse>(getBuildMySuggestionsUrl(params),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getBuildMySuggestionsMutationKey = () => ['buildMySuggestions'] as const;
+
+export const getBuildMySuggestionsMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof buildMySuggestions>>, TError,BuildMySuggestionsMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof buildMySuggestions>>, TError,BuildMySuggestionsMutationVariables, TContext> => {
+
+const mutationKey = getBuildMySuggestionsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof buildMySuggestions>>, BuildMySuggestionsMutationVariables> = (props) => {
+          const {params} = props ?? {};
+
+          return  buildMySuggestions(params,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type BuildMySuggestionsMutationResult = NonNullable<Awaited<ReturnType<typeof buildMySuggestions>>>
+
+    export type BuildMySuggestionsMutationError = unknown
+    export type BuildMySuggestionsMutationVariables = {params?: BuildMySuggestionsParams}
+
+    export const useBuildMySuggestions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof buildMySuggestions>>, TError,BuildMySuggestionsMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof buildMySuggestions>>,
+        TError,
+        BuildMySuggestionsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getBuildMySuggestionsMutationOptions(options), queryClient);
+    }
+    export type acceptSuggestionResponse200 = {
+  data: TimeEntryResponse
+  status: 200
+}
+
+export type acceptSuggestionResponseSuccess = (acceptSuggestionResponse200) & {
+  headers: Headers;
+};
+;
+
+export type acceptSuggestionResponse = (acceptSuggestionResponseSuccess)
+
+export const getAcceptSuggestionUrl = (id: string,) => {
+
+
+
+
+  return `/api/suggestions/${id}/accept`
+}
+
+export const acceptSuggestion = async (id: string,
+    acceptSuggestionRequest: AcceptSuggestionRequest, options?: Parameters<typeof apiFetch>[1]): Promise<acceptSuggestionResponse> => {
+
+  return apiFetch<acceptSuggestionResponse>(getAcceptSuggestionUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(acceptSuggestionRequest)
+  }
+);}
+
+
+
+
+
+export const getAcceptSuggestionMutationKey = () => ['acceptSuggestion'] as const;
+
+export const getAcceptSuggestionMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof acceptSuggestion>>, TError,AcceptSuggestionMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof acceptSuggestion>>, TError,AcceptSuggestionMutationVariables, TContext> => {
+
+const mutationKey = getAcceptSuggestionMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof acceptSuggestion>>, AcceptSuggestionMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  acceptSuggestion(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AcceptSuggestionMutationResult = NonNullable<Awaited<ReturnType<typeof acceptSuggestion>>>
+    export type AcceptSuggestionMutationBody = AcceptSuggestionRequest
+    export type AcceptSuggestionMutationError = unknown
+    export type AcceptSuggestionMutationVariables = {id: string;data: AcceptSuggestionRequest}
+
+    export const useAcceptSuggestion = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof acceptSuggestion>>, TError,AcceptSuggestionMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof acceptSuggestion>>,
+        TError,
+        AcceptSuggestionMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAcceptSuggestionMutationOptions(options), queryClient);
+    }
+    export type splitSuggestionResponse200 = {
+  data: SuggestionResponse[]
+  status: 200
+}
+
+export type splitSuggestionResponseSuccess = (splitSuggestionResponse200) & {
+  headers: Headers;
+};
+;
+
+export type splitSuggestionResponse = (splitSuggestionResponseSuccess)
+
+export const getSplitSuggestionUrl = (id: string,) => {
+
+
+
+
+  return `/api/suggestions/${id}/split`
+}
+
+export const splitSuggestion = async (id: string,
+    splitSuggestionRequest: SplitSuggestionRequest, options?: Parameters<typeof apiFetch>[1]): Promise<splitSuggestionResponse> => {
+
+  return apiFetch<splitSuggestionResponse>(getSplitSuggestionUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(splitSuggestionRequest)
+  }
+);}
+
+
+
+
+
+export const getSplitSuggestionMutationKey = () => ['splitSuggestion'] as const;
+
+export const getSplitSuggestionMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof splitSuggestion>>, TError,SplitSuggestionMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof splitSuggestion>>, TError,SplitSuggestionMutationVariables, TContext> => {
+
+const mutationKey = getSplitSuggestionMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof splitSuggestion>>, SplitSuggestionMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  splitSuggestion(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SplitSuggestionMutationResult = NonNullable<Awaited<ReturnType<typeof splitSuggestion>>>
+    export type SplitSuggestionMutationBody = SplitSuggestionRequest
+    export type SplitSuggestionMutationError = unknown
+    export type SplitSuggestionMutationVariables = {id: string;data: SplitSuggestionRequest}
+
+    export const useSplitSuggestion = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof splitSuggestion>>, TError,SplitSuggestionMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof splitSuggestion>>,
+        TError,
+        SplitSuggestionMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSplitSuggestionMutationOptions(options), queryClient);
+    }
+    export type rejectSuggestionResponse200 = {
   data: void
   status: 200
 }

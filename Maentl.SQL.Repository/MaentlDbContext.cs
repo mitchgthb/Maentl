@@ -116,6 +116,7 @@ namespace Maentl.SQL.Repository
             modelBuilder.Entity<Suggestion>(e =>
             {
                 e.HasIndex(s => new { s.TenantId, s.UserId, s.Status });
+                e.HasIndex(s => new { s.TenantId, s.UserId, s.StartedAt }); // the inbox: one user's day
                 e.Property(s => s.SuggestedCharge).HasPrecision(12, 2);
                 e.HasOne<AppUser>().WithMany()
                     .HasForeignKey(s => new { s.TenantId, s.UserId })
@@ -138,6 +139,8 @@ namespace Maentl.SQL.Repository
             modelBuilder.Entity<TimeEntry>(e =>
             {
                 e.HasIndex(t => new { t.TenantId, t.UserId, t.WorkDate });
+                // A suggestion becomes at most one time entry, even when accepted twice at the same moment.
+                e.HasIndex(t => new { t.TenantId, t.SuggestionId }).IsUnique().HasFilter("\"SuggestionId\" IS NOT NULL");
                 e.Property(t => t.ChargedAmount).HasPrecision(12, 2);
                 e.HasOne<AppUser>().WithMany()
                     .HasForeignKey(t => new { t.TenantId, t.UserId })
