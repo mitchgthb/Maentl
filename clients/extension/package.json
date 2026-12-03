@@ -15,8 +15,8 @@
     "cooldown": "node ../../scripts/npm-cooldown.mjs"
   },
   "devDependencies": {
-    "@types/node": "26.6.10",
+    "@types/node": "26.6.11",
     "typescript": "6.0.3",
-    "vite": "8.3.8"
+    "vite": "8.4.0"
   }
 }
