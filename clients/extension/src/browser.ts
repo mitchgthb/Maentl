@@ -5,6 +5,9 @@ export const ext: WebExt.Api = (typeof browser !== "undefined" ? browser : chrom
 export type Message =
   | { type: "status" }
   | { type: "pair"; server: string; code: string }
+  // Sent just before the permission prompt: Firefox closes the popup for the prompt, so the
+  // background finishes the pairing itself once the permission is granted.
+  | { type: "pair-pending"; server: string; code: string }
   | { type: "pause"; minutes: number | null }
   | { type: "resume" }
   | { type: "remove"; contentHash: string }

@@ -70,6 +70,7 @@ declare namespace WebExt {
       request(permissions: { origins: string[] }): Promise<boolean>
       contains(permissions: { origins: string[] }): Promise<boolean>
       remove(permissions: { origins: string[] }): Promise<boolean>
+      onAdded: { addListener(listener: (permissions: { origins?: string[] }) => void): void }
     }
     action: {
       setBadgeText(details: { text: string }): Promise<void>

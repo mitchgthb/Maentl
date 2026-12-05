@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 import { Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, RefreshCw, Scissors, X } from "lucide-react"
 import { useListDossiers } from "@/api/generated/endpoints/dossiers/dossiers"
@@ -24,6 +24,7 @@ import { Card, CardContent } from "@/components/ui/card"
 import { Badge, ErrorText, PageHeader, Select } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { errorMessage, formatMinutes, formatMoney, isoDate } from "@/lib/forms"
+import { useActivityChanged } from "@/lib/liveUpdates"
 
 /** Days are the firm's days (Dutch time), as on the server. */
 const timeFormat = new Intl.DateTimeFormat("nl-NL", { timeZone: "Europe/Amsterdam", hour: "2-digit", minute: "2-digit" })
@@ -250,6 +251,19 @@ const InboxView: React.FC = () => {
     buildDay({ params: { day } }, { onSuccess: () => queryClient.invalidateQueries({ queryKey: getListMySuggestionsQueryKey({ day }) }) })
   }, [day, buildDay, queryClient])
 
+  // New activity for the day on screen: rebuild once things are quiet for a moment (a device sends in bursts).
+  // Suggestions that did not change keep their place, so nothing jumps while you are deciding on one.
+  const pending = useRef<number | undefined>(undefined)
+  const live = useActivityChanged((event) => {
+    if (!event.days.includes(day)) return
+    window.clearTimeout(pending.current)
+    pending.current = window.setTimeout(
+      () => buildDay({ params: { day } }, { onSuccess: () => queryClient.invalidateQueries({ queryKey: getListMySuggestionsQueryKey({ day }) }) }),
+      5_000,
+    )
+  })
+  useEffect(() => () => window.clearTimeout(pending.current), [])
+
   const all = list.data?.data ?? []
   const open = all.filter((s) => s.status === SuggestionStatus.Open)
   const decided = all.filter((s) => s.status !== SuggestionStatus.Open)
@@ -264,6 +278,11 @@ const InboxView: React.FC = () => {
   return (
     <div>
       <PageHeader title="Inbox" description="Your captured work as suggested time. Nothing is booked until you confirm it.">
+        {live && (
+          <span className="flex items-center gap-1 self-center text-xs text-muted-foreground" title="New activity appears here by itself">
+            <span className="h-2 w-2 rounded-full bg-green-500" /> live
+          </span>
+        )}
         <Button variant="outline" disabled={build.isPending} onClick={() => build.mutate({ params: { day } }, { onSuccess: refresh })}>
           <RefreshCw className={build.isPending ? "animate-spin" : undefined} /> Refresh
         </Button>

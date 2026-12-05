@@ -146,7 +146,13 @@ Per suggestion the user can **Confirm** (final time entry at once), **Save as dr
 dossier or internal category and the minutes, **Split** off minutes into a second suggestion, or mark it
 **Not work**. Rebuilding a day replaces only open suggestions that no longer fit; accepted, rejected
 and split ones stay, and their time is not suggested again. Deleting a draft puts its suggestion back.
-Suggestions are personal like activity: managers see confirmed time only. A suggestion becomes at most
+Suggestions are personal like activity: managers see confirmed time only.
+
+The inbox is **live**: after a device sends activity, the API tells that user's open browser tabs which
+days changed (SignalR, `/hubs/work`, message `activityChanged` with only the days, never content), and
+the inbox rebuilds the day on screen after 5 quiet seconds. Messages go to a per-user group, never the
+whole firm. The hub needs a full browser session (MFA); device tokens and unfinished sign-ins are
+refused, and a connection closes when the session it was opened with expires. A suggestion becomes at most
 one time entry (unique index), and changes to one user's inbox are serialised with an advisory lock.
 
 ## Desktop tray app (Windows)

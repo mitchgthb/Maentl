@@ -1,9 +1,12 @@
 using BL;
 using BL.Devices;
+using BL.Suggestions;
 using BL.Work;
 using DTO;
 using Enums;
 using Maentl.Auth;
+using Maentl.Hubs;
+using Maentl.SQL.Repository.Tenancy;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -50,7 +53,7 @@ namespace Maentl.WebApi.Controllers
     [Route("api/ingest")]
     [ApiController]
     [Authorize(Policy = Policies.Ingest)]
-    public sealed class IngestController(IActivityService activities, IDeviceService devices) : ControllerBase
+    public sealed class IngestController(IActivityService activities, IDeviceService devices, ITenantProvider tenant, WorkNotifier notifier) : ControllerBase
     {
         // A device may only send what it can actually see.
         private static readonly IReadOnlySet<ActivitySource> DesktopSources =
@@ -66,7 +69,12 @@ namespace Maentl.WebApi.Controllers
             var allowed = deviceId is null
                 ? null
                 : User.FindFirst(AppClaims.DeviceKind)?.Value == nameof(DeviceKind.BrowserExtension) ? ExtensionSources : DesktopSources;
-            return Ok(await activities.IngestAsync(request, deviceId, allowed));
+            var result = await activities.IngestAsync(request, deviceId, allowed);
+
+            // The user's open inbox refreshes the days that got new activity (only the days are sent).
+            if (result.Accepted > 0 && tenant.TenantId is { } tenantId && tenant.UserId is { } userId)
+                await notifier.ActivityChangedAsync(tenantId, userId, request.Activities.Select(a => FirmClock.LocalDate(a.StartedAt)));
+            return Ok(result);
         }
 
         /// <summary>Who this device is signed in as, for the client's status display.</summary>

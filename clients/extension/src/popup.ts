@@ -63,7 +63,10 @@ function pairView(status: Status, error: string | null): HTMLElement {
     }
     button.disabled = true
     message.textContent = ""
-    // Asked here, during the click: browsers only show the permission prompt for a user action.
+    // Firefox closes this popup to show the permission prompt. The background keeps the address and
+    // code and finishes pairing when the permission is granted, so nothing has to be typed twice.
+    void send({ type: "pair-pending", server: origin.origin, code: code.value }).catch(() => undefined)
+    // Asked here, during the click (no await before it): browsers only show the prompt for a user action.
     ext.permissions.request({ origins: [`${origin.protocol}//${origin.hostname}/*`] })
       .then((granted) => {
         if (!granted) throw new Error("Without this permission the extension cannot send to TaxFlow.")

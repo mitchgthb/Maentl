@@ -165,16 +165,51 @@ async function updateBadge(): Promise<void> {
   await ext.action.setTitle({ title })
 }
 
+/** A pairing waiting for the permission prompt; kept in memory only (storage.session), for 10 minutes. */
+interface PendingPair {
+  server: string
+  code: string
+  at: number
+}
+const PENDING_MS = 10 * 60_000
+
+const sameCode = (a: string, b: string) => a.replace(/[\s-]/g, "").toUpperCase() === b.replace(/[\s-]/g, "").toUpperCase()
+const hostPermission = (server: string) => {
+  const origin = new URL(server)
+  return { origins: [`${origin.protocol}//${origin.hostname}/*`] }
+}
+
 async function pair(serverInput: string, code: string): Promise<void> {
   const server = validateServer(serverInput)
-  const origin = new URL(server)
-  if (!(await ext.permissions.contains({ origins: [`${origin.protocol}//${origin.hostname}/*`] }))) {
+  // Already done by the background after the permission prompt (the popup asks again when it is still open).
+  const { pairedCode } = await ext.storage.session.get("pairedCode")
+  if ((await load()).credential && typeof pairedCode === "string" && sameCode(pairedCode, code)) return
+
+  if (!(await ext.permissions.contains(hostPermission(server)))) {
     throw new ApiError("invalid", "Allow the extension to reach this TaxFlow address, then try again.")
   }
+  await ext.storage.session.remove("pendingPair")
   await forget(null, true)
   const credential = await api.enrol(server, code, `${APP} on ${platformName()}`, `${APP} ${ext.runtime.getManifest().version}`)
   const session = await api.session(credential)
   await save({ credential, queue: emptyQueue(), domains: session.browserDomains, sessionAt: Date.now(), lastError: null, offline: false, pausedUntil: null })
+  await ext.storage.session.set({ pairedCode: code })
+}
+
+/** The permission was just granted: finish a pairing the popup could not (it closed for the prompt). */
+async function completePendingPair(): Promise<void> {
+  const { pendingPair } = (await ext.storage.session.get("pendingPair")) as { pendingPair?: PendingPair }
+  if (!pendingPair || Date.now() - pendingPair.at > PENDING_MS) return
+  if (!(await ext.permissions.contains(hostPermission(pendingPair.server)))) return
+  try {
+    await pair(pendingPair.server, pendingPair.code)
+    await step()
+  } catch (error) {
+    // Shown in the popup the next time it opens.
+    await save({ lastError: error instanceof Error ? error.message : "Pairing failed." })
+  } finally {
+    await ext.storage.session.remove("pendingPair")
+  }
 }
 
 async function handle(message: Message): Promise<void> {
@@ -183,6 +218,10 @@ async function handle(message: Message): Promise<void> {
       return
     case "pair":
       return pair(message.server, message.code).then(() => step())
+    case "pair-pending": {
+      const pending: PendingPair = { server: validateServer(message.server), code: message.code, at: Date.now() }
+      return ext.storage.session.set({ pendingPair: pending })
+    }
     case "pause": {
       await save({ pausedUntil: message.minutes === null ? -1 : Date.now() + message.minutes * 60_000 })
       return step(true)
@@ -231,6 +270,7 @@ ext.tabs.onUpdated.addListener((_id, change, tab) => {
   if (tab.active && (change.title !== undefined || change.url !== undefined)) run(() => step())
 })
 ext.windows.onFocusChanged.addListener(() => run(() => step()))
+ext.permissions.onAdded.addListener(() => run(() => completePendingPair()))
 ext.idle.onStateChanged.addListener(() => run(() => step()))
 
 ext.runtime.onMessage.addListener((raw, _sender, sendResponse) => {

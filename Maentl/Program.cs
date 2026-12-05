@@ -74,8 +74,9 @@ builder.Services.AddSingleton<IEffortStrategy, CalendarEffortStrategy>();
 builder.Services.AddSingleton<IEffortStrategy, MailEffortStrategy>();
 builder.Services.AddSingleton<IEffortService, EffortService>();
 
-// Real-time notifications, per tenant (used by the timesheet inbox in week 5)
+// Live updates to the web app (the inbox refreshes when new activity arrives), per firm and per user
 builder.Services.AddSignalR();
+builder.Services.AddSingleton<WorkNotifier>();
 
 // Errors: business rules and database refusals become problem responses, never stack traces.
 builder.Services.AddProblemDetails();
@@ -131,7 +132,8 @@ app.UseAuthorization();
 app.MapBffEndpoints();
 app.MapOpenIddictEndpoints();
 app.MapControllers();
-app.MapHub<WorkObserverHub>("/hubs/work");
+// The connection ends when the session it was opened with expires; it cannot outlive a sign-out timeout.
+app.MapHub<WorkObserverHub>("/hubs/work", o => o.CloseOnAuthenticationExpiration = true);
 
 app.Run();
 
