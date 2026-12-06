@@ -1,5 +1,5 @@
 import * as React from "react"
-import { ChevronDown } from "lucide-react"
+import { ChevronDown, X } from "lucide-react"
 import { cn } from "@/lib/utils"
 
 export interface ComboOption {
@@ -16,8 +16,10 @@ export interface ComboboxProps {
   onChange: (value: string) => void
   options: ComboOption[]
   placeholder?: string
-  /** An option for "nothing chosen" ("All clients"), listed first. Leave out when a choice is required. */
+  /** Shown in the empty field when nothing is chosen ("All clients", "Choose a dossier…"). */
   emptyLabel?: string
+  /** Whether the choice can be cleared with the × in the field (default true). */
+  clearable?: boolean
   /** What to show for the current value when it is not among the options (a server search left it out). */
   valueLabel?: string | null
   /** Called with what the user types, a moment after they stop, for lists too long to load at once. */
@@ -57,6 +59,7 @@ export const Combobox: React.FC<ComboboxProps> = ({
   options,
   placeholder = "Type to search…",
   emptyLabel,
+  clearable = true,
   valueLabel,
   onSearch,
   loading,
@@ -76,7 +79,7 @@ export const Combobox: React.FC<ComboboxProps> = ({
 
   const selectedLabel =
     value === ""
-      ? (emptyLabel ?? "")
+      ? ""
       : (options.find((o) => o.value === value)?.label ?? (picked?.value === value ? picked.label : (valueLabel ?? "")))
 
   // Tell the owner what to search for once typing pauses.
@@ -87,9 +90,8 @@ export const Combobox: React.FC<ComboboxProps> = ({
   }, [query, onSearch])
 
   const all = React.useMemo(() => {
-    const found = options.filter((o) => matches(o, query))
-    return emptyLabel !== undefined && query.trim() === "" ? [{ value: "", label: emptyLabel }, ...found] : found
-  }, [options, query, emptyLabel])
+    return options.filter((o) => matches(o, query))
+  }, [options, query])
   const shown = all.slice(0, maxShown)
 
   const optionId = (i: number) => `${listId}-${i}`
@@ -155,7 +157,7 @@ export const Combobox: React.FC<ComboboxProps> = ({
         autoComplete="off"
         spellCheck={false}
         disabled={disabled}
-        placeholder={open ? placeholder : (emptyLabel ?? placeholder)}
+        placeholder={open ? selectedLabel || placeholder : (emptyLabel ?? placeholder)} // while typing, the current choice stays visible
         value={open ? query : selectedLabel}
         onFocus={show}
         onClick={show}
@@ -171,7 +173,25 @@ export const Combobox: React.FC<ComboboxProps> = ({
           "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50",
         )}
       />
-      <ChevronDown className="pointer-events-none absolute right-2 top-3 size-4 text-muted-foreground" aria-hidden />
+      {clearable && value !== "" && !disabled ? (
+        <button
+          type="button"
+          aria-label="Clear selection"
+          title="Clear selection"
+          className="absolute right-1.5 top-2 rounded p-1 text-muted-foreground hover:bg-secondary hover:text-secondary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={(e) => {
+            e.preventDefault() // inside the field's <label>: do not also open the list
+            setPicked(null)
+            onChange("")
+            close()
+          }}
+        >
+          <X className="size-4" />
+        </button>
+      ) : (
+        <ChevronDown className="pointer-events-none absolute right-2 top-3 size-4 text-muted-foreground" aria-hidden />
+      )}
       {open && (
         <ul
           id={listId}

@@ -98,7 +98,7 @@ const DossierEditor: React.FC<{ onDone: () => void }> = ({ onDone }) => {
                   onSearch={clients.onSearch}
                   loading={clients.loading}
                   placeholder="Type a client name or number…"
-                  emptyLabel="Choose…"
+                  emptyLabel="Choose a client…"
                 />
               )}
             />
