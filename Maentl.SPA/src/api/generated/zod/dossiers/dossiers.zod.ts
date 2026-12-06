@@ -7,16 +7,21 @@
 import * as zod from 'zod';
 
 
+export const listDossiersQueryTaxYearMin = 2000;
+export const listDossiersQueryTaxYearMax = 2100;
+
 export const listDossiersQuerySearchMin = 0;
 export const listDossiersQuerySearchMax = 100;
 
 
+export const listDossiersQuerySearchRegExp = new RegExp('^[^\\x00-\\x1F\\x7F]*$');
+
 
 export const ListDossiersQueryParams = zod.object({
   "clientId": zod.uuid().optional(),
-  "taxYear": zod.int().optional(),
+  "taxYear": zod.int().min(listDossiersQueryTaxYearMin).max(listDossiersQueryTaxYearMax).optional(),
   "status": zod.enum(['WaitingForDocuments', 'InProgress', 'ForApproval', 'Filed', 'Closed']).optional(),
-  "search": zod.string().min(listDossiersQuerySearchMin).max(listDossiersQuerySearchMax).optional()
+  "search": zod.string().min(listDossiersQuerySearchMin).max(listDossiersQuerySearchMax).regex(listDossiersQuerySearchRegExp).optional()
 })
 
 export const ListDossiersResponseItem = zod.object({
@@ -42,6 +47,8 @@ export const createDossierBodyNotesMin = 0;
 export const createDossierBodyNotesMax = 2000;
 
 
+export const createDossierBodyNotesRegExp = new RegExp('^[^\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F\\x7F]*$');
+
 
 export const CreateDossierBody = zod.object({
   "clientId": zod.uuid(),
@@ -50,7 +57,7 @@ export const CreateDossierBody = zod.object({
   "deadline": zod.iso.date().nullish(),
   "chargeBasis": zod.enum(['Hourly', 'Standard']).optional(),
   "status": zod.enum(['WaitingForDocuments', 'InProgress', 'ForApproval', 'Filed', 'Closed']).optional(),
-  "notes": zod.string().min(createDossierBodyNotesMin).max(createDossierBodyNotesMax).nullish()
+  "notes": zod.string().min(createDossierBodyNotesMin).max(createDossierBodyNotesMax).regex(createDossierBodyNotesRegExp).nullish()
 })
 
 export const CreateDossierResponse = zod.object({
@@ -98,6 +105,8 @@ export const updateDossierBodyNotesMin = 0;
 export const updateDossierBodyNotesMax = 2000;
 
 
+export const updateDossierBodyNotesRegExp = new RegExp('^[^\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F\\x7F]*$');
+
 
 export const UpdateDossierBody = zod.object({
   "clientId": zod.uuid(),
@@ -106,7 +115,7 @@ export const UpdateDossierBody = zod.object({
   "deadline": zod.iso.date().nullish(),
   "chargeBasis": zod.enum(['Hourly', 'Standard']).optional(),
   "status": zod.enum(['WaitingForDocuments', 'InProgress', 'ForApproval', 'Filed', 'Closed']).optional(),
-  "notes": zod.string().min(updateDossierBodyNotesMin).max(updateDossierBodyNotesMax).nullish()
+  "notes": zod.string().min(updateDossierBodyNotesMin).max(updateDossierBodyNotesMax).regex(updateDossierBodyNotesRegExp).nullish()
 })
 
 export const UpdateDossierResponse = zod.object({

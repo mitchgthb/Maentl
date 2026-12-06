@@ -9,6 +9,7 @@ export type ListClientsParams = {
   /**
    * @minLength 0
    * @maxLength 100
+   * @pattern ^[^\x00-\x1F\x7F]*$
    */
   search?: string;
   includeInactive?: boolean;

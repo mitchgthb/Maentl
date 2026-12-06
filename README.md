@@ -61,6 +61,13 @@ dotnet run --project Maentl
 - **Integrity**: amounts are always worked out on the server. Confirmed time cannot be changed or
   deleted, and `AuditEvents` is append-only. Both rules are enforced by database triggers, not only by
   the API.
+- **Input at the door**: every field accepts only its expected shape, enforced on the API's request
+  types and query parameters (`DTO/Validation.cs`). Examples: a tax year is 2000–2100, a KvK number
+  is 8 digits, money has at most 2 decimals, enum values travel as names only, and date ranges are in
+  order and at most 400 days. Names and notes refuse control characters and invisible
+  text-direction marks. The web app mirrors the rules while you type (`src/lib/inputRules.ts`) and
+  shows readable messages. Oversized sign-in input fails like a wrong password, before it reaches
+  the password hasher. The CSV import applies the same shapes.
 
 ## Domain
 

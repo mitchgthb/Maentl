@@ -36,8 +36,8 @@ namespace Maentl.WebApi.Controllers
     {
         [HttpGet(Name = "listDossiers")]
         public async Task<ActionResult<IReadOnlyList<DossierResponse>>> List(
-            [FromQuery] Guid? clientId, [FromQuery] int? taxYear, [FromQuery] DossierStatus? status,
-            [FromQuery, StringLength(100)] string? search) =>
+            [FromQuery] Guid? clientId, [FromQuery, Range(2000, 2100)] int? taxYear, [FromQuery] DossierStatus? status,
+            [FromQuery, StringLength(100), RegularExpression(DTO.TextPatterns.Line), DTO.NoHiddenCharacters] string? search) =>
             Ok(await dossiers.ListAsync(clientId, taxYear, status, search));
 
         [HttpGet("{id:guid}", Name = "getDossier")]
@@ -70,8 +70,11 @@ namespace Maentl.WebApi.Controllers
     public sealed class ActivitiesController(IActivityService activities) : ControllerBase
     {
         [HttpGet(Name = "listMyActivities")]
-        public async Task<ActionResult<IReadOnlyList<ActivityResponse>>> ListMine([FromQuery] DateTime from, [FromQuery] DateTime to) =>
-            Ok(await activities.ListMineAsync(from.ToUniversalTime(), to.ToUniversalTime()));
+        public async Task<ActionResult<IReadOnlyList<ActivityResponse>>> ListMine([FromQuery] DateTime from, [FromQuery] DateTime to)
+        {
+            BL.DateRange.Check(from, to);
+            return Ok(await activities.ListMineAsync(from.ToUniversalTime(), to.ToUniversalTime()));
+        }
 
         [HttpDelete("{id:guid}", Name = "deleteMyActivity")]
         public async Task<IActionResult> DeleteMine(Guid id)
@@ -123,14 +126,20 @@ namespace Maentl.WebApi.Controllers
     public sealed class TimeEntriesController(ITimeEntryService entries) : ControllerBase
     {
         [HttpGet(Name = "listMyTimeEntries")]
-        public async Task<ActionResult<IReadOnlyList<TimeEntryResponse>>> ListMine([FromQuery] DateOnly from, [FromQuery] DateOnly to) =>
-            Ok(await entries.ListMineAsync(from, to));
+        public async Task<ActionResult<IReadOnlyList<TimeEntryResponse>>> ListMine([FromQuery] DateOnly from, [FromQuery] DateOnly to)
+        {
+            BL.DateRange.Check(from, to);
+            return Ok(await entries.ListMineAsync(from, to));
+        }
 
         [HttpGet("firm", Name = "listFirmTimeEntries")]
         [Authorize(Policy = Policies.Manager)]
         public async Task<ActionResult<IReadOnlyList<TimeEntryResponse>>> ListFirm(
-            [FromQuery] DateOnly from, [FromQuery] DateOnly to, [FromQuery] Guid? userId) =>
-            Ok(await entries.ListFirmAsync(from, to, userId));
+            [FromQuery] DateOnly from, [FromQuery] DateOnly to, [FromQuery] Guid? userId)
+        {
+            BL.DateRange.Check(from, to);
+            return Ok(await entries.ListFirmAsync(from, to, userId));
+        }
 
         [HttpGet("{id:guid}", Name = "getTimeEntry")]
         public async Task<ActionResult<TimeEntryResponse>> Get(Guid id) =>
@@ -170,7 +179,9 @@ namespace Maentl.WebApi.Controllers
     {
         [HttpGet(Name = "listAuditEvents")]
         public async Task<ActionResult<IReadOnlyList<AuditEventResponse>>> List(
-            [FromQuery] string? entityType, [FromQuery] string? entityId, [FromQuery] int take = 100) =>
+            [FromQuery, StringLength(100), RegularExpression("^[A-Za-z]+$")] string? entityType,
+            [FromQuery, StringLength(100), RegularExpression(DTO.TextPatterns.Line), DTO.NoHiddenCharacters] string? entityId,
+            [FromQuery, Range(1, 500)] int take = 100) =>
             Ok(await audit.ListAsync(entityType, entityId, take));
     }
 }

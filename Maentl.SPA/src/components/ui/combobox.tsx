@@ -1,6 +1,10 @@
 import * as React from "react"
 import { ChevronDown, X } from "lucide-react"
+import { rules } from "@/lib/inputRules"
 import { cn } from "@/lib/utils"
+
+/** What can be typed to search: one line, as long as the API accepts. */
+const searchRule = rules.line(100)
 
 export interface ComboOption {
   value: string
@@ -156,6 +160,7 @@ export const Combobox: React.FC<ComboboxProps> = ({
         aria-activedescendant={open && shown[active] ? optionId(active) : undefined}
         autoComplete="off"
         spellCheck={false}
+        maxLength={searchRule.maxLength}
         disabled={disabled}
         placeholder={open ? selectedLabel || placeholder : (emptyLabel ?? placeholder)} // while typing, the current choice stays visible
         value={open ? query : selectedLabel}
@@ -164,7 +169,7 @@ export const Combobox: React.FC<ComboboxProps> = ({
         onBlur={close}
         onChange={(e) => {
           if (!open) setOpen(true)
-          setQuery(e.target.value)
+          setQuery(searchRule.clean(e.target.value))
           setActive(0)
         }}
         onKeyDown={onKeyDown}

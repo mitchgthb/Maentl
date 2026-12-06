@@ -60,6 +60,8 @@ export const acceptSuggestionBodyDescriptionMin = 0;
 export const acceptSuggestionBodyDescriptionMax = 1000;
 
 
+export const acceptSuggestionBodyDescriptionRegExp = new RegExp('^[^\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F\\x7F]*$');
+
 
 export const AcceptSuggestionBody = zod.object({
   "dossierId": zod.uuid().nullish(),
@@ -67,7 +69,7 @@ export const AcceptSuggestionBody = zod.object({
   "actualMinutes": zod.int().min(acceptSuggestionBodyActualMinutesMin).max(acceptSuggestionBodyActualMinutesMax).nullish(),
   "chargeBasis": zod.union([zod.null(),zod.enum(['Hourly', 'Standard'])]).optional(),
   "isBillable": zod.boolean().optional(),
-  "description": zod.string().min(acceptSuggestionBodyDescriptionMin).max(acceptSuggestionBodyDescriptionMax).nullish(),
+  "description": zod.string().min(acceptSuggestionBodyDescriptionMin).max(acceptSuggestionBodyDescriptionMax).regex(acceptSuggestionBodyDescriptionRegExp).nullish(),
   "confirm": zod.boolean().optional()
 })
 

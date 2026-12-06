@@ -10,10 +10,12 @@ import * as zod from 'zod';
 export const listClientsQuerySearchMin = 0;
 export const listClientsQuerySearchMax = 100;
 
+
+export const listClientsQuerySearchRegExp = new RegExp('^[^\\x00-\\x1F\\x7F]*$');
 export const listClientsQueryIncludeInactiveDefault = false;
 
 export const ListClientsQueryParams = zod.object({
-  "search": zod.string().min(listClientsQuerySearchMin).max(listClientsQuerySearchMax).optional(),
+  "search": zod.string().min(listClientsQuerySearchMin).max(listClientsQuerySearchMax).regex(listClientsQuerySearchRegExp).optional(),
   "includeInactive": zod.boolean().default(listClientsQueryIncludeInactiveDefault)
 })
 
@@ -39,6 +41,8 @@ export const createClientBodyClientNumberRegExp = new RegExp('^[A-Za-z0-9][A-Za-
 export const createClientBodyNameMin = 1;
 export const createClientBodyNameMax = 200;
 
+
+export const createClientBodyNameRegExp = new RegExp('^[^\\x00-\\x1F\\x7F]*$');
 export const createClientBodyKvkNumberRegExp = new RegExp('^[0-9]{8}$');
 export const createClientBodyVatNumberRegExp = new RegExp('^NL[0-9]{9}B[0-9]{2}$');
 export const createClientBodyEmailDomainsMax = 20;
@@ -48,9 +52,13 @@ export const createClientBodyFolderPatternsMax = 20;
 export const createClientBodyContactsItemNameMin = 1;
 export const createClientBodyContactsItemNameMax = 200;
 
+
+export const createClientBodyContactsItemNameRegExp = new RegExp('^[^\\x00-\\x1F\\x7F]*$');
 export const createClientBodyContactsItemEmailMin = 0;
 export const createClientBodyContactsItemEmailMax = 256;
 
+
+export const createClientBodyContactsItemEmailRegExp = new RegExp('^[A-Za-z0-9._%+\'-]{1,64}@([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?\\.)+[A-Za-z]{2,63}$');
 export const createClientBodyContactsItemPhoneRegExp = new RegExp('^[+0-9 ()-]{6,30}$');
 export const createClientBodyContactsMax = 50;
 
@@ -58,14 +66,14 @@ export const createClientBodyContactsMax = 50;
 
 export const CreateClientBody = zod.object({
   "clientNumber": zod.string().regex(createClientBodyClientNumberRegExp),
-  "name": zod.string().min(createClientBodyNameMin).max(createClientBodyNameMax),
+  "name": zod.string().min(createClientBodyNameMin).max(createClientBodyNameMax).regex(createClientBodyNameRegExp),
   "kvkNumber": zod.string().regex(createClientBodyKvkNumberRegExp).nullish(),
   "vatNumber": zod.string().regex(createClientBodyVatNumberRegExp).nullish(),
   "emailDomains": zod.array(zod.string()).max(createClientBodyEmailDomainsMax).optional(),
   "folderPatterns": zod.array(zod.string()).max(createClientBodyFolderPatternsMax).optional(),
   "contacts": zod.array(zod.object({
-  "name": zod.string().min(createClientBodyContactsItemNameMin).max(createClientBodyContactsItemNameMax),
-  "email": zod.string().min(createClientBodyContactsItemEmailMin).max(createClientBodyContactsItemEmailMax).nullish(),
+  "name": zod.string().min(createClientBodyContactsItemNameMin).max(createClientBodyContactsItemNameMax).regex(createClientBodyContactsItemNameRegExp),
+  "email": zod.string().min(createClientBodyContactsItemEmailMin).max(createClientBodyContactsItemEmailMax).regex(createClientBodyContactsItemEmailRegExp).nullish(),
   "phone": zod.string().regex(createClientBodyContactsItemPhoneRegExp).nullish()
 })).max(createClientBodyContactsMax).optional(),
   "isActive": zod.boolean().optional()
@@ -117,6 +125,8 @@ export const updateClientBodyClientNumberRegExp = new RegExp('^[A-Za-z0-9][A-Za-
 export const updateClientBodyNameMin = 1;
 export const updateClientBodyNameMax = 200;
 
+
+export const updateClientBodyNameRegExp = new RegExp('^[^\\x00-\\x1F\\x7F]*$');
 export const updateClientBodyKvkNumberRegExp = new RegExp('^[0-9]{8}$');
 export const updateClientBodyVatNumberRegExp = new RegExp('^NL[0-9]{9}B[0-9]{2}$');
 export const updateClientBodyEmailDomainsMax = 20;
@@ -126,9 +136,13 @@ export const updateClientBodyFolderPatternsMax = 20;
 export const updateClientBodyContactsItemNameMin = 1;
 export const updateClientBodyContactsItemNameMax = 200;
 
+
+export const updateClientBodyContactsItemNameRegExp = new RegExp('^[^\\x00-\\x1F\\x7F]*$');
 export const updateClientBodyContactsItemEmailMin = 0;
 export const updateClientBodyContactsItemEmailMax = 256;
 
+
+export const updateClientBodyContactsItemEmailRegExp = new RegExp('^[A-Za-z0-9._%+\'-]{1,64}@([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?\\.)+[A-Za-z]{2,63}$');
 export const updateClientBodyContactsItemPhoneRegExp = new RegExp('^[+0-9 ()-]{6,30}$');
 export const updateClientBodyContactsMax = 50;
 
@@ -136,14 +150,14 @@ export const updateClientBodyContactsMax = 50;
 
 export const UpdateClientBody = zod.object({
   "clientNumber": zod.string().regex(updateClientBodyClientNumberRegExp),
-  "name": zod.string().min(updateClientBodyNameMin).max(updateClientBodyNameMax),
+  "name": zod.string().min(updateClientBodyNameMin).max(updateClientBodyNameMax).regex(updateClientBodyNameRegExp),
   "kvkNumber": zod.string().regex(updateClientBodyKvkNumberRegExp).nullish(),
   "vatNumber": zod.string().regex(updateClientBodyVatNumberRegExp).nullish(),
   "emailDomains": zod.array(zod.string()).max(updateClientBodyEmailDomainsMax).optional(),
   "folderPatterns": zod.array(zod.string()).max(updateClientBodyFolderPatternsMax).optional(),
   "contacts": zod.array(zod.object({
-  "name": zod.string().min(updateClientBodyContactsItemNameMin).max(updateClientBodyContactsItemNameMax),
-  "email": zod.string().min(updateClientBodyContactsItemEmailMin).max(updateClientBodyContactsItemEmailMax).nullish(),
+  "name": zod.string().min(updateClientBodyContactsItemNameMin).max(updateClientBodyContactsItemNameMax).regex(updateClientBodyContactsItemNameRegExp),
+  "email": zod.string().min(updateClientBodyContactsItemEmailMin).max(updateClientBodyContactsItemEmailMax).regex(updateClientBodyContactsItemEmailRegExp).nullish(),
   "phone": zod.string().regex(updateClientBodyContactsItemPhoneRegExp).nullish()
 })).max(updateClientBodyContactsMax).optional(),
   "isActive": zod.boolean().optional()

@@ -28,6 +28,8 @@ export const ListServiceTypesResponse = zod.array(ListServiceTypesResponseItem)
 export const createServiceTypeBodyNameMin = 1;
 export const createServiceTypeBodyNameMax = 200;
 
+
+export const createServiceTypeBodyNameRegExp = new RegExp('^[^\\x00-\\x1F\\x7F]*$');
 export const createServiceTypeBodyStandardMinutesMin = 1;
 export const createServiceTypeBodyStandardMinutesMax = 10000;
 
@@ -40,7 +42,7 @@ export const createServiceTypeBodyFixedFeeMax = 1000000;
 
 
 export const CreateServiceTypeBody = zod.object({
-  "name": zod.string().min(createServiceTypeBodyNameMin).max(createServiceTypeBodyNameMax),
+  "name": zod.string().min(createServiceTypeBodyNameMin).max(createServiceTypeBodyNameMax).regex(createServiceTypeBodyNameRegExp),
   "standardMinutes": zod.int().min(createServiceTypeBodyStandardMinutesMin).max(createServiceTypeBodyStandardMinutesMax).optional(),
   "chargeBasis": zod.enum(['Hourly', 'Standard']).optional(),
   "hourlyRate": zod.number().min(createServiceTypeBodyHourlyRateMin).max(createServiceTypeBodyHourlyRateMax).nullish(),
@@ -67,6 +69,8 @@ export const UpdateServiceTypeParams = zod.object({
 export const updateServiceTypeBodyNameMin = 1;
 export const updateServiceTypeBodyNameMax = 200;
 
+
+export const updateServiceTypeBodyNameRegExp = new RegExp('^[^\\x00-\\x1F\\x7F]*$');
 export const updateServiceTypeBodyStandardMinutesMin = 1;
 export const updateServiceTypeBodyStandardMinutesMax = 10000;
 
@@ -79,7 +83,7 @@ export const updateServiceTypeBodyFixedFeeMax = 1000000;
 
 
 export const UpdateServiceTypeBody = zod.object({
-  "name": zod.string().min(updateServiceTypeBodyNameMin).max(updateServiceTypeBodyNameMax),
+  "name": zod.string().min(updateServiceTypeBodyNameMin).max(updateServiceTypeBodyNameMax).regex(updateServiceTypeBodyNameRegExp),
   "standardMinutes": zod.int().min(updateServiceTypeBodyStandardMinutesMin).max(updateServiceTypeBodyStandardMinutesMax).optional(),
   "chargeBasis": zod.enum(['Hourly', 'Standard']).optional(),
   "hourlyRate": zod.number().min(updateServiceTypeBodyHourlyRateMin).max(updateServiceTypeBodyHourlyRateMax).nullish(),

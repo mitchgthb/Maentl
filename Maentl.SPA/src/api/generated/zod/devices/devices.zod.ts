@@ -15,19 +15,25 @@ export const CreateEnrolmentCodeResponse = zod.object({
 export const enrolDeviceBodyCodeMin = 8;
 export const enrolDeviceBodyCodeMax = 20;
 
+
+export const enrolDeviceBodyCodeRegExp = new RegExp('^[A-Za-z0-9-]{8,20}$');
 export const enrolDeviceBodyNameMin = 1;
 export const enrolDeviceBodyNameMax = 100;
 
+
+export const enrolDeviceBodyNameRegExp = new RegExp('^[^\\x00-\\x1F\\x7F]*$');
 export const enrolDeviceBodyPlatformMin = 0;
 export const enrolDeviceBodyPlatformMax = 100;
 
 
+export const enrolDeviceBodyPlatformRegExp = new RegExp('^[^\\x00-\\x1F\\x7F]*$');
+
 
 export const EnrolDeviceBody = zod.object({
-  "code": zod.string().min(enrolDeviceBodyCodeMin).max(enrolDeviceBodyCodeMax),
-  "name": zod.string().min(enrolDeviceBodyNameMin).max(enrolDeviceBodyNameMax),
+  "code": zod.string().min(enrolDeviceBodyCodeMin).max(enrolDeviceBodyCodeMax).regex(enrolDeviceBodyCodeRegExp),
+  "name": zod.string().min(enrolDeviceBodyNameMin).max(enrolDeviceBodyNameMax).regex(enrolDeviceBodyNameRegExp),
   "kind": zod.enum(['Desktop', 'BrowserExtension']).optional(),
-  "platform": zod.string().min(enrolDeviceBodyPlatformMin).max(enrolDeviceBodyPlatformMax).nullish()
+  "platform": zod.string().min(enrolDeviceBodyPlatformMin).max(enrolDeviceBodyPlatformMax).regex(enrolDeviceBodyPlatformRegExp).nullish()
 })
 
 export const EnrolDeviceResponse = zod.object({

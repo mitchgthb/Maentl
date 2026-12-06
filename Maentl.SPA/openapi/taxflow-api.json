@@ -149,6 +149,7 @@
             "schema": {
               "maxLength": 100,
               "minLength": 0,
+              "pattern": "^[^\\x00-\\x1F\\x7F]*$",
               "type": "string"
             }
           },
@@ -830,6 +831,8 @@
             "name": "taxYear",
             "in": "query",
             "schema": {
+              "maximum": 2100,
+              "minimum": 2000,
               "type": "integer",
               "format": "int32"
             }
@@ -847,6 +850,7 @@
             "schema": {
               "maxLength": 100,
               "minLength": 0,
+              "pattern": "^[^\\x00-\\x1F\\x7F]*$",
               "type": "string"
             }
           }
@@ -1604,6 +1608,9 @@
             "name": "entityType",
             "in": "query",
             "schema": {
+              "maxLength": 100,
+              "minLength": 0,
+              "pattern": "^[A-Za-z]+$",
               "type": "string"
             }
           },
@@ -1611,6 +1618,9 @@
             "name": "entityId",
             "in": "query",
             "schema": {
+              "maxLength": 100,
+              "minLength": 0,
+              "pattern": "^[^\\x00-\\x1F\\x7F]*$",
               "type": "string"
             }
           },
@@ -1618,6 +1628,8 @@
             "name": "take",
             "in": "query",
             "schema": {
+              "maximum": 500,
+              "minimum": 1,
               "type": "integer",
               "format": "int32",
               "default": 100
@@ -1686,6 +1698,7 @@
           "description": {
             "maxLength": 1000,
             "minLength": 0,
+            "pattern": "^[^\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F\\x7F]*$",
             "type": [
               "null",
               "string"
@@ -1976,6 +1989,7 @@
           "name": {
             "maxLength": 200,
             "minLength": 1,
+            "pattern": "^[^\\x00-\\x1F\\x7F]*$",
             "type": "string"
           },
           "kvkNumber": {
@@ -2097,11 +2111,13 @@
           "name": {
             "maxLength": 200,
             "minLength": 1,
+            "pattern": "^[^\\x00-\\x1F\\x7F]*$",
             "type": "string"
           },
           "email": {
             "maxLength": 256,
             "minLength": 0,
+            "pattern": "^[A-Za-z0-9._%+'-]{1,64}@([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?\\.)+[A-Za-z]{2,63}$",
             "type": [
               "null",
               "string"
@@ -2156,11 +2172,13 @@
           "code": {
             "maxLength": 20,
             "minLength": 8,
+            "pattern": "^[A-Za-z0-9-]{8,20}$",
             "type": "string"
           },
           "name": {
             "maxLength": 100,
             "minLength": 1,
+            "pattern": "^[^\\x00-\\x1F\\x7F]*$",
             "type": "string"
           },
           "kind": {
@@ -2169,6 +2187,7 @@
           "platform": {
             "maxLength": 100,
             "minLength": 0,
+            "pattern": "^[^\\x00-\\x1F\\x7F]*$",
             "type": [
               "null",
               "string"
@@ -2349,6 +2368,7 @@
           "notes": {
             "maxLength": 2000,
             "minLength": 0,
+            "pattern": "^[^\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F\\x7F]*$",
             "type": [
               "null",
               "string"
@@ -2577,6 +2597,7 @@
           "name": {
             "maxLength": 200,
             "minLength": 1,
+            "pattern": "^[^\\x00-\\x1F\\x7F]*$",
             "type": "string"
           },
           "standardMinutes": {
@@ -2890,6 +2911,7 @@
           "description": {
             "maxLength": 1000,
             "minLength": 0,
+            "pattern": "^[^\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F\\x7F]*$",
             "type": [
               "null",
               "string"
@@ -3019,11 +3041,13 @@
           "email": {
             "maxLength": 256,
             "minLength": 0,
+            "pattern": "^[A-Za-z0-9._%+'-]{1,64}@([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?\\.)+[A-Za-z]{2,63}$",
             "type": "string"
           },
           "displayName": {
             "maxLength": 100,
             "minLength": 1,
+            "pattern": "^[^\\x00-\\x1F\\x7F]*$",
             "type": "string"
           },
           "role": {

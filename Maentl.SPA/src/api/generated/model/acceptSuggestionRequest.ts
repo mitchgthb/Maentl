@@ -23,6 +23,7 @@ export interface AcceptSuggestionRequest {
      * @minLength 0
      * @maxLength 1000
      * @nullable
+     * @pattern ^[^\x00-\x08\x0B\x0C\x0E-\x1F\x7F]*$
      */
   description?: string | null;
   confirm?: boolean;

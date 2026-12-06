@@ -21,6 +21,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { TimeStatusBadge } from "@/pages/timeStatus"
 import { useWorkChoices } from "@/lib/workChoices"
 import { blankToNull, errorMessage, formatMinutes, formatMoney, isoDate, payloadResolver } from "@/lib/forms"
+import { constrain, rules } from "@/lib/inputRules"
 
 interface TimeForm {
   /** "d:<dossier id>" for client work, "i:<category id>" for internal time, "" for neither. */
@@ -126,13 +127,13 @@ const TimeEditor: React.FC<{ entry?: TimeEntryResponse; onDone: () => void }> = 
             />
           </Field>
           <Field label="Date" error={errors.workDate?.message}>
-            <Input type="date" {...form.register("workDate")} />
+            <Input type="date" min="2000-01-01" max={isoDate(new Date())} {...form.register("workDate")} />
           </Field>
           <Field label="Time" error={errors.minutes?.message}>
             <div className="flex items-center gap-1">
-              <Input type="number" min={0} max={24} aria-label="Hours" {...form.register("hours")} />
+              <Input aria-label="Hours" {...constrain(form.register("hours"), rules.digits(2))} autoComplete="off" />
               <span>u</span>
-              <Input type="number" min={0} max={59} step={5} aria-label="Minutes" {...form.register("minutes")} />
+              <Input aria-label="Minutes" {...constrain(form.register("minutes"), rules.digits(2))} autoComplete="off" />
               <span>m</span>
             </div>
           </Field>
@@ -143,7 +144,7 @@ const TimeEditor: React.FC<{ entry?: TimeEntryResponse; onDone: () => void }> = 
             </Select>
           </Field>
           <Field label="Description" error={errors.description?.message} className="md:col-span-2">
-            <Input {...form.register("description")} autoComplete="off" />
+            <Input {...constrain(form.register("description"), rules.line(1000))} autoComplete="off" />
           </Field>
           <label className="flex items-center gap-2 self-end pb-2 text-sm">
             <input type="checkbox" {...form.register("isBillable")} disabled={isInternal} /> Billable
@@ -201,10 +202,10 @@ const TimeView: React.FC = () => {
 
       <div className="mb-4 flex flex-wrap items-end gap-4">
         <Field label="From">
-          <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+          <Input type="date" min="2000-01-01" max={to} value={from} onChange={(e) => setFrom(e.target.value)} />
         </Field>
         <Field label="To">
-          <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+          <Input type="date" min={from} max="2100-12-31" value={to} onChange={(e) => setTo(e.target.value)} />
         </Field>
         <p className="pb-2 text-sm text-muted-foreground">
           {formatMinutes(total)} logged · {formatMoney(charged)} billable

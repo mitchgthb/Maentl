@@ -8,11 +8,16 @@ import type { DossierStatus } from './dossierStatus';
 
 export type ListDossiersParams = {
   clientId?: string;
+  /**
+   * @minimum 2000
+   * @maximum 2100
+   */
   taxYear?: number;
   status?: DossierStatus;
   /**
    * @minLength 0
    * @maxLength 100
+   * @pattern ^[^\x00-\x1F\x7F]*$
    */
   search?: string;
 };

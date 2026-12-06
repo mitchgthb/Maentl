@@ -7,12 +7,26 @@
 import * as zod from 'zod';
 
 
+export const listAuditEventsQueryEntityTypeMin = 0;
+export const listAuditEventsQueryEntityTypeMax = 100;
+
+
+export const listAuditEventsQueryEntityTypeRegExp = new RegExp('^[A-Za-z]+$');
+export const listAuditEventsQueryEntityIdMin = 0;
+export const listAuditEventsQueryEntityIdMax = 100;
+
+
+export const listAuditEventsQueryEntityIdRegExp = new RegExp('^[^\\x00-\\x1F\\x7F]*$');
 export const listAuditEventsQueryTakeDefault = 100;
+export const listAuditEventsQueryTakeMin = 1;
+export const listAuditEventsQueryTakeMax = 500;
+
+
 
 export const ListAuditEventsQueryParams = zod.object({
-  "entityType": zod.string().optional(),
-  "entityId": zod.string().optional(),
-  "take": zod.int().default(listAuditEventsQueryTakeDefault)
+  "entityType": zod.string().min(listAuditEventsQueryEntityTypeMin).max(listAuditEventsQueryEntityTypeMax).regex(listAuditEventsQueryEntityTypeRegExp).optional(),
+  "entityId": zod.string().min(listAuditEventsQueryEntityIdMin).max(listAuditEventsQueryEntityIdMax).regex(listAuditEventsQueryEntityIdRegExp).optional(),
+  "take": zod.int().min(listAuditEventsQueryTakeMin).max(listAuditEventsQueryTakeMax).default(listAuditEventsQueryTakeDefault)
 })
 
 export const ListAuditEventsResponseItem = zod.object({

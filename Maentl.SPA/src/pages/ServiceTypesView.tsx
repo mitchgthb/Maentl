@@ -17,6 +17,7 @@ import { Input } from "@/components/ui/input"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { useAuth } from "@/context/AuthContext"
 import { errorMessage, formatMinutes, formatMoney, payloadResolver, toNumberOrNull } from "@/lib/forms"
+import { constrain, rules } from "@/lib/inputRules"
 import { isManager } from "@/lib/roles"
 
 interface ServiceTypeForm {
@@ -78,7 +79,7 @@ const ServiceTypeEditor: React.FC<{ serviceType?: ServiceTypeResponse; onDone: (
       <CardContent>
         <form onSubmit={submit} className="grid gap-4 md:grid-cols-3" noValidate>
           <Field label="Name" error={errors.name?.message} className="md:col-span-2">
-            <Input {...form.register("name")} placeholder="IB-aangifte" autoComplete="off" />
+            <Input {...constrain(form.register("name"), rules.line(200))} placeholder="IB-aangifte" autoComplete="off" />
           </Field>
           <label className="flex items-center gap-2 text-sm md:col-span-3">
             <input type="checkbox" {...form.register("isInternal")} />
@@ -91,13 +92,13 @@ const ServiceTypeEditor: React.FC<{ serviceType?: ServiceTypeResponse; onDone: (
             </Select>
           </Field>
           <Field label="Standard time (minutes)" error={errors.standardMinutes?.message}>
-            <Input type="number" min={1} {...form.register("standardMinutes")} />
+            <Input {...constrain(form.register("standardMinutes"), rules.digits(5))} autoComplete="off" />
           </Field>
           <Field label="Hourly rate (€)" error={errors.hourlyRate?.message}>
-            <Input type="number" min={0} step="0.01" {...form.register("hourlyRate")} disabled={internal} />
+            <Input {...constrain(form.register("hourlyRate"), rules.money(5))} placeholder="125.00" disabled={internal} autoComplete="off" />
           </Field>
           <Field label="Fixed fee (€)" error={errors.fixedFee?.message}>
-            <Input type="number" min={0} step="0.01" {...form.register("fixedFee")} disabled={internal} />
+            <Input {...constrain(form.register("fixedFee"), rules.money(7))} placeholder="450.00" disabled={internal} autoComplete="off" />
           </Field>
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" {...form.register("isActive")} /> Active

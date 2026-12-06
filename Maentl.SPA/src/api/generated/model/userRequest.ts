@@ -10,11 +10,13 @@ export interface UserRequest {
   /**
      * @minLength 0
      * @maxLength 256
+     * @pattern ^[A-Za-z0-9._%+'-]{1,64}@([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,63}$
      */
   email: string;
   /**
      * @minLength 1
      * @maxLength 100
+     * @pattern ^[^\x00-\x1F\x7F]*$
      */
   displayName: string;
   role?: UserRole;

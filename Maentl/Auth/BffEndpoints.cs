@@ -43,7 +43,9 @@ namespace Maentl.Auth
 
         private static async Task<IResult> LoginAsync(LoginRequest body, UserManager<AppUser> users, SignInManager<AppUser> signIn)
         {
-            if (string.IsNullOrWhiteSpace(body.Email) || string.IsNullOrEmpty(body.Password)) return SignInFailed();
+            // Same answer for every refusal; the limits keep oversized input away from the password hasher.
+            if (string.IsNullOrWhiteSpace(body.Email) || string.IsNullOrEmpty(body.Password)
+                || body.Email.Length > 256 || body.Password.Length > MaxPasswordLength) return SignInFailed();
 
             var user = await users.FindByEmailAsync(body.Email);
             if (user is null) return SignInFailed();
@@ -132,13 +134,21 @@ namespace Maentl.Auth
             return Results.Ok(new MfaEnabledResponse(codes?.ToArray() ?? []));
         }
 
+        /// <summary>Longer than any password a person or manager would use; the hasher never sees more.</summary>
+        private const int MaxPasswordLength = 512;
+
+        /// <summary>Codes are short; anything longer is not a code and fails without being looked at.</summary>
+        private const int MaxCodeLength = 32;
+
         // Authenticator codes: digits only, spaces and dashes the user typed are dropped.
-        private static string Clean(string? code) => (code ?? string.Empty).Replace(" ", string.Empty).Replace("-", string.Empty);
+        private static string Clean(string? code) =>
+            code is null || code.Length > MaxCodeLength ? string.Empty : code.Replace(" ", string.Empty).Replace("-", string.Empty);
 
         // Recovery codes are stored as "XXXXX-XXXXX": keep the dash, accept lowercase, spaces or a missing dash.
         internal static string CleanRecoveryCode(string? code)
         {
-            var compact = new string((code ?? string.Empty).Where(c => !char.IsWhiteSpace(c) && c != '-').ToArray())
+            if (code is null || code.Length > MaxCodeLength) return string.Empty;
+            var compact = new string(code.Where(c => !char.IsWhiteSpace(c) && c != '-').ToArray())
                 .ToUpperInvariant();
             return compact.Length == 10 ? $"{compact[..5]}-{compact[5..]}" : compact;
         }

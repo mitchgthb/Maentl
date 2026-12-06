@@ -9,12 +9,14 @@ export interface ContactRequest {
   /**
      * @minLength 1
      * @maxLength 200
+     * @pattern ^[^\x00-\x1F\x7F]*$
      */
   name: string;
   /**
      * @minLength 0
      * @maxLength 256
      * @nullable
+     * @pattern ^[A-Za-z0-9._%+'-]{1,64}@([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,63}$
      */
   email?: string | null;
   /**

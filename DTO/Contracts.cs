@@ -21,10 +21,10 @@ namespace DTO
 
     public sealed class ContactRequest
     {
-        [Required, StringLength(200, MinimumLength = 1)]
+        [Required, StringLength(200, MinimumLength = 1), RegularExpression(TextPatterns.Line), NoHiddenCharacters]
         public required string Name { get; init; }
 
-        [EmailAddress, StringLength(256)]
+        [StringLength(256), RegularExpression(TextPatterns.Email)]
         public string? Email { get; init; }
 
         [RegularExpression(Patterns.Phone)]
@@ -36,7 +36,7 @@ namespace DTO
         [Required, RegularExpression(Patterns.ClientNumber)]
         public required string ClientNumber { get; init; }
 
-        [Required, StringLength(200, MinimumLength = 1)]
+        [Required, StringLength(200, MinimumLength = 1), RegularExpression(TextPatterns.Line), NoHiddenCharacters]
         public required string Name { get; init; }
 
         [RegularExpression(Patterns.Kvk)]
@@ -45,10 +45,11 @@ namespace DTO
         [RegularExpression(Patterns.Vat)]
         public string? VatNumber { get; init; }
 
-        [MaxLength(20)]
+        [MaxLength(20), EachMaxLength(253)]
         public List<string> EmailDomains { get; init; } = [];
 
-        [MaxLength(20)]
+        /// <summary>Folder names that mean this client ("1043 Jansen"), 3 to 100 characters each.</summary>
+        [MaxLength(20), EachMatches(TextPatterns.FolderPattern)]
         public List<string> FolderPatterns { get; init; } = [];
 
         [MaxLength(50)]
@@ -91,7 +92,7 @@ namespace DTO
 
     public sealed class ServiceTypeRequest
     {
-        [Required, StringLength(200, MinimumLength = 1)]
+        [Required, StringLength(200, MinimumLength = 1), RegularExpression(TextPatterns.Line), NoHiddenCharacters]
         public required string Name { get; init; }
 
         [Range(1, 10_000)]
@@ -99,10 +100,10 @@ namespace DTO
 
         public ChargeBasis ChargeBasis { get; init; }
 
-        [Range(0, 10_000)]
+        [Range(0, 10_000), MaxDecimals(2)]
         public decimal? HourlyRate { get; init; }
 
-        [Range(0, 1_000_000)]
+        [Range(0, 1_000_000), MaxDecimals(2)]
         public decimal? FixedFee { get; init; }
 
         /// <summary>Internal category (training, office work...): not billed, not used on dossiers, no rate needed.</summary>
@@ -127,13 +128,14 @@ namespace DTO
         [Range(2000, 2100)]
         public int TaxYear { get; init; }
 
+        [YearBetween(2000, 2100)]
         public DateOnly? Deadline { get; init; }
 
         public ChargeBasis ChargeBasis { get; init; }
 
         public DossierStatus Status { get; init; }
 
-        [StringLength(2000)]
+        [StringLength(2000), RegularExpression(TextPatterns.Lines), NoHiddenCharacters]
         public string? Notes { get; init; }
     }
 
@@ -182,7 +184,7 @@ namespace DTO
         /// Identifiers found on the device, as "kind:value": client, kvk, rsin, vat, domain, email, name, dossier.
         /// The text they were found in stays on the device.
         /// </summary>
-        [MaxLength(20)]
+        [MaxLength(20), EachMaxLength(300)]
         public List<string>? Signals { get; init; }
     }
 
@@ -244,7 +246,7 @@ namespace DTO
 
         public bool IsBillable { get; init; } = true;
 
-        [StringLength(1000)]
+        [StringLength(1000), RegularExpression(TextPatterns.Lines), NoHiddenCharacters]
         public string? Description { get; init; }
 
         public bool Confirm { get; init; }
@@ -265,6 +267,7 @@ namespace DTO
 
         public Guid? ServiceTypeId { get; init; }
 
+        [YearBetween(2000, 2100)]
         public DateOnly WorkDate { get; init; }
 
         [Range(1, 1440)]
@@ -274,7 +277,7 @@ namespace DTO
 
         public bool IsBillable { get; init; } = true;
 
-        [StringLength(1000)]
+        [StringLength(1000), RegularExpression(TextPatterns.Lines), NoHiddenCharacters]
         public string? Description { get; init; }
     }
 
@@ -304,15 +307,15 @@ namespace DTO
     public sealed class DeviceEnrolRequest
     {
         /// <summary>The pairing code shown in the web app ("ABCD-EFGH").</summary>
-        [Required, StringLength(20, MinimumLength = 8)]
+        [Required, StringLength(20, MinimumLength = 8), RegularExpression(TextPatterns.PairingCode)]
         public required string Code { get; init; }
 
-        [Required, StringLength(100, MinimumLength = 1)]
+        [Required, StringLength(100, MinimumLength = 1), RegularExpression(TextPatterns.Line), NoHiddenCharacters]
         public required string Name { get; init; }
 
         public DeviceKind Kind { get; init; }
 
-        [StringLength(100)]
+        [StringLength(100), RegularExpression(TextPatterns.Line), NoHiddenCharacters]
         public string? Platform { get; init; }
     }
 
@@ -350,7 +353,7 @@ namespace DTO
         /// Business sites the browser extension records in detail (each covers its subdomains, e.g.
         /// "belastingdienst.nl"). Other sites are recorded as "Other browsing" without address. Omit to leave unchanged.
         /// </summary>
-        [MaxLength(Maentl.SQL.Model.BrowserDefaults.MaxDomains)]
+        [MaxLength(Maentl.SQL.Model.BrowserDefaults.MaxDomains), EachMaxLength(300)]
         public List<string>? BrowserDomains { get; init; }
     }
 
@@ -361,10 +364,10 @@ namespace DTO
 
     public sealed class UserRequest
     {
-        [Required, EmailAddress, StringLength(256)]
+        [Required, StringLength(256), RegularExpression(TextPatterns.Email)]
         public required string Email { get; init; }
 
-        [Required, StringLength(100, MinimumLength = 1)]
+        [Required, StringLength(100, MinimumLength = 1), RegularExpression(TextPatterns.Line), NoHiddenCharacters]
         public required string DisplayName { get; init; }
 
         public UserRole Role { get; init; }

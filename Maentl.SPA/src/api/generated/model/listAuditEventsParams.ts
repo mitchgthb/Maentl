@@ -6,7 +6,21 @@
  */
 
 export type ListAuditEventsParams = {
+  /**
+   * @minLength 0
+   * @maxLength 100
+   * @pattern ^[A-Za-z]+$
+   */
   entityType?: string;
+  /**
+   * @minLength 0
+   * @maxLength 100
+   * @pattern ^[^\x00-\x1F\x7F]*$
+   */
   entityId?: string;
+  /**
+   * @minimum 1
+   * @maximum 500
+   */
   take?: number;
 };

@@ -7,6 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Loader2, Shield } from "lucide-react"
 import { useAuth } from "../context/AuthContext"
+import { constrain, rules } from "@/lib/inputRules"
 import {
   login,
   loginWithMfaCode,
@@ -92,7 +93,12 @@ const LoginView: React.FC = () => {
               <>
                 <label className="block space-y-1 text-sm font-medium">
                   <span>Email</span>
-                  <Input type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
+                  <Input
+                    type="email"
+                    autoComplete="username"
+                    required
+                    {...constrain({ value: email, onChange: (e) => setEmail(e.target.value) }, rules.email())}
+                  />
                 </label>
                 <label className="block space-y-1 text-sm font-medium">
                   <span>Password</span>
@@ -100,8 +106,7 @@ const LoginView: React.FC = () => {
                     type="password"
                     autoComplete="current-password"
                     required
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
+                    {...constrain({ value: password, onChange: (e) => setPassword(e.target.value) }, rules.password())}
                   />
                 </label>
               </>
@@ -110,11 +115,12 @@ const LoginView: React.FC = () => {
                 <span>{step === "code" ? "Authentication code" : "Recovery code"}</span>
                 <Input
                   autoComplete="one-time-code"
-                  inputMode={step === "code" ? "numeric" : "text"}
                   required
                   autoFocus
-                  value={code}
-                  onChange={(e) => setCode(e.target.value)}
+                  {...constrain(
+                    { value: code, onChange: (e) => setCode(e.target.value) },
+                    step === "code" ? rules.digits(6) : rules.code(16),
+                  )}
                 />
               </label>
             )}

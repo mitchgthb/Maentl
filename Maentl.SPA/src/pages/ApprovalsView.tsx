@@ -44,10 +44,10 @@ const ApprovalsView: React.FC = () => {
 
       <div className="mb-4 flex flex-wrap items-end gap-4">
         <Field label="From">
-          <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+          <Input type="date" min="2000-01-01" max={to} value={from} onChange={(e) => setFrom(e.target.value)} />
         </Field>
         <Field label="To">
-          <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+          <Input type="date" min={from} max="2100-12-31" value={to} onChange={(e) => setTo(e.target.value)} />
         </Field>
         <Field label="Colleague">
           <Combobox

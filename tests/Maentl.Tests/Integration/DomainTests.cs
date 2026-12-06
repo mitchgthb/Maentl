@@ -190,6 +190,25 @@ public sealed class DomainTests(TestApp app) : IClassFixture<TestApp>
         Assert.DoesNotContain(carolAudit!, a => a.EntityId == client.Id.ToString());
     }
 
+    private sealed record FolderClientBody(Guid Id, string Name, string[] FolderPatterns);
+
+    [Fact]
+    public async Task Client_import_keeps_folder_names_whole_and_skips_bad_ones()
+    {
+        app.SkipIfUnavailable();
+        var bob = await app.SignInAsync(TestApp.BobA);
+        const string csv = """
+            Klantnummer;Naam;Mappen
+            2101;"Folder Test BV";"2101 Folder Test, FT-2101|a/b"
+            """;
+        var result = await PostImportAsync(bob, csv, "folders.csv", dryRun: false);
+        Assert.Equal(1, result.Created);
+        Assert.Contains(result.Rows, r => r.Messages.Any(m => m.Contains("a/b", StringComparison.Ordinal)));
+
+        var client = Assert.Single((await bob.GetFromJsonAsync<FolderClientBody[]>("/api/clients?search=2101", Ct))!);
+        Assert.Equal(["2101 Folder Test", "FT-2101"], client.FolderPatterns);
+    }
+
     [Fact]
     public async Task Client_import_dry_run_then_commit()
     {

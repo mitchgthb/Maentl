@@ -20,14 +20,18 @@ export const ListUsersResponse = zod.array(ListUsersResponseItem)
 export const saveUserBodyEmailMin = 0;
 export const saveUserBodyEmailMax = 256;
 
+
+export const saveUserBodyEmailRegExp = new RegExp('^[A-Za-z0-9._%+\'-]{1,64}@([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?\\.)+[A-Za-z]{2,63}$');
 export const saveUserBodyDisplayNameMin = 1;
 export const saveUserBodyDisplayNameMax = 100;
 
 
+export const saveUserBodyDisplayNameRegExp = new RegExp('^[^\\x00-\\x1F\\x7F]*$');
+
 
 export const SaveUserBody = zod.object({
-  "email": zod.string().min(saveUserBodyEmailMin).max(saveUserBodyEmailMax),
-  "displayName": zod.string().min(saveUserBodyDisplayNameMin).max(saveUserBodyDisplayNameMax),
+  "email": zod.string().min(saveUserBodyEmailMin).max(saveUserBodyEmailMax).regex(saveUserBodyEmailRegExp),
+  "displayName": zod.string().min(saveUserBodyDisplayNameMin).max(saveUserBodyDisplayNameMax).regex(saveUserBodyDisplayNameRegExp),
   "role": zod.enum(['Consultant', 'Manager', 'Partner', 'Assistant', 'Admin']).optional()
 })
 

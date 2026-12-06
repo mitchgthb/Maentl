@@ -10,6 +10,7 @@ export interface ServiceTypeRequest {
   /**
      * @minLength 1
      * @maxLength 200
+     * @pattern ^[^\x00-\x1F\x7F]*$
      */
   name: string;
   /**

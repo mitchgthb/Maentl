@@ -19,6 +19,7 @@ import { Input } from "@/components/ui/input"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { useAuth } from "@/context/AuthContext"
 import { blankToNull, errorMessage, payloadResolver } from "@/lib/forms"
+import { constrain, rules } from "@/lib/inputRules"
 import { isManager } from "@/lib/roles"
 import { useClientChoices } from "@/lib/workChoices"
 
@@ -114,10 +115,10 @@ const DossierEditor: React.FC<{ onDone: () => void }> = ({ onDone }) => {
             </Select>
           </Field>
           <Field label="Tax year" error={errors.taxYear?.message}>
-            <Input type="number" {...form.register("taxYear")} />
+            <Input {...constrain(form.register("taxYear"), rules.year())} placeholder="2025" autoComplete="off" />
           </Field>
           <Field label="Deadline" error={errors.deadline?.message}>
-            <Input type="date" {...form.register("deadline")} />
+            <Input type="date" min="2000-01-01" max="2100-12-31" {...form.register("deadline")} />
           </Field>
           <Field label="Charge basis" error={errors.chargeBasis?.message}>
             <Select {...form.register("chargeBasis")}>
@@ -126,7 +127,7 @@ const DossierEditor: React.FC<{ onDone: () => void }> = ({ onDone }) => {
             </Select>
           </Field>
           <Field label="Notes" error={errors.notes?.message} className="md:col-span-3">
-            <Textarea {...form.register("notes")} />
+            <Textarea {...constrain(form.register("notes"), rules.lines(2000))} />
           </Field>
           <div className="flex items-center justify-end gap-2 md:col-span-3">
             <ErrorText>{create.error ? errorMessage(create.error) : null}</ErrorText>
@@ -155,7 +156,7 @@ const DossiersView: React.FC = () => {
   const clients = useClientChoices()
   const dossiers = useListDossiers({
     clientId: clientId || undefined,
-    taxYear: taxYear ? Number(taxYear) : undefined,
+    taxYear: taxYear.length === 4 ? Number(taxYear) : undefined, // only a whole year filters
     status: status || undefined,
   })
   const setDossierStatus = useSetDossierStatus({
@@ -187,10 +188,8 @@ const DossiersView: React.FC = () => {
           emptyLabel="All clients"
         />
         <Input
-          type="number"
           placeholder="Tax year"
-          value={taxYear}
-          onChange={(e) => setTaxYear(e.target.value)}
+          {...constrain({ value: taxYear, onChange: (e) => setTaxYear(e.target.value) }, rules.year())}
           aria-label="Filter by tax year"
         />
         <Select value={status} onChange={(e) => setStatus(e.target.value as DossierStatus | "")} aria-label="Filter by status">

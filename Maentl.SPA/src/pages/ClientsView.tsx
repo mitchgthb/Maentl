@@ -17,7 +17,8 @@ import { Input } from "@/components/ui/input"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import ClientImport from "@/pages/ClientImport"
 import { useAuth } from "@/context/AuthContext"
-import { blankToNull, errorMessage, payloadResolver, splitList } from "@/lib/forms"
+import { blankToNull, errorMessage, payloadResolver, splitList, splitNames } from "@/lib/forms"
+import { constrain, rules } from "@/lib/inputRules"
 import { isManager } from "@/lib/roles"
 
 interface ClientForm {
@@ -54,7 +55,7 @@ const ClientEditor: React.FC<{ client?: ClientResponse; onDone: () => void }> = 
       kvkNumber: blankToNull(v.kvkNumber),
       vatNumber: blankToNull(v.vatNumber)?.toUpperCase().replace(/[\s.]/g, "") ?? null,
       emailDomains: splitList(v.emailDomains).map((d) => d.toLowerCase()),
-      folderPatterns: splitList(v.folderPatterns),
+      folderPatterns: splitNames(v.folderPatterns),
       // Contacts are kept as they are; the import keeps them up to date.
       contacts: client?.contacts.map(({ name, email, phone }) => ({ name, email, phone })) ?? [],
       isActive: v.isActive,
@@ -77,22 +78,22 @@ const ClientEditor: React.FC<{ client?: ClientResponse; onDone: () => void }> = 
       <CardContent>
         <form onSubmit={submit} className="grid gap-4 md:grid-cols-2" noValidate>
           <Field label="Client number" error={errors.clientNumber?.message}>
-            <Input {...form.register("clientNumber")} autoComplete="off" />
+            <Input {...constrain(form.register("clientNumber"), rules.clientNumber())} autoComplete="off" />
           </Field>
           <Field label="Name" error={errors.name?.message}>
-            <Input {...form.register("name")} autoComplete="off" />
+            <Input {...constrain(form.register("name"), rules.line(200))} autoComplete="off" />
           </Field>
           <Field label="KvK number (8 digits)" error={errors.kvkNumber?.message}>
-            <Input {...form.register("kvkNumber")} inputMode="numeric" autoComplete="off" />
+            <Input {...constrain(form.register("kvkNumber"), rules.kvk())} autoComplete="off" />
           </Field>
           <Field label="VAT number (NL…B..)" error={errors.vatNumber?.message}>
-            <Input {...form.register("vatNumber")} autoComplete="off" />
+            <Input {...constrain(form.register("vatNumber"), rules.vat())} placeholder="NL123456789B01" autoComplete="off" />
           </Field>
           <Field label="Mail domains (comma separated)" error={errors.emailDomains?.message}>
-            <Input {...form.register("emailDomains")} placeholder="jansen.nl" autoComplete="off" />
+            <Input {...constrain(form.register("emailDomains"), rules.domains(1000))} placeholder="jansen.nl" autoComplete="off" />
           </Field>
-          <Field label="Folder name patterns" error={errors.folderPatterns?.message}>
-            <Input {...form.register("folderPatterns")} placeholder="1001 Jansen" autoComplete="off" />
+          <Field label="Folder name patterns (comma separated)" error={errors.folderPatterns?.message}>
+            <Input {...constrain(form.register("folderPatterns"), rules.folders(1000))} placeholder="1001 Jansen" autoComplete="off" />
           </Field>
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" {...form.register("isActive")} /> Active
@@ -151,8 +152,7 @@ const ClientsView: React.FC = () => {
         <Input
           className="max-w-sm"
           placeholder="Search name or number"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
+          {...constrain({ value: search, onChange: (e) => setSearch(e.target.value) }, rules.line(100))}
           aria-label="Search clients"
         />
         <label className="flex items-center gap-2 text-sm">

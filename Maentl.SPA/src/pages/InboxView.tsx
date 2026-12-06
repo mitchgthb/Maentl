@@ -17,6 +17,7 @@ import { Combobox } from "@/components/ui/combobox"
 import { Badge, ErrorText, PageHeader } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { errorMessage, formatMinutes, formatMoney, isoDate } from "@/lib/forms"
+import { constrain, rules } from "@/lib/inputRules"
 import { useActivityChanged } from "@/lib/liveUpdates"
 import { useWorkChoices } from "@/lib/workChoices"
 
@@ -111,11 +112,7 @@ const SuggestionCard: React.FC<{ s: SuggestionResponse; onChanged: () => Promise
           <WorkForSelect s={s} value={workFor} onChange={setWorkFor} />
           <div className="flex items-center gap-1">
             <Input
-              type="number"
-              min={1}
-              max={1440}
-              value={minutes}
-              onChange={(e) => setMinutes(e.target.value)}
+              {...constrain({ value: minutes, onChange: (e) => setMinutes(e.target.value) }, rules.digits(4))}
               className="w-24"
               aria-label="Minutes"
             />
@@ -158,7 +155,11 @@ const SuggestionCard: React.FC<{ s: SuggestionResponse; onChanged: () => Promise
             }}
           >
             Split off
-            <Input type="number" min={1} max={s.minutes - 1} value={splitMinutes} onChange={(e) => setSplitMinutes(e.target.value)} className="w-24" />
+            <Input
+              {...constrain({ value: splitMinutes, onChange: (e) => setSplitMinutes(e.target.value) }, rules.digits(4))}
+              className="w-24"
+              aria-label="Minutes to split off"
+            />
             of {s.minutes} minutes into a separate suggestion
             <Button type="submit" size="sm" disabled={!validSplit || busy}>
               Split
@@ -250,7 +251,7 @@ const InboxView: React.FC = () => {
         <Button variant="outline" size="sm" aria-label="Previous day" onClick={() => setDay(shiftDay(day, -1))}>
           <ChevronLeft />
         </Button>
-        <Input type="date" value={day} max={today} onChange={(e) => e.target.value && setDay(e.target.value)} className="w-44" />
+        <Input type="date" value={day} min="2000-01-01" max={today} onChange={(e) => e.target.value && setDay(e.target.value)} className="w-44" />
         <Button variant="outline" size="sm" aria-label="Next day" disabled={day >= today} onClick={() => setDay(shiftDay(day, 1))}>
           <ChevronRight />
         </Button>

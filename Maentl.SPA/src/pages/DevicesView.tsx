@@ -23,6 +23,7 @@ import { Input } from "@/components/ui/input"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { useAuth } from "@/context/AuthContext"
 import { errorMessage } from "@/lib/forms"
+import { constrain, rules } from "@/lib/inputRules"
 import { isAdmin } from "@/lib/roles"
 
 const formatTime = (value: string | null) =>
@@ -143,11 +144,7 @@ const RetentionEditor: React.FC<{ settings: FirmSettingsResponse }> = ({ setting
       </label>
       <Input
         id="retention-days"
-        type="number"
-        min={settings.minRetentionDays}
-        max={settings.maxRetentionDays}
-        value={days}
-        onChange={(e) => setDays(e.target.value)}
+        {...constrain({ value: days, onChange: (e) => setDays(e.target.value) }, rules.digits(4))}
         className="w-24"
       />
       <span className="text-sm">days</span>
@@ -184,7 +181,12 @@ const SitesEditor: React.FC<{ settings: FirmSettingsResponse }> = ({ settings })
       <label htmlFor="browser-sites" className="text-sm font-medium">
         Business sites, one per line (each covers its subdomains)
       </label>
-      <Textarea id="browser-sites" rows={6} value={text} onChange={(e) => setText(e.target.value)} className="font-mono" />
+      <Textarea
+        id="browser-sites"
+        rows={6}
+        {...constrain({ value: text, onChange: (e) => setText(e.target.value) }, rules.sites(20000))}
+        className="font-mono"
+      />
       <div className="flex items-center gap-3">
         <Button type="submit" size="sm" disabled={update.isPending}>
           Save sites

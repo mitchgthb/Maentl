@@ -39,6 +39,8 @@ export const createTimeEntryBodyDescriptionMin = 0;
 export const createTimeEntryBodyDescriptionMax = 1000;
 
 
+export const createTimeEntryBodyDescriptionRegExp = new RegExp('^[^\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F\\x7F]*$');
+
 
 export const CreateTimeEntryBody = zod.object({
   "dossierId": zod.uuid().nullish(),
@@ -47,7 +49,7 @@ export const CreateTimeEntryBody = zod.object({
   "actualMinutes": zod.int().min(createTimeEntryBodyActualMinutesMin).max(createTimeEntryBodyActualMinutesMax).optional(),
   "chargeBasis": zod.enum(['Hourly', 'Standard']).optional(),
   "isBillable": zod.boolean().optional(),
-  "description": zod.string().min(createTimeEntryBodyDescriptionMin).max(createTimeEntryBodyDescriptionMax).nullish()
+  "description": zod.string().min(createTimeEntryBodyDescriptionMin).max(createTimeEntryBodyDescriptionMax).regex(createTimeEntryBodyDescriptionRegExp).nullish()
 })
 
 export const CreateTimeEntryResponse = zod.object({
@@ -129,6 +131,8 @@ export const updateTimeEntryBodyDescriptionMin = 0;
 export const updateTimeEntryBodyDescriptionMax = 1000;
 
 
+export const updateTimeEntryBodyDescriptionRegExp = new RegExp('^[^\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F\\x7F]*$');
+
 
 export const UpdateTimeEntryBody = zod.object({
   "dossierId": zod.uuid().nullish(),
@@ -137,7 +141,7 @@ export const UpdateTimeEntryBody = zod.object({
   "actualMinutes": zod.int().min(updateTimeEntryBodyActualMinutesMin).max(updateTimeEntryBodyActualMinutesMax).optional(),
   "chargeBasis": zod.enum(['Hourly', 'Standard']).optional(),
   "isBillable": zod.boolean().optional(),
-  "description": zod.string().min(updateTimeEntryBodyDescriptionMin).max(updateTimeEntryBodyDescriptionMax).nullish()
+  "description": zod.string().min(updateTimeEntryBodyDescriptionMin).max(updateTimeEntryBodyDescriptionMax).regex(updateTimeEntryBodyDescriptionRegExp).nullish()
 })
 
 export const UpdateTimeEntryResponse = zod.object({

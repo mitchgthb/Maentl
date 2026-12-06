@@ -1,5 +1,5 @@
 import type { FieldErrors, FieldValues, Resolver } from "react-hook-form"
-import type { ZodType } from "zod"
+import type { ZodType, core } from "zod"
 import { ApiError } from "@/api/fetcher"
 
 /**
@@ -21,9 +21,43 @@ export function payloadResolver<TForm extends FieldValues, TOut>(
     for (const issue of result.error.issues) {
       const property = String(issue.path[0] ?? "root")
       const field = fieldFor[property] ?? property
-      errors[field] ??= { type: "validation", message: issue.message }
+      errors[field] ??= { type: "validation", message: friendlyMessage(issue, property) }
     }
     return { values: {}, errors: errors as FieldErrors<TForm> }
+  }
+}
+
+/** What a value with the wrong shape should look like, by request property. */
+const shapeHints: Record<string, string> = {
+  clientNumber: "Use letters, digits and . _ / - only (up to 50).",
+  kvkNumber: "A KvK number is 8 digits.",
+  vatNumber: "A Dutch VAT number looks like NL123456789B01.",
+  email: "Enter an e-mail address like name@firm.nl.",
+  folderPatterns: "Folder names are 3 to 100 characters, without \\ / : * ? \" < > |.",
+  code: "Use the letters and digits of the pairing code.",
+}
+
+/** Zod's own messages ("Invalid string: must match pattern /^...$/") are for developers; these are for people. */
+export function friendlyMessage(issue: core.$ZodIssue, property: string): string {
+  switch (issue.code) {
+    case "invalid_format":
+      return shapeHints[property] ?? "Contains characters that are not allowed here (control or invisible characters)."
+    case "too_big":
+      return issue.origin === "string"
+        ? `At most ${issue.maximum} characters.`
+        : issue.origin === "array" || issue.origin === "set"
+          ? `At most ${issue.maximum} entries.`
+          : `At most ${issue.maximum}.`
+    case "too_small":
+      return issue.origin === "string"
+        ? Number(issue.minimum) <= 1
+          ? "Required."
+          : `At least ${issue.minimum} characters.`
+        : `At least ${issue.minimum}.`
+    case "invalid_type":
+      return issue.expected === "number" ? "Enter a number." : "Required."
+    default:
+      return issue.message
   }
 }
 
@@ -37,6 +71,13 @@ export const blankToNull = (value: string | null | undefined): string | null => 
 export const splitList = (value: string | null | undefined): string[] =>
   (value ?? "")
     .split(/[,;\s]+/)
+    .map((s) => s.trim())
+    .filter(Boolean)
+
+/** "1001 Jansen, 1001-Jansen" → ["1001 Jansen", "1001-Jansen"]: like splitList, but spaces stay inside a name. */
+export const splitNames = (value: string | null | undefined): string[] =>
+  (value ?? "")
+    .split(/[,;\n]/)
     .map((s) => s.trim())
     .filter(Boolean)
 

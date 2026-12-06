@@ -10,11 +10,13 @@ export interface DeviceEnrolRequest {
   /**
      * @minLength 8
      * @maxLength 20
+     * @pattern ^[A-Za-z0-9-]{8,20}$
      */
   code: string;
   /**
      * @minLength 1
      * @maxLength 100
+     * @pattern ^[^\x00-\x1F\x7F]*$
      */
   name: string;
   kind?: DeviceKind;
@@ -22,6 +24,7 @@ export interface DeviceEnrolRequest {
      * @minLength 0
      * @maxLength 100
      * @nullable
+     * @pattern ^[^\x00-\x1F\x7F]*$
      */
   platform?: string | null;
 }

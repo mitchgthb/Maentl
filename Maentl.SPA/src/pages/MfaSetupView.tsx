@@ -11,6 +11,7 @@ import { QRCodeSVG } from "qrcode.react"
 import { CodeText } from "@/components/ui/code-text"
 import { useAuth } from "../context/AuthContext"
 import { enableMfa, getMfaSetup } from "../services/authService"
+import { constrain, rules } from "@/lib/inputRules"
 
 // MFA is mandatory: a password-only session can reach this page and nothing else.
 const MfaSetupView: React.FC = () => {
@@ -131,11 +132,9 @@ const MfaSetupView: React.FC = () => {
           )}
           <Input
             autoComplete="one-time-code"
-            inputMode="numeric"
             required
             placeholder="123456"
-            value={code}
-            onChange={(e) => setCode(e.target.value)}
+            {...constrain({ value: code, onChange: (e) => setCode(e.target.value) }, rules.digits(6))}
           />
           <Button type="submit" disabled={busy} className="w-full">
             {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}

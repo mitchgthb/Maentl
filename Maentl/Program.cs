@@ -87,12 +87,12 @@ builder.Services.AddExceptionHandler<AppExceptionHandler>();
 builder.Services.AddControllers(o => o.Filters.Add(new Microsoft.AspNetCore.Mvc.ProducesAttribute("application/json")))
     .AddJsonOptions(o =>
     {
-        o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
+        o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter(allowIntegerValues: false)); // "Hourly", never 7
         o.JsonSerializerOptions.NumberHandling = JsonNumberHandling.Strict; // numbers are numbers, not "12"
     });
 builder.Services.ConfigureHttpJsonOptions(o =>
 {
-    o.SerializerOptions.Converters.Add(new JsonStringEnumConverter());
+    o.SerializerOptions.Converters.Add(new JsonStringEnumConverter(allowIntegerValues: false));
     o.SerializerOptions.NumberHandling = JsonNumberHandling.Strict;
 });
 builder.Services.AddOpenApi(o => o.AddDocumentTransformer((doc, _, _) =>

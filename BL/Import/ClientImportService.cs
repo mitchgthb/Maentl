@@ -61,6 +61,16 @@ namespace BL.Import
         [GeneratedRegex(Patterns.Phone)]
         private static partial Regex PhoneRegex();
 
+        // The same shapes the API accepts for a client typed in by hand.
+        [GeneratedRegex(TextPatterns.Line)]
+        private static partial Regex LineRegex();
+
+        [GeneratedRegex(TextPatterns.Email)]
+        private static partial Regex EmailRegex();
+
+        [GeneratedRegex(TextPatterns.FolderPattern)]
+        private static partial Regex FolderRegex();
+
         private sealed class Draft
         {
             public required int FirstRow;
@@ -178,10 +188,10 @@ namespace BL.Import
                 var name = Cell(row, Field.Name);
                 if (draft.Name is null)
                 {
-                    if (string.IsNullOrWhiteSpace(name) || name.Length > 200)
+                    if (string.IsNullOrWhiteSpace(name) || name.Length > 200 || !LineRegex().IsMatch(name))
                     {
                         draft.HasError = true;
-                        draft.Messages.Add("Name is missing or longer than 200 characters.");
+                        draft.Messages.Add("Name is missing, longer than 200 characters or contains characters that are not allowed.");
                     }
                     draft.Name = name;
                 }
@@ -204,12 +214,16 @@ namespace BL.Import
                 draft.Domains.AddRange(domains);
                 draft.Messages.AddRange(domainProblems);
 
-                draft.Folders.AddRange(SplitList(Cell(row, Field.Folders)).Where(f => f.Length <= 300));
+                foreach (var folder in SplitNames(Cell(row, Field.Folders)))
+                {
+                    if (FolderRegex().IsMatch(folder)) draft.Folders.Add(folder);
+                    else draft.Messages.Add($"Folder \"{folder}\" is not a folder name of 3 to 100 characters and was skipped.");
+                }
 
                 var contactName = Cell(row, Field.ContactName);
                 var contactEmail = Cell(row, Field.ContactEmail);
                 var contactPhone = Cell(row, Field.ContactPhone);
-                if (!string.IsNullOrWhiteSpace(contactEmail) && !new EmailAddressAttribute().IsValid(contactEmail))
+                if (!string.IsNullOrWhiteSpace(contactEmail) && (contactEmail.Length > 256 || !EmailRegex().IsMatch(contactEmail)))
                 {
                     draft.Messages.Add($"Email \"{contactEmail}\" is not valid and was skipped.");
                     contactEmail = string.Empty;
@@ -218,6 +232,11 @@ namespace BL.Import
                 {
                     draft.Messages.Add($"Phone \"{contactPhone}\" is not valid and was skipped.");
                     contactPhone = string.Empty;
+                }
+                if (!string.IsNullOrWhiteSpace(contactName) && (contactName.Length > 200 || !LineRegex().IsMatch(contactName)))
+                {
+                    draft.Messages.Add("A contact name was too long or contained characters that are not allowed and was skipped.");
+                    contactName = string.Empty;
                 }
                 if (!string.IsNullOrWhiteSpace(contactName) || !string.IsNullOrWhiteSpace(contactEmail))
                 {
@@ -262,5 +281,9 @@ namespace BL.Import
 
         private static IEnumerable<string> SplitList(string value) =>
             value.Split([',', ';', '|', ' ', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+        /// <summary>Like SplitList, but a space stays inside a name: "1001 Jansen; 1001-Jansen" is two folder names.</summary>
+        private static IEnumerable<string> SplitNames(string value) =>
+            value.Split([',', ';', '|', (char)10], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
     }
 }
