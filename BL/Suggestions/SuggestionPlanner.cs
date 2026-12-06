@@ -44,11 +44,16 @@ namespace BL.Suggestions
 
             BetweenSameClient(attributed, rules);
 
+            // Without a client, time on business sites is kept apart from everything else, so the user
+            // sees it and can book it to a client in one step.
+            var kinds = Kinds(attributed);
             var groups = new List<List<(TimelineSegment Segment, Attribution Attribution)>>();
-            foreach (var item in attributed)
+            for (var i = 0; i < attributed.Count; i++)
             {
+                var item = attributed[i];
                 var last = groups.Count > 0 ? groups[^1] : null;
                 if (last is not null && last[^1].Attribution.ClientId == item.Attribution.ClientId
+                    && (item.Attribution.ClientId is not null || kinds[i] == kinds[i - 1])
                     && item.Segment.Start - last[^1].Segment.End <= MergeGap)
                     last.Add(item);
                 else
@@ -142,14 +147,55 @@ namespace BL.Suggestions
             }
         }
 
-        /// <summary>"Excel 25m, Chrome 10m (other browsing)": what the time was spent in.</summary>
+        /// <summary>A page the extension recorded in detail: a business site, not "Other browsing".</summary>
+        internal static bool IsBusinessSite(Enums.ActivitySource source, string? title) =>
+            source == Enums.ActivitySource.Browser && title?.Trim() != LearningKeys.OtherBrowsing;
+
+        /// <summary>
+        /// True for each segment that is business-site browsing. A short stretch of something else
+        /// (under 2 minutes) between business sites counts as part of them, so a second in which the
+        /// extension had not caught up does not split the visit.
+        /// </summary>
+        private static bool[] Kinds(List<(TimelineSegment Segment, Attribution Attribution)> attributed)
+        {
+            var site = attributed.Select(a => IsBusinessSite(a.Segment.Activity.Source, a.Segment.Activity.Title)).ToArray();
+            for (var i = 1; i + 1 < attributed.Count; i++)
+            {
+                if (site[i] || attributed[i].Segment.End - attributed[i].Segment.Start >= ShortInterruption) continue;
+                var next = Array.IndexOf(site, true, i + 1);
+                if (site[i - 1] && next > i && attributed[next].Segment.Start - attributed[i - 1].Segment.End <= ShortInterruption + MergeGap)
+                    site[i] = true;
+            }
+            return site;
+        }
+
+        /// <summary>"Belastingdienst 1m, other browsing 3m, Excel 2m": what the time was spent on.</summary>
         private static string Describe(IEnumerable<TimelineSegment> segments) =>
             string.Join(", ", segments
-                .GroupBy(s => s.Activity.App ?? s.Activity.Source.ToString())
-                .Select(g => (App: g.Key, Minutes: g.Sum(s => s.Minutes)))
+                .GroupBy(s => Label(s.Activity), StringComparer.OrdinalIgnoreCase)
+                .Select(g => (Label: g.Key, Minutes: g.Sum(s => s.Minutes)))
                 .OrderByDescending(x => x.Minutes)
+                .Where((x, i) => i == 0 || x.Minutes >= 0.5) // seconds in between are not worth naming
                 .Take(3)
-                .Select(x => $"{x.App} {Round(x.Minutes)}m"));
+                .Select(x => $"{x.Label} {Round(x.Minutes)}m"));
+
+        /// <summary>The site for a business page ("Voorlopige aanslag | Belastingdienst" → Belastingdienst), else the app.</summary>
+        internal static string Label(Maentl.SQL.Model.ActivityEvent activity)
+        {
+            if (activity.Source == Enums.ActivitySource.Browser)
+            {
+                if (!IsBusinessSite(activity.Source, activity.Title)) return "other browsing";
+                var bar = activity.Title!.LastIndexOf('|');
+                if (bar >= 0 && activity.Title[(bar + 1)..].Trim() is { Length: > 1 } site) return site;
+                if (Uri.TryCreate(activity.Reference, UriKind.Absolute, out var uri) && uri.Host.Length > 0)
+                    return uri.Host.StartsWith("www.", StringComparison.Ordinal) ? uri.Host[4..] : uri.Host;
+                return activity.Title.Trim();
+            }
+            // The tray app sees the browser window; when the extension reported nothing for that moment it was no business site.
+            return Browsers.Contains(activity.App ?? "") ? "other browsing" : activity.App ?? activity.Source.ToString();
+        }
+
+        private static readonly HashSet<string> Browsers = new(["firefox", "chrome", "msedge", "brave", "opera", "vivaldi"], StringComparer.OrdinalIgnoreCase);
 
         private static int Round(double minutes) => Math.Max(1, (int)Math.Round(minutes, MidpointRounding.AwayFromZero));
 

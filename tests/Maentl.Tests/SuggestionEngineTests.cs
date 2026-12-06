@@ -14,7 +14,7 @@ public sealed class SuggestionEngineTests
     private static readonly ClientFacts Bakker = new(Guid.NewGuid(), "2077", "Bakkerij De Molen", null, null,
         ["demolen.nl"], [], []);
 
-    private static ActivityEvent Act(ActivitySource source, int fromMin, int toMin, string? title = null, string? reference = null,
+    private static ActivityEvent Act(ActivitySource source, double fromMin, double toMin, string? title = null, string? reference = null,
         string? app = null, params string[] signals) => new()
     {
         Id = Guid.NewGuid(),
@@ -134,7 +134,7 @@ public sealed class SuggestionEngineTests
 
         Assert.Equal((Bakker.Id, 30), (planned[1].ClientId, planned[1].Minutes));
         Assert.Equal((null, 10, 0.0), (planned[2].ClientId, planned[2].Minutes, planned[2].Confidence));
-        Assert.Equal("No client found. chrome 10m", planned[2].Reason);
+        Assert.Equal("No client found. other browsing 10m", planned[2].Reason);
     }
 
     [Fact]
@@ -226,6 +226,25 @@ public sealed class SuggestionEngineTests
         Assert.Equal(0.8, With((title, Jansen.Id, 3), (title, Bakker.Id, 1)).Attribute(page).Confidence); // 75%: still Jansen's
         Assert.Null(With((title, Jansen.Id, 2), (title, Bakker.Id, 2)).Attribute(page).ClientId);          // booked to both: says nothing
         Assert.Null(With((title, Guid.NewGuid(), 4)).Attribute(page).ClientId);                               // a client no longer active
+    }
+
+    [Fact]
+    public void Business_sites_without_a_client_get_their_own_suggestion_named_by_site()
+    {
+        var timeline = Timeline.Build(
+        [
+            Act(ActivitySource.Browser, 0, 3, "Other browsing", app: "Firefox"),
+            Act(ActivitySource.Browser, 3, 4, "Voorlopige aanslag | Belastingdienst", "https://www.belastingdienst.nl/a", app: "Firefox"),
+            Act(ActivitySource.Desktop, 4, 4.1, "Hulp | Belastingdienst — Mozilla Firefox", app: "firefox"), // extension a moment behind
+            Act(ActivitySource.Browser, 4.1, 5, "Toeslagen | Dienst Toeslagen", "https://www.toeslagen.nl", app: "Firefox"),
+            Act(ActivitySource.Desktop, 5, 7, "Vite — Mozilla Firefox", app: "firefox"),
+        ], T0, T0.AddHours(1));
+
+        var planned = SuggestionPlanner.Plan(timeline, Rules());
+
+        Assert.Equal(["No client found. other browsing 3m", "No client found. Belastingdienst 1m, Dienst Toeslagen 1m", "No client found. other browsing 2m"],
+            planned.Select(p => p.Reason).ToArray());
+        Assert.Equal(3, planned[1].ActivityEventIds.Count); // the visit stays whole
     }
 
     private static (Guid?, double) Pick(Attribution a) => (a.ClientId, a.Confidence);

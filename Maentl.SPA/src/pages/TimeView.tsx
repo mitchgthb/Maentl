@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { useForm, useWatch } from "react-hook-form"
 import { useQueryClient } from "@tanstack/react-query"
-import { Check, Plus, Trash2 } from "lucide-react"
+import { Check, Pencil, Plus, Trash2 } from "lucide-react"
 import { useListDossiers } from "@/api/generated/endpoints/dossiers/dossiers"
 import { useListServiceTypes } from "@/api/generated/endpoints/service-types/service-types"
 import {
@@ -10,9 +10,10 @@ import {
   useCreateTimeEntry,
   useDeleteTimeEntry,
   useListMyTimeEntries,
+  useUpdateTimeEntry,
 } from "@/api/generated/endpoints/time-entries/time-entries"
 import { CreateTimeEntryBody } from "@/api/generated/zod/time-entries/time-entries.zod"
-import { ChargeBasis, TimeEntryStatus, type TimeEntryRequest } from "@/api/generated/model"
+import { ChargeBasis, TimeEntryStatus, type TimeEntryRequest, type TimeEntryResponse } from "@/api/generated/model"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge, ErrorText, Field, PageHeader, Select } from "@/components/ui/field"
@@ -32,23 +33,40 @@ interface TimeForm {
   description: string
 }
 
-const TimeEditor: React.FC<{ onDone: () => void }> = ({ onDone }) => {
+/** The form's values for a draft being edited, or for new time. */
+const formValues = (entry?: TimeEntryResponse): TimeForm =>
+  entry
+    ? {
+        workFor: entry.dossierId ? `d:${entry.dossierId}` : entry.isInternal && entry.serviceTypeId ? `i:${entry.serviceTypeId}` : "",
+        workDate: entry.workDate,
+        hours: String(Math.floor(entry.actualMinutes / 60)),
+        minutes: String(entry.actualMinutes % 60),
+        chargeBasis: entry.chargeBasis,
+        isBillable: entry.isBillable,
+        description: entry.description ?? "",
+      }
+    : {
+        workFor: "",
+        workDate: isoDate(new Date()),
+        hours: "0",
+        minutes: "30",
+        chargeBasis: ChargeBasis.Standard,
+        isBillable: true,
+        description: "",
+      }
+
+/** Logs new time, or changes a draft when one is given. */
+const TimeEditor: React.FC<{ entry?: TimeEntryResponse; onDone: () => void }> = ({ entry, onDone }) => {
   const queryClient = useQueryClient()
   const dossiers = useListDossiers()
   const services = useListServiceTypes()
   const internalCategories = (services.data?.data ?? []).filter((s) => s.isInternal)
   const create = useCreateTimeEntry()
+  const update = useUpdateTimeEntry()
+  const saveError = entry ? update.error : create.error
 
   const form = useForm<TimeForm, unknown, TimeEntryRequest>({
-    defaultValues: {
-      workFor: "",
-      workDate: isoDate(new Date()),
-      hours: "0",
-      minutes: "30",
-      chargeBasis: ChargeBasis.Standard,
-      isBillable: true,
-      description: "",
-    },
+    defaultValues: formValues(entry),
     resolver: payloadResolver(CreateTimeEntryBody, (v: TimeForm) => {
       const internal = v.workFor.startsWith("i:")
       const dossier = v.workFor.startsWith("d:") ? dossiers.data?.data.find((d) => `d:${d.id}` === v.workFor) : undefined
@@ -74,7 +92,8 @@ const TimeEditor: React.FC<{ onDone: () => void }> = ({ onDone }) => {
   }
 
   const submit = form.handleSubmit(async (body) => {
-    await create.mutateAsync({ data: body })
+    if (entry) await update.mutateAsync({ id: entry.id, data: body })
+    else await create.mutateAsync({ data: body })
     await queryClient.invalidateQueries({ queryKey: getListMyTimeEntriesQueryKey() })
     onDone()
   })
@@ -82,7 +101,7 @@ const TimeEditor: React.FC<{ onDone: () => void }> = ({ onDone }) => {
   return (
     <Card className="mb-6">
       <CardHeader>
-        <CardTitle>Log time</CardTitle>
+        <CardTitle>{entry ? "Edit draft" : "Log time"}</CardTitle>
       </CardHeader>
       <CardContent>
         <form onSubmit={submit} className="grid gap-4 md:grid-cols-4" noValidate>
@@ -132,12 +151,12 @@ const TimeEditor: React.FC<{ onDone: () => void }> = ({ onDone }) => {
             The amount is worked out by the server from the service's rate or fixed fee. Saved as a draft: you can change or delete it until you confirm it.
           </p>
           <div className="flex items-center justify-end gap-2 md:col-span-4">
-            <ErrorText>{create.error ? errorMessage(create.error) : null}</ErrorText>
+            <ErrorText>{saveError ? errorMessage(saveError) : null}</ErrorText>
             <Button type="button" variant="outline" onClick={onDone}>
               Cancel
             </Button>
             <Button type="submit" disabled={form.formState.isSubmitting || dossiers.isPending}>
-              Save draft
+              {entry ? "Save changes" : "Save draft"}
             </Button>
           </div>
         </form>
@@ -154,6 +173,7 @@ const startOfMonth = () => {
 const TimeView: React.FC = () => {
   const queryClient = useQueryClient()
   const [creating, setCreating] = useState(false)
+  const [editing, setEditing] = useState<TimeEntryResponse | null>(null)
   const [from, setFrom] = useState(startOfMonth)
   const [to, setTo] = useState(() => isoDate(new Date()))
 
@@ -170,12 +190,13 @@ const TimeView: React.FC = () => {
   return (
     <div>
       <PageHeader title="My time" description="Drafts stay editable; confirmed time is final and goes to your manager.">
-        <Button onClick={() => setCreating(true)}>
+        <Button onClick={() => { setEditing(null); setCreating(true) }}>
           <Plus /> Log time
         </Button>
       </PageHeader>
 
       {creating && <TimeEditor onDone={() => setCreating(false)} />}
+      {editing && <TimeEditor key={editing.id} entry={editing} onDone={() => setEditing(null)} />}
 
       <div className="mb-4 flex flex-wrap items-end gap-4">
         <Field label="From">
@@ -230,6 +251,19 @@ const TimeView: React.FC = () => {
               <TableCell className="text-right">
                 {e.status === TimeEntryStatus.Draft && (
                   <div className="flex justify-end gap-1">
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      disabled={busy}
+                      aria-label="Edit draft"
+                      onClick={() => {
+                        setCreating(false)
+                        setEditing(e)
+                        window.scrollTo({ top: 0, behavior: "smooth" })
+                      }}
+                    >
+                      <Pencil />
+                    </Button>
                     <Button size="sm" variant="outline" disabled={busy} onClick={() => confirm.mutate({ id: e.id })}>
                       <Check /> Confirm
                     </Button>
@@ -238,7 +272,10 @@ const TimeView: React.FC = () => {
                       variant="ghost"
                       disabled={busy}
                       aria-label="Delete draft"
-                      onClick={() => remove.mutate({ id: e.id })}
+                      onClick={() => {
+                        if (editing?.id === e.id) setEditing(null)
+                        remove.mutate({ id: e.id })
+                      }}
                     >
                       <Trash2 />
                     </Button>
