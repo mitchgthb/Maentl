@@ -6,6 +6,10 @@
  */
 
 export type ListClientsParams = {
+  /**
+   * @minLength 0
+   * @maxLength 100
+   */
   search?: string;
   includeInactive?: boolean;
 };

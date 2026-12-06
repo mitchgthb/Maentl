@@ -23,6 +23,28 @@ public sealed class DomainTests(TestApp app) : IClassFixture<TestApp>
     private sealed record ImportBody(bool DryRun, int Created, int Updated, int Errors, string[] Warnings, ImportRow[] Rows);
     private sealed record ClientBody(Guid Id, string ClientNumber, string Name, string? KvkNumber, string? VatNumber, string[] EmailDomains, ContactBody[] Contacts);
     private sealed record ContactBody(string Name, string? Email);
+    private sealed record DossierBody(Guid Id, string Title);
+
+    [Fact]
+    public async Task Pickers_search_clients_and_dossiers_word_by_word_within_the_firm()
+    {
+        app.SkipIfUnavailable();
+        var alice = await app.SignInAsync(TestApp.AliceA);
+        async Task<Guid[]> Dossiers(string search) =>
+            [.. (await alice.GetFromJsonAsync<DossierBody[]>($"/api/dossiers?search={Uri.EscapeDataString(search)}", Ct))!.Select(d => d.Id)];
+
+        // Client name, client number, service and year, in any order and case.
+        Assert.Contains(app.DossierAId, await Dossiers("jansen ib 2025"));
+        Assert.Contains(app.DossierAId, await Dossiers("2025 1001"));
+        Assert.DoesNotContain(app.DossierAId, await Dossiers("jansen 2024"));
+        Assert.Empty(await Dossiers("%"));                                    // typed wildcards are literal
+        Assert.DoesNotContain(app.DossierBId, await Dossiers("ib-aangifte")); // never another firm's
+        Assert.Equal(HttpStatusCode.BadRequest, (await alice.GetAsync($"/api/dossiers?search={new string('a', 101)}", Ct)).StatusCode);
+
+        var clients = (await alice.GetFromJsonAsync<ClientBody[]>("/api/clients?search=1001%20JANSEN", Ct))!;
+        Assert.Equal("1001", Assert.Single(clients).ClientNumber);
+        Assert.Empty((await alice.GetFromJsonAsync<ClientBody[]>("/api/clients?search=_", Ct))!);
+    }
 
     private async Task<EntryBody> CreateEntryAsync(HttpClient client, int minutes, string basis = "Standard")
     {

@@ -10,4 +10,9 @@ export type ListDossiersParams = {
   clientId?: string;
   taxYear?: number;
   status?: DossierStatus;
+  /**
+   * @minLength 0
+   * @maxLength 100
+   */
+  search?: string;
 };

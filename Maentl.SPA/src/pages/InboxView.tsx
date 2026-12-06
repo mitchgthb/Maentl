@@ -1,8 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 import { Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, RefreshCw, Scissors, X } from "lucide-react"
-import { useListDossiers } from "@/api/generated/endpoints/dossiers/dossiers"
-import { useListServiceTypes } from "@/api/generated/endpoints/service-types/service-types"
 import {
   getListMySuggestionsQueryKey,
   useAcceptSuggestion,
@@ -12,19 +10,15 @@ import {
   useSplitSuggestion,
 } from "@/api/generated/endpoints/suggestions/suggestions"
 import { getListMyTimeEntriesQueryKey } from "@/api/generated/endpoints/time-entries/time-entries"
-import {
-  DossierStatus,
-  SuggestionStatus,
-  type DossierResponse,
-  type ServiceTypeResponse,
-  type SuggestionResponse,
-} from "@/api/generated/model"
+import { SuggestionStatus, type SuggestionResponse } from "@/api/generated/model"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
-import { Badge, ErrorText, PageHeader, Select } from "@/components/ui/field"
+import { Combobox } from "@/components/ui/combobox"
+import { Badge, ErrorText, PageHeader } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { errorMessage, formatMinutes, formatMoney, isoDate } from "@/lib/forms"
 import { useActivityChanged } from "@/lib/liveUpdates"
+import { useWorkChoices } from "@/lib/workChoices"
 
 /** Days are the firm's days (Dutch time), as on the server. */
 const timeFormat = new Intl.DateTimeFormat("nl-NL", { timeZone: "Europe/Amsterdam", hour: "2-digit", minute: "2-digit" })
@@ -46,51 +40,25 @@ const ConfidenceBadge: React.FC<{ s: SuggestionResponse }> = ({ s }) => {
   return <Badge tone="red">check this</Badge>
 }
 
-interface Choices {
-  dossiers: DossierResponse[]
-  internal: ServiceTypeResponse[]
-}
-
 /** "d:<dossier>" for client work, "i:<category>" for internal time, "" for not chosen yet. */
-const WorkForSelect: React.FC<{ s: SuggestionResponse; value: string; onChange: (v: string) => void; choices: Choices }> = ({
-  s,
-  value,
-  onChange,
-  choices,
-}) => {
-  const forClient = choices.dossiers.filter((d) => d.clientId === s.clientId)
-  const others = choices.dossiers.filter((d) => d.clientId !== s.clientId)
+const WorkForSelect: React.FC<{ s: SuggestionResponse; value: string; onChange: (v: string) => void }> = ({ s, value, onChange }) => {
+  const work = useWorkChoices({ clientId: s.clientId, clientName: s.clientName, openOnly: true })
   return (
-    <Select value={value} onChange={(e) => onChange(e.target.value)} aria-label="Book on">
-      <option value="">Choose a dossier or internal category…</option>
-      {forClient.length > 0 && (
-        <optgroup label={`Dossiers of ${s.clientName}`}>
-          {forClient.map((d) => (
-            <option key={d.id} value={`d:${d.id}`}>
-              {d.title}
-            </option>
-          ))}
-        </optgroup>
-      )}
-      <optgroup label={forClient.length > 0 ? "Other dossiers" : "Client dossiers"}>
-        {others.map((d) => (
-          <option key={d.id} value={`d:${d.id}`}>
-            {d.title}
-          </option>
-        ))}
-      </optgroup>
-      <optgroup label="Internal (not billed)">
-        {choices.internal.map((t) => (
-          <option key={t.id} value={`i:${t.id}`}>
-            {t.name}
-          </option>
-        ))}
-      </optgroup>
-    </Select>
+    <Combobox
+      aria-label="Book on"
+      value={value}
+      onChange={onChange}
+      options={work.options}
+      onSearch={work.onSearch}
+      loading={work.loading}
+      valueLabel={s.dossierTitle}
+      placeholder="Type a client, number, service or year…"
+      emptyLabel="Choose a dossier or internal category…"
+    />
   )
 }
 
-const SuggestionCard: React.FC<{ s: SuggestionResponse; choices: Choices; onChanged: () => Promise<void> }> = ({ s, choices, onChanged }) => {
+const SuggestionCard: React.FC<{ s: SuggestionResponse; onChanged: () => Promise<void> }> = ({ s, onChanged }) => {
   const [workFor, setWorkFor] = useState(s.dossierId ? `d:${s.dossierId}` : "")
   const [minutes, setMinutes] = useState(String(s.minutes))
   const [billable, setBillable] = useState(true)
@@ -140,7 +108,7 @@ const SuggestionCard: React.FC<{ s: SuggestionResponse; choices: Choices; onChan
         <p className="text-sm text-muted-foreground">{s.reason}</p>
 
         <div className="grid items-center gap-2 md:grid-cols-[1fr_auto_auto]">
-          <WorkForSelect s={s} value={workFor} onChange={setWorkFor} choices={choices} />
+          <WorkForSelect s={s} value={workFor} onChange={setWorkFor} />
           <div className="flex items-center gap-1">
             <Input
               type="number"
@@ -226,16 +194,6 @@ const InboxView: React.FC = () => {
   const [day, setDay] = useState(() => isoDate(new Date()))
   const today = isoDate(new Date())
 
-  const dossiers = useListDossiers()
-  const services = useListServiceTypes()
-  const choices = useMemo<Choices>(
-    () => ({
-      dossiers: (dossiers.data?.data ?? []).filter((d) => d.status !== DossierStatus.Filed && d.status !== DossierStatus.Closed),
-      internal: (services.data?.data ?? []).filter((t) => t.isInternal),
-    }),
-    [dossiers.data, services.data],
-  )
-
   const list = useListMySuggestions({ day })
   const build = useBuildMySuggestions()
   const bulk = useAcceptSuggestion()
@@ -312,7 +270,7 @@ const InboxView: React.FC = () => {
       </ErrorText>
 
       {open.map((s) => (
-        <SuggestionCard key={s.id} s={s} choices={choices} onChanged={refresh} />
+        <SuggestionCard key={s.id} s={s} onChanged={refresh} />
       ))}
       {!list.isPending && !build.isPending && open.length === 0 && (
         <p className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground">

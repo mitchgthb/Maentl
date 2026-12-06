@@ -20,11 +20,12 @@ namespace BL.Clients
         {
             var query = db.Clients.Include(c => c.Contacts).AsNoTracking();
             if (!includeInactive) query = query.Where(c => c.IsActive);
-            if (!string.IsNullOrWhiteSpace(search))
+            // "1001 jansen": every word must be in the name or start the client number. Typed % and _ are literal.
+            foreach (var word in (search ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Take(5))
             {
-                var term = search.Trim();
-                query = query.Where(c =>
-                    EF.Functions.ILike(c.Name, "%" + term + "%") || EF.Functions.ILike(c.ClientNumber, term + "%"));
+                var escaped = word.Replace(@"\", @"\\").Replace("%", @"\%").Replace("_", @"\_");
+                var (like, prefix) = ("%" + escaped + "%", escaped + "%");
+                query = query.Where(c => EF.Functions.ILike(c.Name, like, @"\") || EF.Functions.ILike(c.ClientNumber, prefix, @"\"));
             }
 
             var clients = await query.OrderBy(c => c.Name).Take(500).ToListAsync();

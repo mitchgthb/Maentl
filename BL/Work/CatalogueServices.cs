@@ -71,7 +71,7 @@ namespace BL.Work
 
     public interface IDossierService
     {
-        Task<IReadOnlyList<DossierResponse>> ListAsync(Guid? clientId, int? taxYear, DossierStatus? status);
+        Task<IReadOnlyList<DossierResponse>> ListAsync(Guid? clientId, int? taxYear, DossierStatus? status, string? search = null);
         Task<DossierResponse> GetAsync(Guid id);
         Task<DossierResponse> CreateAsync(DossierRequest request);
         Task<DossierResponse> UpdateAsync(Guid id, DossierRequest request);
@@ -83,9 +83,19 @@ namespace BL.Work
     {
         private IQueryable<Dossier> Dossiers => db.Dossiers.Include(d => d.Client).Include(d => d.ServiceType);
 
-        public async Task<IReadOnlyList<DossierResponse>> ListAsync(Guid? clientId, int? taxYear, DossierStatus? status)
+        public async Task<IReadOnlyList<DossierResponse>> ListAsync(Guid? clientId, int? taxYear, DossierStatus? status, string? search = null)
         {
             var query = Dossiers.AsNoTracking();
+            // "jansen ib 2025": every word must match the client's name or number, the service or the year.
+            foreach (var word in Words(search))
+            {
+                var escaped = EscapeLike(word);
+                var (like, prefix) = ("%" + escaped + "%", escaped + "%");
+                var year = int.TryParse(word, out var y) ? y : (int?)null;
+                query = query.Where(d =>
+                    EF.Functions.ILike(d.Client!.Name, like, "\\") || EF.Functions.ILike(d.Client!.ClientNumber, prefix, "\\")
+                    || EF.Functions.ILike(d.ServiceType!.Name, like, "\\") || d.TaxYear == year);
+            }
             if (clientId is not null) query = query.Where(d => d.ClientId == clientId);
             if (taxYear is not null) query = query.Where(d => d.TaxYear == taxYear);
             if (status is not null) query = query.Where(d => d.Status == status);
@@ -94,6 +104,12 @@ namespace BL.Work
         }
 
         public async Task<DossierResponse> GetAsync(Guid id) => ToResponse(await LoadAsync(id));
+
+        private static IEnumerable<string> Words(string? search) =>
+            (search ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Take(5);
+
+        /// <summary>Typed % and _ are searched for literally.</summary>
+        private static string EscapeLike(string text) => text.Replace(@"\", @"\\").Replace("%", @"\%").Replace("_", @"\_");
 
         public async Task<DossierResponse> CreateAsync(DossierRequest request)
         {

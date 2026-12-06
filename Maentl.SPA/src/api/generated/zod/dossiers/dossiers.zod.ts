@@ -7,10 +7,16 @@
 import * as zod from 'zod';
 
 
+export const listDossiersQuerySearchMin = 0;
+export const listDossiersQuerySearchMax = 100;
+
+
+
 export const ListDossiersQueryParams = zod.object({
   "clientId": zod.uuid().optional(),
   "taxYear": zod.int().optional(),
-  "status": zod.enum(['WaitingForDocuments', 'InProgress', 'ForApproval', 'Filed', 'Closed']).optional()
+  "status": zod.enum(['WaitingForDocuments', 'InProgress', 'ForApproval', 'Filed', 'Closed']).optional(),
+  "search": zod.string().min(listDossiersQuerySearchMin).max(listDossiersQuerySearchMax).optional()
 })
 
 export const ListDossiersResponseItem = zod.object({

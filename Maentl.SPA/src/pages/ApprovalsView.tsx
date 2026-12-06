@@ -9,7 +9,8 @@ import {
 import { useListUsers } from "@/api/generated/endpoints/users/users"
 import { TimeEntryStatus } from "@/api/generated/model"
 import { Button } from "@/components/ui/button"
-import { ErrorText, Field, PageHeader, Select } from "@/components/ui/field"
+import { Combobox } from "@/components/ui/combobox"
+import { ErrorText, Field, PageHeader } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { useAuth } from "@/context/AuthContext"
@@ -49,14 +50,15 @@ const ApprovalsView: React.FC = () => {
           <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
         </Field>
         <Field label="Colleague">
-          <Select value={userId} onChange={(e) => setUserId(e.target.value)}>
-            <option value="">Everyone</option>
-            {users.data?.data.map((u) => (
-              <option key={u.id} value={u.id}>
-                {u.displayName}
-              </option>
-            ))}
-          </Select>
+          <Combobox
+            aria-label="Colleague"
+            className="w-64"
+            value={userId}
+            onChange={setUserId}
+            options={(users.data?.data ?? []).map((u) => ({ value: u.id, label: u.displayName }))}
+            placeholder="Type a name…"
+            emptyLabel="Everyone"
+          />
         </Field>
         <label className="flex items-center gap-2 pb-2 text-sm">
           <input type="checkbox" checked={onlyOpen} onChange={(e) => setOnlyOpen(e.target.checked)} />

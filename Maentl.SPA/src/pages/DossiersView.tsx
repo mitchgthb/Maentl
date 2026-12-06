@@ -1,8 +1,7 @@
 import { useState } from "react"
-import { useForm } from "react-hook-form"
+import { Controller, useForm } from "react-hook-form"
 import { useQueryClient } from "@tanstack/react-query"
 import { Plus } from "lucide-react"
-import { useListClients } from "@/api/generated/endpoints/clients/clients"
 import {
   getListDossiersQueryKey,
   useCreateDossier,
@@ -13,6 +12,7 @@ import { useListServiceTypes } from "@/api/generated/endpoints/service-types/ser
 import { CreateDossierBody } from "@/api/generated/zod/dossiers/dossiers.zod"
 import { ChargeBasis, DossierStatus, type DossierRequest } from "@/api/generated/model"
 import { Button } from "@/components/ui/button"
+import { Combobox } from "@/components/ui/combobox"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { ErrorText, Field, PageHeader, Select, Textarea } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
@@ -20,6 +20,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useAuth } from "@/context/AuthContext"
 import { blankToNull, errorMessage, payloadResolver } from "@/lib/forms"
 import { isManager } from "@/lib/roles"
+import { useClientChoices } from "@/lib/workChoices"
 
 const statusLabels: Record<DossierStatus, string> = {
   WaitingForDocuments: "Waiting for documents",
@@ -40,7 +41,7 @@ interface DossierForm {
 
 const DossierEditor: React.FC<{ onDone: () => void }> = ({ onDone }) => {
   const queryClient = useQueryClient()
-  const clients = useListClients()
+  const clients = useClientChoices()
   const services = useListServiceTypes()
   const create = useCreateDossier()
 
@@ -85,14 +86,22 @@ const DossierEditor: React.FC<{ onDone: () => void }> = ({ onDone }) => {
       <CardContent>
         <form onSubmit={submit} className="grid gap-4 md:grid-cols-3" noValidate>
           <Field label="Client" error={errors.clientId && "Choose a client."}>
-            <Select {...form.register("clientId")}>
-              <option value="">Choose…</option>
-              {clients.data?.data.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.clientNumber} — {c.name}
-                </option>
-              ))}
-            </Select>
+            <Controller
+              control={form.control}
+              name="clientId"
+              render={({ field }) => (
+                <Combobox
+                  aria-label="Client"
+                  value={field.value}
+                  onChange={field.onChange}
+                  options={clients.options}
+                  onSearch={clients.onSearch}
+                  loading={clients.loading}
+                  placeholder="Type a client name or number…"
+                  emptyLabel="Choose…"
+                />
+              )}
+            />
           </Field>
           <Field label="Service" error={errors.serviceTypeId && "Choose a service."}>
             <Select {...form.register("serviceTypeId", { onChange: (e) => pickService(e.target.value) })}>
@@ -143,7 +152,7 @@ const DossiersView: React.FC = () => {
   const [taxYear, setTaxYear] = useState("")
   const [status, setStatus] = useState<DossierStatus | "">("")
 
-  const clients = useListClients()
+  const clients = useClientChoices()
   const dossiers = useListDossiers({
     clientId: clientId || undefined,
     taxYear: taxYear ? Number(taxYear) : undefined,
@@ -167,14 +176,16 @@ const DossiersView: React.FC = () => {
       {creating && <DossierEditor onDone={() => setCreating(false)} />}
 
       <div className="mb-4 grid max-w-3xl gap-4 md:grid-cols-3">
-        <Select value={clientId} onChange={(e) => setClientId(e.target.value)} aria-label="Filter by client">
-          <option value="">All clients</option>
-          {clients.data?.data.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.clientNumber} — {c.name}
-            </option>
-          ))}
-        </Select>
+        <Combobox
+          aria-label="Filter by client"
+          value={clientId}
+          onChange={setClientId}
+          options={clients.options}
+          onSearch={clients.onSearch}
+          loading={clients.loading}
+          placeholder="Type a client name or number…"
+          emptyLabel="All clients"
+        />
         <Input
           type="number"
           placeholder="Tax year"

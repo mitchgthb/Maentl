@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using BL.Suggestions;
 using BL.Work;
 using DTO;
@@ -35,8 +36,9 @@ namespace Maentl.WebApi.Controllers
     {
         [HttpGet(Name = "listDossiers")]
         public async Task<ActionResult<IReadOnlyList<DossierResponse>>> List(
-            [FromQuery] Guid? clientId, [FromQuery] int? taxYear, [FromQuery] DossierStatus? status) =>
-            Ok(await dossiers.ListAsync(clientId, taxYear, status));
+            [FromQuery] Guid? clientId, [FromQuery] int? taxYear, [FromQuery] DossierStatus? status,
+            [FromQuery, StringLength(100)] string? search) =>
+            Ok(await dossiers.ListAsync(clientId, taxYear, status, search));
 
         [HttpGet("{id:guid}", Name = "getDossier")]
         public async Task<ActionResult<DossierResponse>> Get(Guid id) => Ok(await dossiers.GetAsync(id));

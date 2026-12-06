@@ -7,10 +7,13 @@
 import * as zod from 'zod';
 
 
+export const listClientsQuerySearchMin = 0;
+export const listClientsQuerySearchMax = 100;
+
 export const listClientsQueryIncludeInactiveDefault = false;
 
 export const ListClientsQueryParams = zod.object({
-  "search": zod.string().optional(),
+  "search": zod.string().min(listClientsQuerySearchMin).max(listClientsQuerySearchMax).optional(),
   "includeInactive": zod.boolean().default(listClientsQueryIncludeInactiveDefault)
 })
 

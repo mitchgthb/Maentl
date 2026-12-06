@@ -1,9 +1,7 @@
 import { useState } from "react"
-import { useForm, useWatch } from "react-hook-form"
+import { Controller, useForm, useWatch } from "react-hook-form"
 import { useQueryClient } from "@tanstack/react-query"
 import { Check, Pencil, Plus, Trash2 } from "lucide-react"
-import { useListDossiers } from "@/api/generated/endpoints/dossiers/dossiers"
-import { useListServiceTypes } from "@/api/generated/endpoints/service-types/service-types"
 import {
   getListMyTimeEntriesQueryKey,
   useConfirmTimeEntry,
@@ -15,11 +13,13 @@ import {
 import { CreateTimeEntryBody } from "@/api/generated/zod/time-entries/time-entries.zod"
 import { ChargeBasis, TimeEntryStatus, type TimeEntryRequest, type TimeEntryResponse } from "@/api/generated/model"
 import { Button } from "@/components/ui/button"
+import { Combobox } from "@/components/ui/combobox"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge, ErrorText, Field, PageHeader, Select } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { TimeStatusBadge } from "@/pages/timeStatus"
+import { useWorkChoices } from "@/lib/workChoices"
 import { blankToNull, errorMessage, formatMinutes, formatMoney, isoDate, payloadResolver } from "@/lib/forms"
 
 interface TimeForm {
@@ -58,9 +58,7 @@ const formValues = (entry?: TimeEntryResponse): TimeForm =>
 /** Logs new time, or changes a draft when one is given. */
 const TimeEditor: React.FC<{ entry?: TimeEntryResponse; onDone: () => void }> = ({ entry, onDone }) => {
   const queryClient = useQueryClient()
-  const dossiers = useListDossiers()
-  const services = useListServiceTypes()
-  const internalCategories = (services.data?.data ?? []).filter((s) => s.isInternal)
+  const work = useWorkChoices()
   const create = useCreateTimeEntry()
   const update = useUpdateTimeEntry()
   const saveError = entry ? update.error : create.error
@@ -69,10 +67,10 @@ const TimeEditor: React.FC<{ entry?: TimeEntryResponse; onDone: () => void }> = 
     defaultValues: formValues(entry),
     resolver: payloadResolver(CreateTimeEntryBody, (v: TimeForm) => {
       const internal = v.workFor.startsWith("i:")
-      const dossier = v.workFor.startsWith("d:") ? dossiers.data?.data.find((d) => `d:${d.id}` === v.workFor) : undefined
+      const dossierId = v.workFor.startsWith("d:") ? v.workFor.slice(2) : null
       return {
-        dossierId: dossier?.id ?? null,
-        serviceTypeId: internal ? v.workFor.slice(2) : (dossier?.serviceTypeId ?? null),
+        dossierId,
+        serviceTypeId: internal ? v.workFor.slice(2) : dossierId ? (work.dossier(dossierId)?.serviceTypeId ?? entry?.serviceTypeId ?? null) : null,
         workDate: v.workDate,
         actualMinutes: Number(v.hours || 0) * 60 + Number(v.minutes || 0),
         chargeBasis: v.chargeBasis,
@@ -86,7 +84,7 @@ const TimeEditor: React.FC<{ entry?: TimeEntryResponse; onDone: () => void }> = 
 
   // The dossier sets the charge basis; it can still be changed per entry.
   const pickWork = (value: string) => {
-    const dossier = dossiers.data?.data.find((d) => `d:${d.id}` === value)
+    const dossier = value.startsWith("d:") ? work.dossier(value.slice(2)) : undefined
     if (dossier) form.setValue("chargeBasis", dossier.chargeBasis)
     if (value.startsWith("i:")) form.setValue("isBillable", false)
   }
@@ -106,23 +104,26 @@ const TimeEditor: React.FC<{ entry?: TimeEntryResponse; onDone: () => void }> = 
       <CardContent>
         <form onSubmit={submit} className="grid gap-4 md:grid-cols-4" noValidate>
           <Field label="Work for" error={errors.workFor?.message} className="md:col-span-2">
-            <Select {...form.register("workFor", { onChange: (e) => pickWork(e.target.value) })}>
-              <option value="">Choose a dossier or internal category…</option>
-              <optgroup label="Client dossiers">
-                {dossiers.data?.data.map((d) => (
-                  <option key={d.id} value={`d:${d.id}`}>
-                    {d.title}
-                  </option>
-                ))}
-              </optgroup>
-              <optgroup label="Internal (not billed)">
-                {internalCategories.map((s) => (
-                  <option key={s.id} value={`i:${s.id}`}>
-                    {s.name}
-                  </option>
-                ))}
-              </optgroup>
-            </Select>
+            <Controller
+              control={form.control}
+              name="workFor"
+              render={({ field }) => (
+                <Combobox
+                  aria-label="Work for"
+                  value={field.value}
+                  onChange={(value) => {
+                    field.onChange(value)
+                    pickWork(value)
+                  }}
+                  options={work.options}
+                  onSearch={work.onSearch}
+                  loading={work.loading}
+                  valueLabel={entry?.dossierTitle ?? entry?.serviceTypeName}
+                  placeholder="Type a client, number, service or year…"
+                  emptyLabel="Choose a dossier or internal category…"
+                />
+              )}
+            />
           </Field>
           <Field label="Date" error={errors.workDate?.message}>
             <Input type="date" {...form.register("workDate")} />
@@ -155,7 +156,7 @@ const TimeEditor: React.FC<{ entry?: TimeEntryResponse; onDone: () => void }> = 
             <Button type="button" variant="outline" onClick={onDone}>
               Cancel
             </Button>
-            <Button type="submit" disabled={form.formState.isSubmitting || dossiers.isPending}>
+            <Button type="submit" disabled={form.formState.isSubmitting || !work.ready}>
               {entry ? "Save changes" : "Save draft"}
             </Button>
           </div>

@@ -147,6 +147,8 @@
             "name": "search",
             "in": "query",
             "schema": {
+              "maxLength": 100,
+              "minLength": 0,
               "type": "string"
             }
           },
@@ -837,6 +839,15 @@
             "in": "query",
             "schema": {
               "$ref": "#/components/schemas/DossierStatus"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "schema": {
+              "maxLength": 100,
+              "minLength": 0,
+              "type": "string"
             }
           }
         ],

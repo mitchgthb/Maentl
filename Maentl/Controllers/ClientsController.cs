@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using System.Text;
 using BL.Clients;
 using BL.Import;
@@ -16,7 +17,7 @@ namespace Maentl.WebApi.Controllers
         private const long MaxImportBytes = 5 * 1024 * 1024;
 
         [HttpGet(Name = "listClients")]
-        public async Task<ActionResult<IReadOnlyList<ClientResponse>>> List([FromQuery] string? search, [FromQuery] bool includeInactive = false) =>
+        public async Task<ActionResult<IReadOnlyList<ClientResponse>>> List([FromQuery, StringLength(100)] string? search, [FromQuery] bool includeInactive = false) =>
             Ok(await clients.ListAsync(search, includeInactive));
 
         [HttpGet("{id:guid}", Name = "getClient")]
