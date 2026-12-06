@@ -33,6 +33,7 @@ namespace Maentl.SQL.Repository
         public DbSet<Dossier> Dossiers => Set<Dossier>();
         public DbSet<ActivityEvent> ActivityEvents => Set<ActivityEvent>();
         public DbSet<Suggestion> Suggestions => Set<Suggestion>();
+        public DbSet<AttributionMemory> AttributionMemories => Set<AttributionMemory>();
         public DbSet<TimeEntry> TimeEntries => Set<TimeEntry>();
         public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
         public DbSet<Device> Devices => Set<Device>();
@@ -43,7 +44,7 @@ namespace Maentl.SQL.Repository
         public static readonly string[] TenantTables =
         [
             "Clients", "ClientContacts", "ServiceTypes", "Dossiers",
-            "ActivityEvents", "Suggestions", "TimeEntries", "AuditEvents", "Devices",
+            "ActivityEvents", "Suggestions", "TimeEntries", "AuditEvents", "Devices", "AttributionMemories",
         ];
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -134,6 +135,20 @@ namespace Maentl.SQL.Repository
                     .HasForeignKey(s => new { s.TenantId, s.ServiceTypeId })
                     .HasPrincipalKey(s => new { s.TenantId, s.Id })
                     .OnDelete(DeleteBehavior.Restrict);
+            });
+
+            modelBuilder.Entity<AttributionMemory>(e =>
+            {
+                e.HasIndex(m => new { m.TenantId, m.UserId, m.KeyHash, m.ClientId }).IsUnique();
+                e.HasIndex(m => new { m.TenantId, m.LastSeenAt }); // retention
+                e.HasOne<AppUser>().WithMany()
+                    .HasForeignKey(m => new { m.TenantId, m.UserId })
+                    .HasPrincipalKey(u => new { u.TenantId, u.Id })
+                    .OnDelete(DeleteBehavior.Cascade);
+                e.HasOne<Client>().WithMany()
+                    .HasForeignKey(m => new { m.TenantId, m.ClientId })
+                    .HasPrincipalKey(c => new { c.TenantId, c.Id })
+                    .OnDelete(DeleteBehavior.Cascade);
             });
 
             modelBuilder.Entity<TimeEntry>(e =>

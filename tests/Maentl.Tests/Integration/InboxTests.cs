@@ -117,11 +117,52 @@ public sealed class InboxTests(TestApp app) : IClassFixture<TestApp>
             (await alice.PostAsync($"/api/suggestions/build?day={FirmClock.Today.AddDays(2):yyyy-MM-dd}", null, Ct)).StatusCode);
     }
 
-    private async Task IngestForAliceAsync(params ActivityRequest[] activities)
+    [Fact]
+    public async Task Accepting_teaches_the_inbox_which_client_a_document_or_page_belongs_to()
     {
-        var alice = await app.ScalarAsync<Guid>($"SELECT \"Id\" FROM \"AspNetUsers\" WHERE \"Email\" = '{TestApp.AliceA}'");
+        app.SkipIfUnavailable();
+        ActivityRequest Assessment(DateOnly day, string query) => new()
+        {
+            Source = ActivitySource.Desktop, StartedAt = FirmClock.Day(day).From.AddHours(11), EndedAt = FirmClock.Day(day).From.AddHours(11).AddMinutes(20),
+            App = "Acrobat", Title = "Aanslag IB 2025 - Adobe Acrobat Reader", Reference = $"https://mijn.belastingdienst.test/aanslagen?{query}",
+        };
+        var (first, later) = (FirmClock.Today.AddDays(-5), FirmClock.Today.AddDays(-4));
+        await IngestForAliceAsync(Assessment(first, "id=1"));
+
+        // Nothing says which client this is.
+        var alice = await app.SignInAsync(TestApp.AliceA);
+        await BuildAsync(alice, first);
+        var unknown = (await ListAsync(alice, first)).Single();
+        Assert.Null(unknown.ClientId);
+
+        // The user books it to Jansen's dossier: that is remembered, as hashes only.
+        Assert.Equal(HttpStatusCode.OK,
+            (await alice.PostAsJsonAsync($"/api/suggestions/{unknown.Id}/accept", new { dossierId = app.DossierAId }, Ct)).StatusCode);
+        Assert.Equal(2L, await app.ScalarAsync<long>(
+            $"SELECT count(*) FROM \"AttributionMemories\" WHERE \"ClientId\" = '{app.ClientAId}' AND \"KeyHash\" ~ '^[0-9a-f]{{64}}$' AND \"Count\" = 1"));
+        Assert.Equal(0L, await app.ScalarAsync<long>("SELECT count(*) FROM \"AttributionMemories\" WHERE \"KeyHash\" ILIKE '%aanslag%'"));
+
+        // The same document another day is suggested for Jansen, saying why.
+        await IngestForAliceAsync(Assessment(later, "id=2"));
+        await BuildAsync(alice, later);
+        var learned = (await ListAsync(alice, later)).Single();
+        Assert.Equal((app.ClientAId, app.DossierAId, 0.65), (learned.ClientId, learned.DossierId, learned.Confidence));
+        Assert.StartsWith($"You booked this to {TestApp.ClientNameA} before (1x)", learned.Reason);
+
+        // What Alice taught is hers: Bob's inbox does not use it.
+        await IngestForAsync(TestApp.BobA, Assessment(later, "id=3"));
+        var bob = await app.SignInAsync(TestApp.BobA);
+        await BuildAsync(bob, later);
+        Assert.Null((await ListAsync(bob, later)).Single().ClientId);
+    }
+
+    private Task IngestForAliceAsync(params ActivityRequest[] activities) => IngestForAsync(TestApp.AliceA, activities);
+
+    private async Task IngestForAsync(string email, params ActivityRequest[] activities)
+    {
+        var user = await app.ScalarAsync<Guid>($"SELECT \"Id\" FROM \"AspNetUsers\" WHERE \"Email\" = '{email}'");
         using var scope = app.Factory.Services.CreateScope();
-        scope.ServiceProvider.GetRequiredService<ITenantOverride>().ActAs(TestApp.FirmA, alice, TestApp.AliceA);
+        scope.ServiceProvider.GetRequiredService<ITenantOverride>().ActAs(TestApp.FirmA, user, email);
         var result = await scope.ServiceProvider.GetRequiredService<IActivityService>()
             .IngestAsync(new ActivityBatchRequest { Activities = [.. activities] }, deviceId: null);
         Assert.Equal(activities.Length, result.Accepted);

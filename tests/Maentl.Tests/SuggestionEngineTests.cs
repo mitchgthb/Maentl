@@ -161,5 +161,72 @@ public sealed class SuggestionEngineTests
         Assert.Equal(new DateOnly(2026, 12, 2), FirmClock.LocalDate(new DateTime(2026, 12, 1, 23, 30, 0, DateTimeKind.Utc)));
     }
 
+    [Fact]
+    public void Context_business_site_between_work_for_one_client_goes_to_that_client_as_a_guess()
+    {
+        var timeline = Timeline.Build(
+        [
+            Act(ActivitySource.Desktop, 0, 20, "IB 2025 Jansen.xlsx", signals: "client:1042"),
+            Act(ActivitySource.Browser, 21, 31, "Mijn Belastingdienst", "https://mijn.belastingdienst.nl/aanslagen"),
+            Act(ActivitySource.Desktop, 32, 40, "Aangifte Jansen", signals: "kvk:12345678"),
+        ], T0, T0.AddHours(1));
+
+        var planned = SuggestionPlanner.Plan(timeline, Rules()).Single();
+        Assert.Equal((Jansen.Id, 38), (planned.ClientId, planned.Minutes));
+        Assert.Contains("Business site between work for Jansen B.V.", planned.Reason);
+        Assert.Equal(SuggestionPlanner.ContextCap, planned.Confidence); // never "sure" with a guess in it: the user checks it
+    }
+
+    [Theory]
+    [InlineData(ActivitySource.Browser, "https://mijn.belastingdienst.nl", 2077, 10)] // different clients either side
+    [InlineData(ActivitySource.Desktop, @"C:\notes.txt", 1042, 10)]                // desktop windows never
+    [InlineData(ActivitySource.Browser, null, 1042, 10)]                           // "Other browsing": no address
+    [InlineData(ActivitySource.Browser, "https://mijn.belastingdienst.nl", 1042, 16)] // longer than 15 minutes
+    public void Context_rule_stays_out_otherwise(ActivitySource source, string? reference, int nextClient, int minutes)
+    {
+        var timeline = Timeline.Build(
+        [
+            Act(ActivitySource.Desktop, 0, 20, "a", signals: "client:1042"),
+            Act(source, 20, 20 + minutes, "Portal", reference),
+            Act(ActivitySource.Desktop, 20 + minutes, 40 + minutes, "b", signals: $"client:{nextClient}"),
+        ], T0, T0.AddHours(2));
+
+        var planned = SuggestionPlanner.Plan(timeline, Rules());
+        Assert.Null(planned[1].ClientId);
+    }
+
+    [Fact]
+    public void Learning_keys_ignore_the_app_suffix_query_and_case_and_skip_other_browsing()
+    {
+        string[] Keys(string? title, string? reference = null, string app = "EXCEL") =>
+            [.. LearningKeys.For(new ActivityEvent { Source = ActivitySource.Desktop, App = app, Title = title, Reference = reference })];
+
+        Assert.Equal(Keys("IB 2025.xlsx - Excel"), Keys("ib 2025.xlsx  —  Excel"));
+        Assert.NotEqual(Keys("IB 2025.xlsx - Excel"), Keys("IB 2025.xlsx - Excel", app: "WINWORD")); // same title, other app
+        Assert.Equal(Keys(null, "https://Mijn.belastingdienst.nl/aanslagen/?id=1"), Keys(null, "https://mijn.belastingdienst.nl/aanslagen#top"));
+        Assert.Empty(Keys(LearningKeys.OtherBrowsing));
+        Assert.Empty(Keys("ab - Excel")); // too short to mean anything
+        Assert.All(Keys("IB 2025.xlsx", @"K:\x.xlsx"), k => Assert.Matches("^[0-9a-f]{64}$", k)); // only hashes
+    }
+
+    [Fact]
+    public void Learned_matches_grow_surer_with_bookings_and_cancel_out_when_shared()
+    {
+        var page = Act(ActivitySource.Browser, 0, 10, "Aanslagen - Mijn Belastingdienst", "https://mijn.belastingdienst.nl/aanslagen");
+        var (title, address) = (LearningKeys.For(page)[0], LearningKeys.For(page)[1]);
+        AttributionRules With(params (string Key, Guid Client, int Count)[] memory) => new([Jansen, Bakker], [],
+            new LearnedMatches(memory.GroupBy(m => m.Key).ToDictionary(g => g.Key, g => (IReadOnlyList<(Guid, int)>)[.. g.Select(m => (m.Client, m.Count))])));
+
+        var once = With((title, Jansen.Id, 1), (address, Jansen.Id, 1)).Attribute(page);
+        Assert.Equal((Jansen.Id, 0.65), Pick(once)); // title and address say the same thing: counted once
+        Assert.Equal("You booked this to Jansen B.V. before (1x)", once.Reasons.Single());
+
+        Assert.Equal(0.75, With((title, Jansen.Id, 2)).Attribute(page).Confidence);
+        Assert.Equal(0.8, With((title, Jansen.Id, 5)).Attribute(page).Confidence);
+        Assert.Equal(0.8, With((title, Jansen.Id, 3), (title, Bakker.Id, 1)).Attribute(page).Confidence); // 75%: still Jansen's
+        Assert.Null(With((title, Jansen.Id, 2), (title, Bakker.Id, 2)).Attribute(page).ClientId);          // booked to both: says nothing
+        Assert.Null(With((title, Guid.NewGuid(), 4)).Attribute(page).ClientId);                               // a client no longer active
+    }
+
     private static (Guid?, double) Pick(Attribution a) => (a.ClientId, a.Confidence);
 }

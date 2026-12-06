@@ -97,7 +97,7 @@ namespace BL.Retention
             new(firm.Name, firm.ActivityRetentionDays, RetentionLimits.MinDays, RetentionLimits.MaxDays, firm.BrowserDomains);
     }
 
-    public sealed record RetentionResult(DateTime Cutoff, int Activities, int Suggestions, int SuggestionsUnlinked);
+    public sealed record RetentionResult(DateTime Cutoff, int Activities, int Suggestions, int SuggestionsUnlinked, int Memories = 0);
 
     public interface IActivityRetentionService
     {
@@ -114,10 +114,14 @@ namespace BL.Retention
     /// Suggestions built from it go too, unless a time entry was made from them: those stay as
     /// the record of what was suggested, without their links to the deleted activity.
     /// Confirmed time entries are business records and are never touched here.
+    /// What the inbox learned from bookings (hashes only) is forgotten after a year without use.
     /// </summary>
     public sealed class ActivityRetentionService(MaentlDbContext db, ITenantProvider tenant) : IActivityRetentionService
     {
         public const string Actor = "system:retention";
+
+        /// <summary>A learned match nobody booked again for this long is forgotten.</summary>
+        public static readonly TimeSpan MemoryLifetime = TimeSpan.FromDays(365);
 
         public async Task<DateTime> CutoffAsync(DateTime now)
         {
@@ -149,7 +153,10 @@ namespace BL.Retention
                     .Where(s => s.StartedAt < cutoff && s.ActivityEventIds.Count > 0)
                     .ExecuteUpdateAsync(set => set.SetProperty(s => s.ActivityEventIds, new List<Guid>()));
 
-                if (activities + suggestions + unlinked > 0)
+                var memoryCutoff = now - MemoryLifetime;
+                var memories = await db.AttributionMemories.Where(m => m.LastSeenAt < memoryCutoff).ExecuteDeleteAsync();
+
+                if (activities + suggestions + unlinked + memories > 0)
                 {
                     // Counts only: what was deleted is gone, and the log must not keep a copy of it.
                     db.AuditEvents.Add(new AuditEvent
@@ -159,14 +166,14 @@ namespace BL.Retention
                         Action = "Deleted",
                         EntityType = nameof(ActivityEvent),
                         EntityId = "retention",
-                        After = JsonSerializer.Serialize(new { Cutoff = cutoff, Activities = activities, Suggestions = suggestions, SuggestionsUnlinked = unlinked }),
+                        After = JsonSerializer.Serialize(new { Cutoff = cutoff, Activities = activities, Suggestions = suggestions, SuggestionsUnlinked = unlinked, Memories = memories }),
                     });
                     await db.SaveChangesAsync();
                 }
 
                 await transaction.CommitAsync();
                 db.ChangeTracker.Clear();
-                return new RetentionResult(cutoff, activities, suggestions, unlinked);
+                return new RetentionResult(cutoff, activities, suggestions, unlinked, memories);
             });
         }
     }

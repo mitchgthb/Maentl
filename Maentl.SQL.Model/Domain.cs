@@ -218,6 +218,27 @@ namespace Maentl.SQL.Model
     }
 
     /// <summary>
+    /// What a user taught the inbox by booking time: "work with this (hashed) title or address was
+    /// for this client", with how often. Personal like activity, and only a SHA-256 hash of the title
+    /// or address is kept, never the text, so it can outlive the raw activity it came from.
+    /// </summary>
+    public class AttributionMemory : TenantEntityBase<Guid>
+    {
+        public Guid UserId { get; set; }
+
+        /// <summary>SHA-256 (hex) of the normalised title or address.</summary>
+        [Required, MaxLength(64)]
+        public string KeyHash { get; set; } = string.Empty;
+
+        public Guid ClientId { get; set; }
+
+        /// <summary>How many accepted suggestions taught this.</summary>
+        public int Count { get; set; }
+
+        public DateTime LastSeenAt { get; set; }
+    }
+
+    /// <summary>
     /// Confirmed work. Actual minutes record the truth and cannot change after confirmation
     /// (enforced in the service and by a database trigger); the charge is kept separately.
     /// </summary>

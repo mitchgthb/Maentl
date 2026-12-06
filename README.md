@@ -137,8 +137,18 @@ calls `POST /api/suggestions/build?day=…`; nothing is booked until the user co
    domain 0.75, name 0.7, client number or name in the title 0.6. Rules that agree add up; a second
    client that fits as well halves the confidence. The dossier is the client's only open one, else the
    one whose year and service are in the titles, else the nearest deadline.
+   **Learned** (`Learning.cs`): when the user books a suggestion to a dossier, the inbox remembers the
+   title (without the app name) and address (without query string) of what they spent 2+ minutes on,
+   for that user and client, as SHA-256 hashes only (`AttributionMemories`, tenant RLS). Next time the
+   same document or page counts as evidence: booked once 0.65, twice 0.75, three times or more 0.8,
+   with the reason "You booked this to … before". A key booked to several clients (under 75% for one)
+   says nothing, so generic portal pages cancel out. Memories unused for a year are deleted by the
+   retention job.
 3. **Planner** (`SuggestionPlanner.cs`): one suggestion per stretch of work for one client (breaks up
-   to 5 minutes joined, never counted); a glance elsewhere under 2 minutes stays with the client. Work
+   to 5 minutes joined, never counted); a glance elsewhere under 2 minutes stays with the client.
+   Business-site browsing (pages the extension recorded in detail) of up to 15 minutes between work
+   for the same client goes to that client as a guess (0.45, "Business site between work for …"); a
+   suggestion with such a guess in it scores at most 0.7, so it is never confirmed in bulk. Work
    without a client is suggested too, so the user can book it. Hourly dossiers get time × rate;
    a standard fee belongs to the task, not to each stretch.
 

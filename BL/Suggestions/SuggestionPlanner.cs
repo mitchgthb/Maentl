@@ -42,6 +42,8 @@ namespace BL.Suggestions
                     attributed[i] = (segment, before with { Confidence = 0, Reasons = [] });
             }
 
+            BetweenSameClient(attributed, rules);
+
             var groups = new List<List<(TimelineSegment Segment, Attribution Attribution)>>();
             foreach (var item in attributed)
             {
@@ -80,6 +82,15 @@ namespace BL.Suggestions
                     .OrderByDescending(g => g.Attribution.Confidence).ThenByDescending(g => g.Segment.Minutes)
                     .SelectMany(g => g.Attribution.Reasons).Distinct().Take(3).ToList();
 
+                // A stretch that leans on a guess from context is never "sure": it must not be confirmed in bulk,
+                // and it always says so.
+                var guess = group.Select(g => g.Attribution.Reasons).FirstOrDefault(r => r is [var only] && only.StartsWith(ContextReason, StringComparison.Ordinal));
+                if (guess is not null)
+                {
+                    confidence = Math.Min(confidence, ContextCap);
+                    if (!reasons.Contains(guess[0])) reasons = [.. reasons.Take(2), guess[0]];
+                }
+
                 var (dossier, certainty, dossierReason) = rules.PickDossier(clientId.Value, group.Select(g => g.Segment.Activity));
                 if (dossierReason is not null) reasons.Add(dossierReason);
 
@@ -87,6 +98,48 @@ namespace BL.Suggestions
                     Math.Round(confidence * certainty, 2), Limit(string.Join("; ", reasons))));
             }
             return planned;
+        }
+
+        /// <summary>Business-site browsing between work for one client counts for that client, up to this long.</summary>
+        public static readonly TimeSpan ContextLimit = TimeSpan.FromMinutes(15);
+
+        /// <summary>Low on purpose: a guess from context, shown as "check this" so the user looks at it.</summary>
+        public const double ContextConfidence = 0.45;
+
+        /// <summary>The most a stretch with a context guess in it can score: below the inbox's "sure" (0.8).</summary>
+        public const double ContextCap = 0.7;
+
+        private const string ContextReason = "Business site between work for ";
+
+        /// <summary>
+        /// Portal pages (Belastingdienst, KvK, Exact...) rarely say which client they are about. When such
+        /// browsing sits between two stretches of work for the same client, with no break longer than the
+        /// merge gap, it was most likely for that client. Only business sites the extension recorded in
+        /// detail qualify; "Other browsing" and desktop windows never get a client this way.
+        /// </summary>
+        private static void BetweenSameClient(List<(TimelineSegment Segment, Attribution Attribution)> attributed, AttributionRules rules)
+        {
+            static bool Candidate((TimelineSegment Segment, Attribution Attribution) x) =>
+                x.Attribution.ClientId is null && x.Segment.Activity.Source == Enums.ActivitySource.Browser && x.Segment.Activity.Reference is not null;
+
+            for (var i = 0; i < attributed.Count; i++)
+            {
+                if (!Candidate(attributed[i])) continue;
+                var end = i;
+                while (end + 1 < attributed.Count && Candidate(attributed[end + 1])
+                       && attributed[end + 1].Segment.Start - attributed[end].Segment.End <= MergeGap) end++;
+
+                if (i > 0 && end + 1 < attributed.Count
+                    && attributed[i - 1].Attribution.ClientId is { } client && attributed[end + 1].Attribution.ClientId == client
+                    && attributed[i].Segment.Start - attributed[i - 1].Segment.End <= MergeGap
+                    && attributed[end + 1].Segment.Start - attributed[end].Segment.End <= MergeGap
+                    && attributed[end].Segment.End - attributed[i].Segment.Start <= ContextLimit)
+                {
+                    var context = new Attribution(client, ContextConfidence, [ContextReason + rules.ClientName(client)]);
+                    for (var j = i; j <= end; j++) attributed[j] = (attributed[j].Segment, context);
+                }
+                i = end;
+            }
         }
 
         /// <summary>"Excel 25m, Chrome 10m (other browsing)": what the time was spent in.</summary>

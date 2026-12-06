@@ -46,10 +46,15 @@ namespace BL.Suggestions
         private readonly IReadOnlyList<ClientFacts> _clients;
         private readonly Dictionary<string, List<ClientFacts>> _byNumber, _byKvk, _byVat, _byContact, _byDomain, _byName;
         private readonly ILookup<Guid, DossierFacts> _dossiers;
+        private readonly LearnedMatches _learned;
+        private readonly HashSet<Guid> _clientIds;
 
-        public AttributionRules(IEnumerable<ClientFacts> clients, IEnumerable<DossierFacts> openDossiers)
+        /// <param name="learned">What this user booked before; nothing when left out.</param>
+        public AttributionRules(IEnumerable<ClientFacts> clients, IEnumerable<DossierFacts> openDossiers, LearnedMatches? learned = null)
         {
             _clients = clients.ToList();
+            _clientIds = _clients.Select(c => c.Id).ToHashSet();
+            _learned = learned ?? LearnedMatches.None;
             _byNumber = Index(c => [c.Number]);
             _byKvk = Index(c => c.Kvk is null ? [] : [c.Kvk]);
             _byVat = Index(c => c.Vat is null ? [] : [c.Vat]);
@@ -112,6 +117,11 @@ namespace BL.Suggestions
                         evidence.Add(new Evidence(c.Id, NameInTitle, $"Name \"{c.Name}\" in the title"));
                 }
             }
+
+            // What the user booked this title or address to before (only for clients that are still active).
+            foreach (var (clientId, confidence, count) in _learned.For(activity))
+                if (_clientIds.Contains(clientId))
+                    evidence.Add(new Evidence(clientId, confidence, $"You booked this to {ClientName(clientId)} before ({count}x)"));
 
             return Decide(evidence);
         }
