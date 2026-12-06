@@ -166,5 +166,40 @@ public sealed class DocumentReaderTests : IDisposable
         Assert.Contains("domain:jansen.nl", scan.Signals);
     }
 
+    [Fact]
+    public void Office_recent_file_entries_give_the_path_and_when_it_was_opened()
+    {
+        var parsed = OfficeRecentFiles.Parse(@"[F00000000][T01DD858DB0FD34D0][O00000000]*C:\Klanten\1001 Jansen\Jaarrekening 2025.docx");
+        Assert.Equal(@"C:\Klanten\1001 Jansen\Jaarrekening 2025.docx", parsed!.Value.Path);
+        Assert.Equal(DateTime.FromFileTimeUtc(0x01DD858DB0FD34D0), parsed.Value.OpenedAt);
+
+        Assert.Equal(@"\\server\klanten\x.xlsx", OfficeRecentFiles.Parse(@"[F00000000][T01DD858DB0FD34D0]*\\server\klanten\x.xlsx")!.Value.Path);
+        Assert.Null(OfficeRecentFiles.Parse("[F00000000][T01DD858DB0FD34D0]*https://contoso.sharepoint.com/x.docx")); // cloud: no file
+        Assert.Null(OfficeRecentFiles.Parse("no star"));
+        Assert.Null(OfficeRecentFiles.Parse(null));
+    }
+
+    [Fact]
+    public void Scanner_finds_the_document_through_Office_when_Windows_recent_items_are_off()
+    {
+        var emptyRecent = Directory.CreateDirectory(Path.Combine(_folder, "Recent-off")).FullName;
+        var clientFolder = Directory.CreateDirectory(Path.Combine(_folder, "Klanten", "1002 Bakkerij De Vries VOF")).FullName;
+        var document = Path.Combine(clientFolder, "Btw 2026.docx");
+        File.WriteAllBytes(document, Samples.Docx("Btw-aangifte", "KvK 23456789"));
+        var older = Path.Combine(_folder, "Btw 2026.docx"); // same name elsewhere, opened earlier
+
+        var office = new OfficeRecentFiles(() =>
+        [
+            $"[F00000000][T01DD000000000000][O00000000]*{older}",
+            $"[F00000000][T01DD858DB0FD34D0][O00000000]*{document}",
+        ]);
+        var scanner = new DocumentScanner(new DocumentLocators(new RecentDocuments(emptyRecent), office), new CaptureOptions());
+        var scan = scanner.Scan("Btw 2026 - Word", CancellationToken.None); // Word hides the extension
+
+        Assert.Equal(document, scan.Path); // the most recently opened one
+        Assert.Contains("client:1002", scan.Signals);
+        Assert.Contains("kvk:23456789", scan.Signals);
+    }
+
     public void Dispose() => Directory.Delete(_folder, recursive: true);
 }

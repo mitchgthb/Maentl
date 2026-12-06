@@ -11,7 +11,7 @@ namespace TaxFlow.Desktop.Core.Documents
     /// pages. Results are cached per file version, so a document is read once, not every time the
     /// user switches back to it. The text itself is dropped as soon as the signals are found.
     /// </summary>
-    public sealed class DocumentScanner(RecentDocuments recent, CaptureOptions options)
+    public sealed class DocumentScanner(IDocumentLocator documents, CaptureOptions options)
     {
         private readonly ConcurrentDictionary<(string Path, DateTime Written), IReadOnlyList<string>> _cache = new();
 
@@ -23,7 +23,7 @@ namespace TaxFlow.Desktop.Core.Documents
             signals.AddRange(SignalExtractor.FromPath(title?.Split(" - ")[0]));
 
             var name = TitleParser.DocumentName(title);
-            var path = name is null ? null : recent.Find(name);
+            var path = name is null ? null : documents.Find(name);
             if (path is null) return new DocumentScan(null, signals);
 
             signals.AddRange(SignalExtractor.FromPath(path));

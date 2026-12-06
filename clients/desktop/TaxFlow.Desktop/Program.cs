@@ -42,9 +42,13 @@ namespace TaxFlow.Desktop
             { Timeout = TimeSpan.FromSeconds(30) }));
             builder.Services.AddSingleton<SyncEngine>();
             builder.Services.AddSingleton<ForegroundSampler>();
-            builder.Services.AddSingleton(_ => new RecentDocuments(recentFolder));
+            // Where an open document's full path is found: Windows' recent items, then Office's own
+            // recent files (still there when a firm turns Windows' list off).
+            builder.Services.AddSingleton<IDocumentLocator>(_ => new DocumentLocators(
+                new RecentDocuments(recentFolder),
+                new OfficeRecentFiles(OfficeRegistry.RecentFileEntries)));
             builder.Services.AddSingleton(sp => new DocumentScanner(
-                sp.GetRequiredService<RecentDocuments>(),
+                sp.GetRequiredService<IDocumentLocator>(),
                 sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<CaptureOptions>>().Value));
 
             builder.Services.AddSingleton<SyncService>();

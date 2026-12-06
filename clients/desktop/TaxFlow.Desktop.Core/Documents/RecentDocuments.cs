@@ -5,11 +5,8 @@ namespace TaxFlow.Desktop.Core.Documents
     /// for recently opened files (%APPDATA%\Microsoft\Windows\Recent\"name.ext.lnk"). Office and
     /// Explorer add files there; no hooks or COM automation are needed.
     /// </summary>
-    public sealed class RecentDocuments(string recentFolder, TimeProvider? clock = null)
+    public sealed class RecentDocuments(string recentFolder, TimeProvider? clock = null) : IDocumentLocator
     {
-        private static readonly string[] DocumentExtensions =
-            [".docx", ".docm", ".doc", ".xlsx", ".xlsm", ".xls", ".pptx", ".pdf", ".txt", ".csv", ".eml", ".msg", ".rtf", ".odt", ".ods"];
-
         private readonly TimeProvider _clock = clock ?? TimeProvider.System;
         private readonly Lock _gate = new();
         private Dictionary<string, FileInfo>? _index;
@@ -21,10 +18,7 @@ namespace TaxFlow.Desktop.Core.Documents
             if (string.IsNullOrWhiteSpace(documentName) || !Directory.Exists(recentFolder)) return null;
             var index = Index();
 
-            // "Jansen IB 2025.xlsx" exactly, or "Jansen IB 2025" when the title hides the extension.
-            var candidates = Path.HasExtension(documentName) && DocumentExtensions.Contains(Path.GetExtension(documentName), StringComparer.OrdinalIgnoreCase)
-                ? [documentName]
-                : DocumentExtensions.Select(ext => documentName + ext);
+            var candidates = DocumentNames.Candidates(documentName);
 
             var shortcut = candidates
                 .Select(name => index.GetValueOrDefault(name))
