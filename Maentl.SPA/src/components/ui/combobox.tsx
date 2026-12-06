@@ -177,9 +177,10 @@ export const Combobox: React.FC<ComboboxProps> = ({
           id={listId}
           role="listbox"
           aria-label={ariaLabel}
-          className="absolute z-50 mt-1 max-h-72 w-full overflow-auto rounded-md border bg-background py-1 text-sm shadow-md"
-          // Keep focus in the input while clicking in the list.
+          className="absolute z-50 mt-1 max-h-72 w-full overflow-auto rounded-md border bg-popover py-1 text-sm text-popover-foreground shadow-lg"
+          // Keep focus in the input while clicking in the list, and keep clicks on headings from reaching the label.
           onMouseDown={(e) => e.preventDefault()}
+          onClick={(e) => e.preventDefault()}
         >
           {shown.map((option, i) => {
             const heading = option.group !== undefined && option.group !== shown[i - 1]?.group ? option.group : null
@@ -196,11 +197,15 @@ export const Combobox: React.FC<ComboboxProps> = ({
                   aria-selected={option.value === value}
                   className={cn(
                     "cursor-pointer px-3 py-1.5",
-                    i === active && "bg-accent text-accent-foreground",
+                    i === active && "bg-secondary text-secondary-foreground",
                     option.value === value && "font-medium",
                   )}
                   onMouseEnter={() => setActive(i)}
-                  onClick={() => pick(option)}
+                  onClick={(e) => {
+                    // The field around the picker is a <label>: without this its click would reach the input and reopen the list.
+                    e.preventDefault()
+                    pick(option)
+                  }}
                 >
                   {option.hint && <span className="mr-2 font-mono text-muted-foreground">{option.hint}</span>}
                   {option.label}
