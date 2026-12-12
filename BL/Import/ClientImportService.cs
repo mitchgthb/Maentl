@@ -65,6 +65,9 @@ namespace BL.Import
         [GeneratedRegex(TextPatterns.Line)]
         private static partial Regex LineRegex();
 
+        private static bool IsName(string text) =>
+            text.Length <= 200 && LineRegex().IsMatch(text) && !text.Any(NoHiddenCharactersAttribute.IsHidden);
+
         [GeneratedRegex(TextPatterns.Email)]
         private static partial Regex EmailRegex();
 
@@ -188,7 +191,7 @@ namespace BL.Import
                 var name = Cell(row, Field.Name);
                 if (draft.Name is null)
                 {
-                    if (string.IsNullOrWhiteSpace(name) || name.Length > 200 || !LineRegex().IsMatch(name))
+                    if (string.IsNullOrWhiteSpace(name) || !IsName(name))
                     {
                         draft.HasError = true;
                         draft.Messages.Add("Name is missing, longer than 200 characters or contains characters that are not allowed.");
@@ -233,7 +236,7 @@ namespace BL.Import
                     draft.Messages.Add($"Phone \"{contactPhone}\" is not valid and was skipped.");
                     contactPhone = string.Empty;
                 }
-                if (!string.IsNullOrWhiteSpace(contactName) && (contactName.Length > 200 || !LineRegex().IsMatch(contactName)))
+                if (!string.IsNullOrWhiteSpace(contactName) && !IsName(contactName))
                 {
                     draft.Messages.Add("A contact name was too long or contained characters that are not allowed and was skipped.");
                     contactName = string.Empty;

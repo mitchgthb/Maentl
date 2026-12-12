@@ -12,6 +12,8 @@ const Header: React.FC = () => {
   const signOut = async () => {
     try {
       await logout()
+    } catch {
+      // The session had already ended: signed out either way. refresh() asks the server.
     } finally {
       await refresh()
       navigate("/login", { replace: true })

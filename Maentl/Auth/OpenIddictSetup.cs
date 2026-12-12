@@ -228,12 +228,13 @@ namespace Maentl.Auth
 
             // Tokens are only issued after a password + MFA sign-in.
             identity.SetClaim(AppClaims.AuthMethod, AppClaims.Mfa);
+            identity.SetClaim(AppClaims.SessionHash, SessionGuard.Hash(user.SecurityStamp!));
             identity.SetScopes(requestedScopes.Intersect([ApiScope, Scopes.OfflineAccess]));
             identity.SetDestinations(claim => claim.Type switch
             {
                 "AspNet.Identity.SecurityStamp" => [], // kept inside the refresh token only
                 Claims.Subject or Claims.Name or Claims.Email
-                    or AppClaims.TenantId or AppClaims.DisplayName or AppClaims.AuthMethod => [Destinations.AccessToken],
+                    or AppClaims.TenantId or AppClaims.DisplayName or AppClaims.AuthMethod or AppClaims.SessionHash => [Destinations.AccessToken],
                 _ => [],
             });
             return principal;

@@ -25,6 +25,9 @@ namespace Maentl.Auth
         /// <summary>Set only in device tokens (desktop app, extension).</summary>
         public const string DeviceId = "device_id";
         public const string DeviceKind = "device_kind";
+
+        /// <summary>Set only in user access tokens: a hash of the security stamp, so ending the sessions ends them too.</summary>
+        public const string SessionHash = "session_hash";
     }
 
     public static class Policies
@@ -227,6 +230,13 @@ namespace Maentl.Auth
                         await ctx.HttpContext.SignOutAsync(IdentityConstants.ApplicationScheme);
                         return;
                     }
+                    // On every request, so nobody keeps a session that was ended a moment ago.
+                    if (ctx.Principal is null || !await ctx.HttpContext.RequestServices.GetRequiredService<SessionGuard>().IsCurrentAsync(ctx.Principal))
+                    {
+                        ctx.RejectPrincipal();
+                        await ctx.HttpContext.SignOutAsync(IdentityConstants.ApplicationScheme);
+                        return;
+                    }
                     await validateStamp(ctx);
                 };
             });
@@ -241,7 +251,8 @@ namespace Maentl.Auth
                 o.ExpireTimeSpan = TimeSpan.FromMinutes(5);
             });
 
-            // Password change, deactivation or "sign out everywhere" ends sessions within 5 minutes.
+            // Whether a session still counts is checked on every request (SessionGuard). This only
+            // refreshes the name and address in the cookie now and then.
             services.Configure<SecurityStampValidatorOptions>(o =>
             {
                 o.ValidationInterval = TimeSpan.FromMinutes(5);
@@ -293,6 +304,7 @@ namespace Maentl.Auth
                     .RequireAuthenticatedUser()
                     .RequireClaim(AppClaims.TenantId)
                     .AddRequirements(new IngestRequirement()));
+            services.AddScoped<SessionGuard>();
             services.AddScoped<BL.Access.IAccessService, BL.Access.AccessService>();
             services.AddScoped<IAuthorizationHandler, PermissionHandler>();
             services.AddScoped<IAuthorizationHandler, IngestRequirementHandler>();

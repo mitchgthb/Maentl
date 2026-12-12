@@ -20,12 +20,14 @@ namespace BL.Services
         private readonly MaentlDbContext _db;
         private readonly UserManager<AppUser> _userManager;
         private readonly ITenantProvider _tenant;
+        private readonly ILiveSessions _live;
 
-        public UserService(MaentlDbContext db, UserManager<AppUser> userManager, ITenantProvider tenant)
+        public UserService(MaentlDbContext db, UserManager<AppUser> userManager, ITenantProvider tenant, ILiveSessions live)
         {
             _db = db;
             _userManager = userManager;
             _tenant = tenant;
+            _live = live;
         }
 
         private Guid TenantId => _tenant.TenantId ?? throw new InvalidOperationException("No tenant for this request.");
@@ -69,7 +71,8 @@ namespace BL.Services
                             lead.IsLead = false;
                 }
                 AddAudit("Updated", existing, before, AuditState(existing));
-                ThrowOnError(await _userManager.UpdateAsync(existing));
+                if (changesRoles) await SaveAndEndSessionsAsync(existing);
+                else ThrowOnError(await _userManager.UpdateAsync(existing));
                 return ToResponse(existing);
             }
 
@@ -100,19 +103,27 @@ namespace BL.Services
             var before = AuditState(user);
             user.IsActive = false;
             AddAudit("Updated", user, before, AuditState(user));
-            ThrowOnError(await _userManager.UpdateAsync(user));
 
-            // Their desktop apps and extensions stop at their next request.
+            // Their desktop apps and extensions stop at their next request, and an open pairing code is void.
             var now = DateTime.UtcNow;
             foreach (var device in await _db.Devices.Where(d => d.UserId == user.Id && d.RevokedAt == null).ToListAsync())
             {
                 device.RevokedAt = now;
                 device.RevokedBy = _tenant.UserEmail;
             }
-            await _db.SaveChangesAsync();
-            // Every request checks IsActive, so access stops at once; a new stamp also ends the sessions themselves.
-            ThrowOnError(await _userManager.UpdateSecurityStampAsync(user));
+            _db.DeviceEnrolmentCodes.RemoveRange(await _db.DeviceEnrolmentCodes.Where(c => c.UserId == user.Id).ToListAsync());
+            await SaveAndEndSessionsAsync(user);
             return true;
+        }
+
+        /// <summary>
+        /// Saves everything changed so far together with a new security stamp, in one transaction: the
+        /// change never counts while the old sessions still do. Every request checks the stamp.
+        /// </summary>
+        private async Task SaveAndEndSessionsAsync(AppUser user)
+        {
+            ThrowOnError(await _userManager.UpdateSecurityStampAsync(user));
+            _live.End(user.Id);
         }
 
         private static string AuditState(AppUser u) =>

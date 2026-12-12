@@ -34,7 +34,7 @@ namespace BL.Work
 
         // kind:value, e.g. "client:1043", "kvk:12345678", "domain:jansen.nl". No RSIN: it cannot be told apart from a BSN.
         private static readonly System.Text.RegularExpressions.Regex SignalFormat =
-            new(@"^(client|kvk|vat|domain|email|name|dossier):\S.{0,119}$", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+            new(@"^(client|kvk|vat|domain|email|name|dossier):[^\s\x00-\x1F\x7F][^\x00-\x1F\x7F]{0,119}$", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
         public async Task<ActivityBatchResult> IngestAsync(ActivityBatchRequest request, Guid? deviceId, IReadOnlySet<ActivitySource>? allowedSources = null)
         {
@@ -82,10 +82,10 @@ namespace BL.Work
                     Source = a.Source,
                     StartedAt = a.StartedAt,
                     EndedAt = a.EndedAt,
-                    App = a.App,
+                    App = OneLine(a.App),
                     // Clients strip BSNs before sending; this is the second line of defence.
-                    Title = Clients.ClientRules.RedactBsns(a.Title),
-                    Reference = Clients.ClientRules.RedactBsns(a.Reference),
+                    Title = Clients.ClientRules.RedactBsns(OneLine(a.Title)),
+                    Reference = Clients.ClientRules.RedactBsns(OneLine(a.Reference)),
                     ContentHash = a.ContentHash,
                     Signals = a.Signals?.Distinct().ToList() ?? [],
                 });
@@ -94,6 +94,10 @@ namespace BL.Work
             await db.SaveChangesAsync();
             return new ActivityBatchResult(accepted, duplicates, expired);
         }
+
+        // Window titles come from any program: control characters become spaces instead of refusing the whole batch.
+        private static string? OneLine(string? text) =>
+            text is null || !text.Any(char.IsControl) ? text : new string(text.Select(c => char.IsControl(c) ? ' ' : c).ToArray());
 
         public async Task<IReadOnlyList<ActivityResponse>> ListMineAsync(DateTime from, DateTime to)
         {

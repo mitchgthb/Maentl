@@ -79,6 +79,8 @@ builder.Services.AddSingleton<IEffortService, EffortService>();
 // Live updates to the web app (the inbox refreshes when new activity arrives), per firm and per user
 builder.Services.AddSignalR();
 builder.Services.AddSingleton<WorkNotifier>();
+builder.Services.AddSingleton<LiveSessions>();
+builder.Services.AddSingleton<BL.Access.ILiveSessions>(sp => sp.GetRequiredService<LiveSessions>());
 
 // Errors: business rules and database refusals become problem responses, never stack traces.
 builder.Services.AddProblemDetails();
@@ -123,18 +125,19 @@ else
     await OpenIddictSetup.RegisterClientsAsync(scope.ServiceProvider, app.Configuration);
 }
 
-// Order matters: errors, CORS, CSRF check, rate limits, authentication, authorization, endpoints.
+// Order matters: errors, CORS, CSRF check, rate limits, authentication, ended sessions, authorization, endpoints.
 app.UseExceptionHandler();
 app.UseCors();
 app.UseMiddleware<CsrfHeaderMiddleware>();
 app.UseRateLimiter();
 app.UseAuthentication();
+app.UseMiddleware<UserTokenMiddleware>();
 app.UseAuthorization();
 
 app.MapBffEndpoints();
 app.MapOpenIddictEndpoints();
 app.MapControllers();
-// The connection ends when the session it was opened with expires; it cannot outlive a sign-out timeout.
+// The connection ends when the session it was opened with expires, and at once when that session is ended (LiveSessions).
 app.MapHub<WorkObserverHub>("/hubs/work", o => o.CloseOnAuthenticationExpiration = true);
 
 app.Run();

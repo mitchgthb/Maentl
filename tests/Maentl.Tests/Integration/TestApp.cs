@@ -156,11 +156,13 @@ public sealed class TestApp : IAsyncLifetime
     }
 
     /// <summary>One more person in firm A with MFA on, for tests that need a bigger firm.</summary>
-    public async Task<Guid> AddUserAsync(string email, params UserRole[] roles)
+    public Task<Guid> AddUserAsync(string email, params UserRole[] roles) => AddUserAsync(email, mfa: true, roles);
+
+    public async Task<Guid> AddUserAsync(string email, bool mfa, params UserRole[] roles)
     {
         using var scope = Factory.Services.CreateScope();
         var users = scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
-        await CreateUserAsync(users, email, [.. roles], FirmA, mfa: true);
+        await CreateUserAsync(users, email, [.. roles], FirmA, mfa);
         return (await users.FindByEmailAsync(email))!.Id;
     }
 

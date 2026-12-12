@@ -110,13 +110,14 @@ namespace BL.Retention
 
     /// <summary>
     /// Deletes raw captured activity once the firm's retention period has passed, within the
-    /// current tenant (row-level security applies; the worker acts as each firm in turn).
+    /// current tenant. Activity is readable only to the person it belongs to, also for this job: it
+    /// works as each person of the firm in turn, so the database needs no exception for it.
     /// Suggestions built from it go too, unless a time entry was made from them: those stay as
     /// the record of what was suggested, without their links to the deleted activity.
     /// Confirmed time entries are business records and are never touched here.
     /// What the inbox learned from bookings (hashes only) is forgotten after a year without use.
     /// </summary>
-    public sealed class ActivityRetentionService(MaentlDbContext db, ITenantProvider tenant) : IActivityRetentionService
+    public sealed class ActivityRetentionService(MaentlDbContext db, ITenantProvider tenant, ITenantOverride runAs) : IActivityRetentionService
     {
         public const string Actor = "system:retention";
 
@@ -136,9 +137,51 @@ namespace BL.Retention
             var tenantId = tenant.TenantId ?? throw new InvalidOperationException("No tenant.");
             var cutoff = await CutoffAsync(now);
 
+            // Everyone, also who left: their activity must go as well.
+            var people = await db.Users.AsNoTracking().Where(u => u.TenantId == tenantId).Select(u => u.Id).ToListAsync();
+
+            var total = new RetentionResult(cutoff, 0, 0, 0);
+            var failures = new List<Exception>();
+            foreach (var person in people)
+            {
+                runAs.ActAs(tenantId, person, Actor);
+                try
+                {
+                    var done = await PurgePersonAsync(now, cutoff);
+                    total = new RetentionResult(cutoff, total.Activities + done.Activities, total.Suggestions + done.Suggestions,
+                        total.SuggestionsUnlinked + done.SuggestionsUnlinked, total.Memories + done.Memories);
+                }
+                catch (Exception e)
+                {
+                    failures.Add(e); // the others still get theirs deleted on time
+                }
+            }
+            runAs.ActAs(tenantId, null, Actor);
+
+            if (total.Activities + total.Suggestions + total.SuggestionsUnlinked + total.Memories > 0)
+            {
+                // Firm totals only: not what was deleted, and not whose it was.
+                db.AuditEvents.Add(new AuditEvent
+                {
+                    TenantId = tenantId,
+                    ActorEmail = Actor,
+                    Action = "Deleted",
+                    EntityType = nameof(ActivityEvent),
+                    EntityId = "retention",
+                    After = JsonSerializer.Serialize(new { Cutoff = cutoff, total.Activities, total.Suggestions, total.SuggestionsUnlinked, total.Memories }),
+                });
+                await db.SaveChangesAsync();
+            }
+            db.ChangeTracker.Clear();
+            return failures.Count == 0 ? total : throw new AggregateException("Retention failed for part of the firm.", failures);
+        }
+
+        /// <summary>One person's rows in one transaction. Row-level security limits every statement to them.</summary>
+        private Task<RetentionResult> PurgePersonAsync(DateTime now, DateTime cutoff)
+        {
             // Retries on connection failures re-run the whole unit, so it is one transaction inside the strategy.
             var strategy = db.Database.CreateExecutionStrategy();
-            return await strategy.ExecuteAsync(async () =>
+            return strategy.ExecuteAsync(async () =>
             {
                 await using var transaction = await db.Database.BeginTransactionAsync();
 
@@ -156,23 +199,7 @@ namespace BL.Retention
                 var memoryCutoff = now - MemoryLifetime;
                 var memories = await db.AttributionMemories.Where(m => m.LastSeenAt < memoryCutoff).ExecuteDeleteAsync();
 
-                if (activities + suggestions + unlinked + memories > 0)
-                {
-                    // Counts only: what was deleted is gone, and the log must not keep a copy of it.
-                    db.AuditEvents.Add(new AuditEvent
-                    {
-                        TenantId = tenantId,
-                        ActorEmail = Actor,
-                        Action = "Deleted",
-                        EntityType = nameof(ActivityEvent),
-                        EntityId = "retention",
-                        After = JsonSerializer.Serialize(new { Cutoff = cutoff, Activities = activities, Suggestions = suggestions, SuggestionsUnlinked = unlinked, Memories = memories }),
-                    });
-                    await db.SaveChangesAsync();
-                }
-
                 await transaction.CommitAsync();
-                db.ChangeTracker.Clear();
                 return new RetentionResult(cutoff, activities, suggestions, unlinked, memories);
             });
         }

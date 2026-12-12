@@ -94,7 +94,8 @@ namespace Maentl.Auth
             return Results.NoContent();
         }
 
-        private static async Task<IResult> MfaSetupAsync(HttpContext http, UserManager<AppUser> users, UrlEncoder urlEncoder)
+        private static async Task<IResult> MfaSetupAsync(
+            HttpContext http, UserManager<AppUser> users, SignInManager<AppUser> signIn, UrlEncoder urlEncoder)
         {
             var user = await users.GetUserAsync(http.User);
             if (user is null) return Results.Unauthorized();
@@ -104,7 +105,9 @@ namespace Maentl.Auth
             var key = await users.GetAuthenticatorKeyAsync(user);
             if (string.IsNullOrEmpty(key))
             {
+                // A new key ends all sessions of this person; this one goes on.
                 await users.ResetAuthenticatorKeyAsync(user);
+                await signIn.RefreshSignInAsync(user);
                 key = await users.GetAuthenticatorKeyAsync(user);
             }
 

@@ -1,4 +1,5 @@
-﻿using Enums;
+﻿using System.Collections.Concurrent;
+using Enums;
 using Maentl.Auth;
 using Microsoft.AspNetCore.SignalR;
 
@@ -11,7 +12,7 @@ namespace Maentl.Hubs
     /// Requires a signed-in, MFA-verified user who does work; device tokens are refused.
     /// </summary>
     [RequirePermission(Permission.OwnWork)]
-    public class WorkObserverHub : Hub
+    public class WorkObserverHub(LiveSessions live, SessionGuard guard) : Hub
     {
         public static string TenantGroup(Guid tenantId) => $"tenant:{tenantId}";
 
@@ -28,9 +29,38 @@ namespace Maentl.Hubs
                 return;
             }
 
+            // Register first, then check once more: a session ended in between is caught either way.
+            live.Add(user.GetUserId(), Context);
+            if (!await guard.IsCurrentAsync(user))
+            {
+                Context.Abort();
+                return;
+            }
+
             await Groups.AddToGroupAsync(Context.ConnectionId, TenantGroup(tenantId.Value));
             await Groups.AddToGroupAsync(Context.ConnectionId, UserGroup(tenantId.Value, user.GetUserId()));
             await base.OnConnectedAsync();
+        }
+
+        public override Task OnDisconnectedAsync(Exception? exception)
+        {
+            live.Remove(Context);
+            return base.OnDisconnectedAsync(exception);
+        }
+    }
+
+    /// <summary>The open hub connections per person, so that ending someone's sessions closes them too. Per API instance.</summary>
+    public sealed class LiveSessions : BL.Access.ILiveSessions
+    {
+        private readonly ConcurrentDictionary<string, (Guid UserId, HubCallerContext Connection)> _open = new();
+
+        public void Add(Guid userId, HubCallerContext connection) => _open[connection.ConnectionId] = (userId, connection);
+
+        public void Remove(HubCallerContext connection) => _open.TryRemove(connection.ConnectionId, out _);
+
+        public void End(Guid userId)
+        {
+            foreach (var (_, connection) in _open.Values.Where(o => o.UserId == userId)) connection.Abort();
         }
     }
 

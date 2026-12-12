@@ -1,0 +1,300 @@
+using BL.Access;
+using DTO;
+using Enums;
+using Maentl.SQL.Model;
+using Maentl.SQL.Repository;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
+
+namespace Maentl.Tests.Integration;
+
+/// <summary>
+/// What the database refuses by itself. These tests skip the API and send SQL as the API's own
+/// restricted role, as a bug or an injection in the API would: whose rows it can reach, and which
+/// values it can store.
+/// </summary>
+public sealed class DatabaseRulesTests(TestApp app) : IClassFixture<TestApp>
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private Task<Guid> IdAsync(string email) => app.ScalarAsync<Guid>($"""SELECT "Id" FROM "AspNetUsers" WHERE "Email" = '{email}'""");
+
+    /// <summary>A connection of the API's role, working for this person (or for nobody).</summary>
+    private async Task<NpgsqlConnection> AsAsync(Guid? user, Guid? firm = null)
+    {
+        var conn = new NpgsqlConnection(app.AppConnection);
+        await conn.OpenAsync(Ct);
+        await using var set = new NpgsqlCommand("SELECT set_config('app.tenant_id', @t, false), set_config('app.user_id', @u, false)", conn);
+        set.Parameters.AddWithValue("t", (firm ?? TestApp.FirmA).ToString());
+        set.Parameters.AddWithValue("u", user?.ToString() ?? "");
+        await set.ExecuteNonQueryAsync(Ct);
+        return conn;
+    }
+
+    private static async Task<int> RunAsync(NpgsqlConnection conn, string sql)
+    {
+        await using var cmd = new NpgsqlCommand(sql, conn);
+        return await cmd.ExecuteNonQueryAsync(Ct);
+    }
+
+    private static async Task<long> CountAsync(NpgsqlConnection conn, string from)
+    {
+        await using var cmd = new NpgsqlCommand("SELECT count(*) FROM " + from, conn);
+        return (long)(await cmd.ExecuteScalarAsync(Ct))!;
+    }
+
+    private static async Task RefusedAsync(string state, NpgsqlConnection conn, string sql) =>
+        Assert.Equal(state, (await Assert.ThrowsAsync<PostgresException>(() => RunAsync(conn, sql))).SqlState);
+
+    private static string InsertActivity(Guid id, Guid user) => $"""
+        INSERT INTO "ActivityEvents" ("Id", "TenantId", "UserId", "Source", "StartedAt", "EndedAt", "Title", "CreatedAt", "CreatedBy")
+        VALUES ('{id}', '{TestApp.FirmA}', '{user}', 0, now() - interval '1 hour', now(), 'Private', now(), 'test')
+        """;
+
+    private static string InsertSuggestion(Guid id, Guid user) => $"""
+        INSERT INTO "Suggestions" ("Id", "TenantId", "UserId", "StartedAt", "EndedAt", "Minutes", "ActivityEventIds", "Confidence", "Reason", "Status", "CreatedAt", "CreatedBy")
+        VALUES ('{id}', '{TestApp.FirmA}', '{user}', now() - interval '1 hour', now(), 60, ARRAY[]::uuid[], 0.5, 'test', 0, now(), 'test')
+        """;
+
+    private string InsertMemory(Guid id, Guid user) => $"""
+        INSERT INTO "AttributionMemories" ("Id", "TenantId", "UserId", "KeyHash", "ClientId", "Count", "LastSeenAt", "CreatedAt", "CreatedBy")
+        VALUES ('{id}', '{TestApp.FirmA}', '{user}', '{id:N}{id:N}', '{app.ClientAId}', 1, now(), now(), 'test')
+        """;
+
+    private static string InsertTime(Guid id, Guid user, TimeEntryStatus status, Guid? approver = null) => $"""
+        INSERT INTO "TimeEntries" ("Id", "TenantId", "UserId", "WorkDate", "ActualMinutes", "ChargeBasis", "ChargedAmount", "IsBillable", "Status", "ConfirmedAt", "ApprovedByUserId", "ApprovedAt", "CreatedAt", "CreatedBy")
+        VALUES ('{id}', '{TestApp.FirmA}', '{user}', '2026-09-01', 30, 0, 50, true, {(int)status}, {(status == TimeEntryStatus.Draft ? "NULL" : "now()")},
+                {(approver is null ? "NULL, NULL" : $"'{approver}', now()")}, now(), 'test')
+        """;
+
+    // ---------- Whose rows ----------
+
+    [Fact]
+    public async Task Personal_rows_open_only_for_their_owner_whatever_the_query()
+    {
+        app.SkipIfUnavailable();
+        Guid alice = await IdAsync(TestApp.AliceA), bob = await IdAsync(TestApp.BobA), paula = await IdAsync(TestApp.PaulaA), adam = await IdAsync(TestApp.AdamA);
+
+        foreach (var (table, insert) in new (string, Func<Guid, Guid, string>)[]
+                 { ("ActivityEvents", InsertActivity), ("Suggestions", InsertSuggestion), ("AttributionMemories", InsertMemory) })
+        {
+            var row = Guid.NewGuid();
+            await using (var own = await AsAsync(alice))
+            {
+                Assert.Equal(1, await RunAsync(own, insert(row, alice)));
+                Assert.Equal(1, await CountAsync(own, $"\"{table}\" WHERE \"Id\" = '{row}'"));
+                await RefusedAsync(PostgresErrorCodes.InsufficientPrivilege, own, insert(Guid.NewGuid(), bob)); // nothing in someone else's name
+                await RefusedAsync(PostgresErrorCodes.InsufficientPrivilege, own, $"UPDATE \"{table}\" SET \"UserId\" = '{bob}' WHERE \"Id\" = '{row}'");
+            }
+            // Her lead, a partner, the admin, and a connection that forgot to say who it works for.
+            foreach (var other in new Guid?[] { bob, paula, adam, null })
+            {
+                await using var conn = await AsAsync(other);
+                Assert.Equal(0, await CountAsync(conn, $"\"{table}\" WHERE \"UserId\" = '{alice}'"));
+                Assert.Equal(0, await CountAsync(conn, $"\"{table}\" WHERE \"UserId\" = '{alice}' OR 1 = 1 AND \"UserId\" <> '{other ?? Guid.Empty}'"));
+                Assert.Equal(0, await RunAsync(conn, $"UPDATE \"{table}\" SET \"CreatedBy\" = 'x' WHERE \"Id\" = '{row}'"));
+                Assert.Equal(0, await RunAsync(conn, $"DELETE FROM \"{table}\" WHERE \"Id\" = '{row}'"));
+            }
+        }
+    }
+
+    [Fact]
+    public async Task Every_table_with_a_persons_rows_has_a_rule_for_them()
+    {
+        app.SkipIfUnavailable();
+        // Visible in the firm by design: who is in which team, and the device list (no captured content).
+        string[] shared = ["Device", "TeamMember"];
+        var personal = typeof(ITenantOwned).Assembly.GetTypes()
+            .Where(t => t is { IsClass: true, IsAbstract: false } && typeof(ITenantOwned).IsAssignableFrom(t) && t.GetProperty("UserId") is not null && !shared.Contains(t.Name))
+            .Select(t => t.Name).Order().ToArray();
+        Assert.Equal(["ActivityEvent", "AttributionMemory", "Suggestion", "TimeEntry"], personal);
+
+        foreach (var table in MaentlDbContext.PersonalTables)
+            Assert.Equal(1L, await app.ScalarAsync<long>($"SELECT count(*) FROM pg_policies WHERE tablename = '{table}' AND policyname = 'owner_only' AND permissive = 'RESTRICTIVE' AND cmd = 'ALL'"));
+        Assert.Equal(4L, await app.ScalarAsync<long>("SELECT count(DISTINCT cmd) FROM pg_policies WHERE tablename = 'TimeEntries' AND permissive = 'RESTRICTIVE'"));
+    }
+
+    [Fact]
+    public async Task The_database_and_the_api_agree_on_who_sees_and_approves_whom()
+    {
+        app.SkipIfUnavailable();
+        static string Mail(string name) => $"{name}-{Guid.NewGuid().ToString("N")[..8]}@a.test";
+        var lead = await app.AddUserAsync(Mail("lead"), UserRole.Manager);
+        var lead2 = await app.AddUserAsync(Mail("lead2"), UserRole.Manager);
+        var gone = await app.AddUserAsync(Mail("gone"), UserRole.Manager);
+        var partnerAdmin = await app.AddUserAsync(Mail("pa"), UserRole.Partner, UserRole.Admin);
+        var gonePartner = await app.AddUserAsync(Mail("gp"), UserRole.Partner);
+        var noRole = await app.AddUserAsync(Mail("norole"), UserRole.Consultant); // marked as lead without the role for it
+        Guid[] members = [await app.AddUserAsync(Mail("m1"), UserRole.Consultant), await app.AddUserAsync(Mail("m2"), UserRole.Assistant), await app.AddUserAsync(Mail("m3"), UserRole.Consultant)];
+
+        await using var db = new MaentlDbContext(new DbContextOptionsBuilder<MaentlDbContext>().UseNpgsql(app.OwnerConnection).Options);
+        Team Team(string name, params (Guid User, bool Lead)[] people) => new()
+        {
+            TenantId = TestApp.FirmA, Name = name + Guid.NewGuid().ToString("N")[..6], CreatedBy = "test",
+            Members = [.. people.Select(p => new TeamMember { TenantId = TestApp.FirmA, UserId = p.User, IsLead = p.Lead, CreatedBy = "test" })],
+        };
+        db.Teams.AddRange(
+            Team("one", (lead, true), (members[0], false), (lead2, false), (partnerAdmin, false)),
+            Team("two", (lead2, true), (gone, true), (members[0], false), (lead, false)),
+            Team("orphans", (gone, true), (members[1], false)),
+            Team("marked", (noRole, true), (members[2], false)));
+        await db.SaveChangesAsync(Ct);
+        await db.Users.Where(u => u.Id == gone || u.Id == gonePartner).ExecuteUpdateAsync(s => s.SetProperty(u => u.IsActive, false), Ct);
+
+        var people = await db.Users.Where(u => u.TenantId == TestApp.FirmA).Select(u => new ScopePerson(u.Id, u.Roles, u.IsActive)).ToListAsync(Ct);
+        var memberships = await db.TeamMembers.IgnoreQueryFilters().Where(m => m.TenantId == TestApp.FirmA)
+            .Select(m => new ScopeMembership(m.TeamId, m.UserId, m.IsLead)).ToListAsync(Ct);
+
+        var approvals = 0;
+        foreach (var me in people.Where(p => p.IsActive)) // someone deactivated gets no request this far
+        {
+            var scope = TimeScope.Resolve(me.Id, people, memberships);
+            var rows = new Dictionary<Guid, (bool See, bool Approve)>();
+            await using (var conn = await AsAsync(me.Id))
+            await using (var cmd = new NpgsqlCommand("SELECT user_id, can_see, can_approve FROM app_time_people()", conn))
+            await using (var reader = await cmd.ExecuteReaderAsync(Ct))
+                while (await reader.ReadAsync(Ct)) rows.Add(reader.GetGuid(0), (reader.GetBoolean(1), reader.GetBoolean(2)));
+
+            foreach (var person in people)
+            {
+                var (see, approve) = rows.GetValueOrDefault(person.Id);
+                Assert.True(see == scope.Sees(person.Id) && approve == scope.MayApprove(person.Id),
+                    $"{string.Join("+", me.Roles)} {me.Id} about {string.Join("+", person.Roles)} {person.Id}: database ({see}, {approve}), API ({scope.Sees(person.Id)}, {scope.MayApprove(person.Id)})");
+                if (approve) approvals++;
+            }
+        }
+        Assert.True(approvals > 10); // the comparison was about something
+
+        await using var deactivated = await AsAsync(gonePartner);
+        Assert.Equal(0, await CountAsync(deactivated, "app_time_people()"));
+    }
+
+    [Fact]
+    public async Task Time_of_others_can_be_read_once_confirmed_and_only_approved()
+    {
+        app.SkipIfUnavailable();
+        Guid alice = await IdAsync(TestApp.AliceA), bob = await IdAsync(TestApp.BobA), sam = await IdAsync(TestApp.SamA), adam = await IdAsync(TestApp.AdamA);
+        Guid draft = Guid.NewGuid(), confirmed = Guid.NewGuid(), sams = Guid.NewGuid(), bobs = Guid.NewGuid();
+        await using (var own = await AsAsync(alice))
+        {
+            await RunAsync(own, InsertTime(draft, alice, TimeEntryStatus.Draft));
+            await RunAsync(own, InsertTime(confirmed, alice, TimeEntryStatus.Confirmed));
+            await RefusedAsync(PostgresErrorCodes.InsufficientPrivilege, own, InsertTime(Guid.NewGuid(), bob, TimeEntryStatus.Draft));
+            await RefusedAsync(PostgresErrorCodes.InsufficientPrivilege, own, InsertTime(Guid.NewGuid(), alice, TimeEntryStatus.Approved, bob)); // born approved
+            // Her own confirmed entry: not even its amount, and no approval in Bob's name.
+            Assert.Equal(0, await RunAsync(own, $"UPDATE \"TimeEntries\" SET \"ChargedAmount\" = 9999 WHERE \"Id\" = '{confirmed}'"));
+            Assert.Equal(0, await RunAsync(own, $"UPDATE \"TimeEntries\" SET \"Status\" = 2, \"ApprovedAt\" = now(), \"ApprovedByUserId\" = '{bob}' WHERE \"Id\" = '{confirmed}'"));
+            await RefusedAsync(PostgresErrorCodes.InsufficientPrivilege, own, $"UPDATE \"TimeEntries\" SET \"Status\" = 2, \"ConfirmedAt\" = now(), \"ApprovedAt\" = now(), \"ApprovedByUserId\" = '{bob}' WHERE \"Id\" = '{draft}'");
+            Assert.Equal(0, await RunAsync(own, $"DELETE FROM \"TimeEntries\" WHERE \"Id\" = '{confirmed}'"));
+        }
+        await using (var own = await AsAsync(sam)) await RunAsync(own, InsertTime(sams, sam, TimeEntryStatus.Confirmed));
+        await using (var own = await AsAsync(bob)) await RunAsync(own, InsertTime(bobs, bob, TimeEntryStatus.Confirmed));
+
+        await using (var lead = await AsAsync(bob))
+        {
+            Assert.Equal(1, await CountAsync(lead, $"\"TimeEntries\" WHERE \"Id\" IN ('{draft}', '{confirmed}', '{sams}')")); // Alice's confirmed one
+            string Approve(Guid id, Guid by, string extra = "") =>
+                $"UPDATE \"TimeEntries\" SET \"Status\" = 2, \"ApprovedAt\" = now(), \"ApprovedByUserId\" = '{by}'{extra} WHERE \"Id\" = '{id}'";
+            Assert.Equal(0, await RunAsync(lead, Approve(sams, bob)));
+            Assert.Equal(0, await RunAsync(lead, Approve(bobs, bob)));
+            await RefusedAsync(PostgresErrorCodes.InsufficientPrivilege, lead, Approve(confirmed, adam)); // in someone else's name
+            await RefusedAsync(PostgresErrorCodes.CheckViolation, lead, Approve(confirmed, bob, ", \"ChargedAmount\" = 1"));
+            await RefusedAsync(PostgresErrorCodes.CheckViolation, lead, Approve(confirmed, bob, ", \"Description\" = 'rewritten'"));
+            Assert.Equal(1, await RunAsync(lead, Approve(confirmed, bob)));
+            Assert.Equal(0, await RunAsync(lead, $"UPDATE \"TimeEntries\" SET \"Status\" = 1, \"ApprovedAt\" = NULL, \"ApprovedByUserId\" = NULL WHERE \"Id\" = '{confirmed}'"));
+        }
+        foreach (var nobody in new Guid?[] { adam, null })
+        {
+            await using var conn = await AsAsync(nobody);
+            Assert.Equal(0, await CountAsync(conn, "\"TimeEntries\""));
+        }
+        await using var otherFirm = await AsAsync(bob, TestApp.FirmB);
+        Assert.Equal(0, await CountAsync(otherFirm, "\"TimeEntries\""));
+    }
+
+    // ---------- Which values ----------
+
+    [Theory]
+    [InlineData("TimeEntries", "\"ActualMinutes\" = -30")]
+    [InlineData("TimeEntries", "\"ActualMinutes\" = 1441")]
+    [InlineData("TimeEntries", "\"ChargedAmount\" = -0.01")]
+    [InlineData("TimeEntries", "\"ChargedAmount\" = 'NaN'")]
+    [InlineData("TimeEntries", "\"IsBillable\" = false")] // still has an amount
+    [InlineData("TimeEntries", "\"WorkDate\" = '1999-12-31'")]
+    [InlineData("TimeEntries", "\"WorkDate\" = 'infinity'")]
+    [InlineData("TimeEntries", "\"Status\" = 7")]
+    [InlineData("TimeEntries", "\"Status\" = 1")] // confirmed, but never by anyone at any time
+    [InlineData("TimeEntries", "\"Status\" = 2, \"ConfirmedAt\" = now()")] // approved by nobody
+    [InlineData("TimeEntries", "\"Status\" = 2, \"ConfirmedAt\" = now(), \"ApprovedAt\" = now(), \"ApprovedByUserId\" = \"UserId\"")] // by themselves
+    [InlineData("TimeEntries", "\"Description\" = E'a\\u0007b'")]
+    [InlineData("TimeEntries", "\"Description\" = E'a\\u202Eb'")]
+    [InlineData("Clients", "\"KvkNumber\" = '1234567A'")]
+    [InlineData("Clients", "\"KvkNumber\" = ''")]
+    [InlineData("Clients", "\"VatNumber\" = 'NL12345678B01'")]
+    [InlineData("Clients", "\"ClientNumber\" = '1001; DROP'")]
+    [InlineData("Clients", "\"Name\" = '   '")]
+    [InlineData("Clients", "\"Name\" = E'Jansen\\nBV'")]
+    [InlineData("Clients", "\"EmailDomains\" = ARRAY['jansen.test', 'not a domain']")]
+    [InlineData("Clients", "\"EmailDomains\" = ARRAY[NULL]::text[]")]
+    [InlineData("Clients", "\"FolderPatterns\" = ARRAY['C:\\Users']")]
+    [InlineData("ServiceTypes", "\"HourlyRate\" = -1")]
+    [InlineData("ServiceTypes", "\"FixedFee\" = 1000001")]
+    [InlineData("ServiceTypes", "\"StandardMinutes\" = 0")]
+    [InlineData("Dossiers", "\"TaxYear\" = 1999")]
+    [InlineData("Dossiers", "\"Deadline\" = '2101-01-01'")]
+    [InlineData("Dossiers", "\"Status\" = 99")]
+    [InlineData("AspNetUsers", "\"Roles\" = ARRAY[9]")]
+    [InlineData("AspNetUsers", "\"Roles\" = ARRAY[]::integer[]")]
+    [InlineData("AspNetUsers", "\"Email\" = 'no address'")]
+    [InlineData("AspNetUsers", "\"Email\" = NULL")]
+    [InlineData("Tenants", "\"BrowserDomains\" = ARRAY['<script>']")]
+    [InlineData("Teams", "\"Name\" = ''")]
+    [InlineData("ActivityEvents", "\"EndedAt\" = \"StartedAt\" - interval '1 minute'")]
+    [InlineData("ActivityEvents", "\"EndedAt\" = \"StartedAt\" + interval '25 hours'")]
+    [InlineData("ActivityEvents", "\"Signals\" = ARRAY['bsn:123456782']")]
+    [InlineData("Suggestions", "\"Minutes\" = 0")]
+    [InlineData("Suggestions", "\"Confidence\" = 'NaN'")]
+    [InlineData("AttributionMemories", "\"KeyHash\" = 'the title itself'")]
+    public async Task The_database_refuses_values_that_make_no_sense(string table, string set)
+    {
+        app.SkipIfUnavailable();
+        var alice = await IdAsync(TestApp.AliceA);
+        var id = Guid.NewGuid();
+        var insert = table switch
+        {
+            "TimeEntries" => InsertTime(id, alice, TimeEntryStatus.Draft),
+            "ActivityEvents" => InsertActivity(id, alice),
+            "Suggestions" => InsertSuggestion(id, alice),
+            "AttributionMemories" => InsertMemory(id, alice),
+            _ => null,
+        };
+        var row = insert is not null ? $"\"Id\" = '{id}'" : table switch
+        {
+            "Clients" => $"\"Id\" = '{app.ClientAId}'",
+            "ServiceTypes" => $"\"Id\" = '{app.ServiceTypeAId}'",
+            "Dossiers" => $"\"Id\" = '{app.DossierAId}'",
+            "AspNetUsers" => $"\"Id\" = '{alice}'",
+            "Tenants" => $"\"Id\" = '{TestApp.FirmA}'",
+            _ => "true",
+        };
+
+        // As the owner, so it is the check that refuses and not row-level security.
+        await using var owner = new NpgsqlConnection(app.OwnerConnection);
+        await owner.OpenAsync(Ct);
+        await using var transaction = await owner.BeginTransactionAsync(Ct);
+        if (insert is not null) await RunAsync(owner, insert);
+        Assert.Equal(1, await CountAsync(owner, $"(SELECT 1 FROM \"{table}\" WHERE {row} LIMIT 1) AS r")); // there is a row to refuse
+        await RefusedAsync(PostgresErrorCodes.CheckViolation, owner, $"UPDATE \"{table}\" SET {set} WHERE {row}");
+    }
+
+    [Fact]
+    public void The_database_checks_the_same_shapes_as_the_api()
+    {
+        Assert.Equal(Patterns.ClientNumber, ValueChecks.ClientNumber);
+        Assert.Equal(Patterns.Kvk, ValueChecks.Kvk);
+        Assert.Equal(Patterns.Vat, ValueChecks.Vat);
+        Assert.Equal(Patterns.Phone, ValueChecks.Phone);
+        Assert.Equal(Patterns.Domain, ValueChecks.Domain);
+        Assert.Equal(TextPatterns.Email, ValueChecks.Email);
+    }
+}

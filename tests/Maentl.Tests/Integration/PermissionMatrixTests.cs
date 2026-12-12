@@ -196,12 +196,14 @@ public sealed partial class PermissionMatrixTests(TestApp app) : IClassFixture<T
     {
         app.SkipIfUnavailable();
         var adam = await app.SignInAsync(TestApp.AdamA);
-        var recover = await app.SignInAsync(TestApp.RecoverA); // an employee; this session stays open throughout
+        var recover = await app.SignInAsync(TestApp.RecoverA); // an employee
         var device = await DeviceAsync(recover);
 
         Assert.Equal(HttpStatusCode.Forbidden, (await recover.GetAsync("/api/users", Ct)).StatusCode);
 
         (await adam.PostAsJsonAsync("/api/users", User(TestApp.RecoverA, "Admin"), Ct)).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await recover.GetAsync("/api/users", Ct)).StatusCode); // a role change ends the session
+        recover = await app.SignInAsync(TestApp.RecoverA);
         Assert.Equal(HttpStatusCode.OK, (await recover.GetAsync("/api/users", Ct)).StatusCode);
         // No work role any more: own work and the paired device stop too.
         Assert.Equal(HttpStatusCode.Forbidden, (await recover.GetAsync("/api/suggestions", Ct)).StatusCode);
@@ -209,11 +211,12 @@ public sealed partial class PermissionMatrixTests(TestApp app) : IClassFixture<T
 
         // Two roles: the permissions of both.
         (await adam.PostAsJsonAsync("/api/users", User(TestApp.RecoverA, "Admin", "Consultant"), Ct)).EnsureSuccessStatusCode();
+        recover = await app.SignInAsync(TestApp.RecoverA);
         Assert.Equal(HttpStatusCode.OK, (await recover.GetAsync("/api/users", Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await recover.GetAsync("/api/suggestions", Ct)).StatusCode);
 
         Assert.Equal(HttpStatusCode.NoContent, (await adam.PostAsync($"/api/users/{TestApp.RecoverA}/deactivate", null, Ct)).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await recover.GetAsync("/api/clients", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await recover.GetAsync("/api/clients", Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await recover.GetAsync("/bff/user", Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await device.GetAsync("/api/ingest/session", Ct)).StatusCode);
 

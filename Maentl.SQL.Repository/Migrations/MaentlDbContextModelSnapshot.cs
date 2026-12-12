@@ -92,7 +92,18 @@ namespace Maentl.SQL.Repository.Migrations
 
                     b.HasIndex("TenantId", "UserId", "StartedAt");
 
-                    b.ToTable("ActivityEvents");
+                    b.ToTable("ActivityEvents", t =>
+                        {
+                            t.HasCheckConstraint("CK_ActivityEvents_ContentHash", "\"ContentHash\" ~ '^[0-9a-f]{64}$'");
+
+                            t.HasCheckConstraint("CK_ActivityEvents_EndedAt", "\"EndedAt\" >= \"StartedAt\" AND \"EndedAt\" - \"StartedAt\" <= INTERVAL '24 hours 1 second'");
+
+                            t.HasCheckConstraint("CK_ActivityEvents_Signals", "cardinality(\"Signals\") <= 20 AND app_all_match(\"Signals\", '^(client|kvk|vat|domain|email|name|dossier):[^\\s\\u0001-\\u001F\\u007F][^\\u0001-\\u001F\\u007F]{0,119}$')");
+
+                            t.HasCheckConstraint("CK_ActivityEvents_Source", "\"Source\" IN (0, 1, 2, 3, 4, 5)");
+
+                            t.HasCheckConstraint("CK_ActivityEvents_Text", "(\"App\" !~ '[\\u0001-\\u001F\\u007F]') AND (\"Title\" !~ '[\\u0001-\\u001F\\u007F]') AND (\"Reference\" !~ '[\\u0001-\\u001F\\u007F]')");
+                        });
                 });
 
             modelBuilder.Entity("Maentl.SQL.Model.AppUser", b =>
@@ -176,7 +187,13 @@ namespace Maentl.SQL.Repository.Migrations
 
                     b.ToTable("AspNetUsers", null, t =>
                         {
+                            t.HasCheckConstraint("CK_AspNetUsers_DisplayName", "btrim(\"DisplayName\") <> '' AND \"DisplayName\" !~ '[\\u0001-\\u001F\\u007F]' AND \"DisplayName\" !~ '[\\u200B-\\u200F\\u202A-\\u202E\\u2060-\\u2069\\uFEFF]'");
+
+                            t.HasCheckConstraint("CK_AspNetUsers_Email", "\"Email\" IS NOT NULL AND \"Email\" ~ '^[A-Za-z0-9._%+''-]{1,64}@([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?\\.)+[A-Za-z]{2,63}$'");
+
                             t.HasCheckConstraint("CK_AspNetUsers_Roles", "cardinality(\"Roles\") BETWEEN 1 AND 5");
+
+                            t.HasCheckConstraint("CK_AspNetUsers_RolesKnown", "\"Roles\" <@ ARRAY[0, 1, 2, 3, 4]");
                         });
                 });
 
@@ -230,7 +247,12 @@ namespace Maentl.SQL.Repository.Migrations
                     b.HasIndex("TenantId", "UserId", "KeyHash", "ClientId")
                         .IsUnique();
 
-                    b.ToTable("AttributionMemories");
+                    b.ToTable("AttributionMemories", t =>
+                        {
+                            t.HasCheckConstraint("CK_AttributionMemories_Count", "\"Count\" >= 1");
+
+                            t.HasCheckConstraint("CK_AttributionMemories_KeyHash", "\"KeyHash\" ~ '^[0-9a-f]{64}$'");
+                        });
                 });
 
             modelBuilder.Entity("Maentl.SQL.Model.AuditEvent", b =>
@@ -285,7 +307,10 @@ namespace Maentl.SQL.Repository.Migrations
 
                     b.HasIndex("TenantId", "EntityType", "EntityId");
 
-                    b.ToTable("AuditEvents");
+                    b.ToTable("AuditEvents", t =>
+                        {
+                            t.HasCheckConstraint("CK_AuditEvents_Action", "\"Action\" IN ('Created', 'Updated', 'Deleted')");
+                        });
                 });
 
             modelBuilder.Entity("Maentl.SQL.Model.Client", b =>
@@ -346,7 +371,20 @@ namespace Maentl.SQL.Repository.Migrations
                     b.HasIndex("TenantId", "ClientNumber")
                         .IsUnique();
 
-                    b.ToTable("Clients");
+                    b.ToTable("Clients", t =>
+                        {
+                            t.HasCheckConstraint("CK_Clients_ClientNumber", "\"ClientNumber\" ~ '^[A-Za-z0-9][A-Za-z0-9._/-]{0,49}$'");
+
+                            t.HasCheckConstraint("CK_Clients_EmailDomains", "cardinality(\"EmailDomains\") <= 50 AND app_all_match(\"EmailDomains\", '^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}$')");
+
+                            t.HasCheckConstraint("CK_Clients_FolderPatterns", "cardinality(\"FolderPatterns\") <= 50 AND app_all_match(\"FolderPatterns\", '^[^\\u0001-\\u001F\\u007F\\\\/:*?\"<>|]{3,100}$')");
+
+                            t.HasCheckConstraint("CK_Clients_KvkNumber", "\"KvkNumber\" ~ '^[0-9]{8}$'");
+
+                            t.HasCheckConstraint("CK_Clients_Name", "btrim(\"Name\") <> '' AND \"Name\" !~ '[\\u0001-\\u001F\\u007F]' AND \"Name\" !~ '[\\u200B-\\u200F\\u202A-\\u202E\\u2060-\\u2069\\uFEFF]'");
+
+                            t.HasCheckConstraint("CK_Clients_VatNumber", "\"VatNumber\" ~ '^NL[0-9]{9}B[0-9]{2}$'");
+                        });
                 });
 
             modelBuilder.Entity("Maentl.SQL.Model.ClientContact", b =>
@@ -393,7 +431,14 @@ namespace Maentl.SQL.Repository.Migrations
 
                     b.HasIndex("TenantId", "ClientId");
 
-                    b.ToTable("ClientContacts");
+                    b.ToTable("ClientContacts", t =>
+                        {
+                            t.HasCheckConstraint("CK_ClientContacts_Email", "\"Email\" ~ '^[A-Za-z0-9._%+''-]{1,64}@([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?\\.)+[A-Za-z]{2,63}$'");
+
+                            t.HasCheckConstraint("CK_ClientContacts_Name", "btrim(\"Name\") <> '' AND \"Name\" !~ '[\\u0001-\\u001F\\u007F]' AND \"Name\" !~ '[\\u200B-\\u200F\\u202A-\\u202E\\u2060-\\u2069\\uFEFF]'");
+
+                            t.HasCheckConstraint("CK_ClientContacts_Phone", "\"Phone\" ~ '^[+0-9 ()-]{6,30}$'");
+                        });
                 });
 
             modelBuilder.Entity("Maentl.SQL.Model.Device", b =>
@@ -454,7 +499,14 @@ namespace Maentl.SQL.Repository.Migrations
 
                     b.HasIndex("TenantId", "UserId");
 
-                    b.ToTable("Devices");
+                    b.ToTable("Devices", t =>
+                        {
+                            t.HasCheckConstraint("CK_Devices_Kind", "\"Kind\" IN (0, 1)");
+
+                            t.HasCheckConstraint("CK_Devices_Name", "btrim(\"Name\") <> '' AND \"Name\" !~ '[\\u0001-\\u001F\\u007F]' AND \"Name\" !~ '[\\u200B-\\u200F\\u202A-\\u202E\\u2060-\\u2069\\uFEFF]'");
+
+                            t.HasCheckConstraint("CK_Devices_SecretHash", "\"SecretHash\" ~ '^[0-9a-f]{64}$'");
+                        });
                 });
 
             modelBuilder.Entity("Maentl.SQL.Model.DeviceEnrolmentCode", b =>
@@ -478,7 +530,10 @@ namespace Maentl.SQL.Repository.Migrations
 
                     b.HasIndex("TenantId", "UserId");
 
-                    b.ToTable("DeviceEnrolmentCodes");
+                    b.ToTable("DeviceEnrolmentCodes", t =>
+                        {
+                            t.HasCheckConstraint("CK_DeviceEnrolmentCodes_CodeHash", "\"CodeHash\" ~ '^[0-9a-f]{64}$'");
+                        });
                 });
 
             modelBuilder.Entity("Maentl.SQL.Model.Dossier", b =>
@@ -534,7 +589,18 @@ namespace Maentl.SQL.Repository.Migrations
                     b.HasIndex("TenantId", "ClientId", "ServiceTypeId", "TaxYear")
                         .IsUnique();
 
-                    b.ToTable("Dossiers");
+                    b.ToTable("Dossiers", t =>
+                        {
+                            t.HasCheckConstraint("CK_Dossiers_ChargeBasis", "\"ChargeBasis\" IN (0, 1)");
+
+                            t.HasCheckConstraint("CK_Dossiers_Deadline", "\"Deadline\" BETWEEN DATE '2000-01-01' AND DATE '2100-12-31'");
+
+                            t.HasCheckConstraint("CK_Dossiers_Notes", "\"Notes\" !~ '[\\u0001-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F]' AND \"Notes\" !~ '[\\u200B-\\u200F\\u202A-\\u202E\\u2060-\\u2069\\uFEFF]'");
+
+                            t.HasCheckConstraint("CK_Dossiers_Status", "\"Status\" IN (0, 1, 2, 3, 4)");
+
+                            t.HasCheckConstraint("CK_Dossiers_TaxYear", "\"TaxYear\" BETWEEN 2000 AND 2100");
+                        });
                 });
 
             modelBuilder.Entity("Maentl.SQL.Model.ServiceType", b =>
@@ -591,7 +657,18 @@ namespace Maentl.SQL.Repository.Migrations
                     b.HasIndex("TenantId", "Name")
                         .IsUnique();
 
-                    b.ToTable("ServiceTypes");
+                    b.ToTable("ServiceTypes", t =>
+                        {
+                            t.HasCheckConstraint("CK_ServiceTypes_ChargeBasis", "\"ChargeBasis\" IN (0, 1)");
+
+                            t.HasCheckConstraint("CK_ServiceTypes_FixedFee", "\"FixedFee\" BETWEEN 0 AND 1000000");
+
+                            t.HasCheckConstraint("CK_ServiceTypes_HourlyRate", "\"HourlyRate\" BETWEEN 0 AND 10000");
+
+                            t.HasCheckConstraint("CK_ServiceTypes_Name", "btrim(\"Name\") <> '' AND \"Name\" !~ '[\\u0001-\\u001F\\u007F]' AND \"Name\" !~ '[\\u200B-\\u200F\\u202A-\\u202E\\u2060-\\u2069\\uFEFF]'");
+
+                            t.HasCheckConstraint("CK_ServiceTypes_StandardMinutes", "\"StandardMinutes\" BETWEEN 1 AND 10000");
+                        });
                 });
 
             modelBuilder.Entity("Maentl.SQL.Model.Suggestion", b =>
@@ -673,7 +750,18 @@ namespace Maentl.SQL.Repository.Migrations
 
                     b.HasIndex("TenantId", "UserId", "Status");
 
-                    b.ToTable("Suggestions");
+                    b.ToTable("Suggestions", t =>
+                        {
+                            t.HasCheckConstraint("CK_Suggestions_Confidence", "\"Confidence\" BETWEEN 0 AND 1");
+
+                            t.HasCheckConstraint("CK_Suggestions_EndedAt", "\"EndedAt\" >= \"StartedAt\"");
+
+                            t.HasCheckConstraint("CK_Suggestions_Minutes", "\"Minutes\" BETWEEN 1 AND 1500");
+
+                            t.HasCheckConstraint("CK_Suggestions_Status", "\"Status\" IN (0, 1, 2, 3)");
+
+                            t.HasCheckConstraint("CK_Suggestions_SuggestedCharge", "\"SuggestedCharge\" BETWEEN 0 AND 9999999999.99");
+                        });
                 });
 
             modelBuilder.Entity("Maentl.SQL.Model.Team", b =>
@@ -710,7 +798,10 @@ namespace Maentl.SQL.Repository.Migrations
                     b.HasIndex("TenantId", "Name")
                         .IsUnique();
 
-                    b.ToTable("Teams");
+                    b.ToTable("Teams", t =>
+                        {
+                            t.HasCheckConstraint("CK_Teams_Name", "btrim(\"Name\") <> '' AND \"Name\" !~ '[\\u0001-\\u001F\\u007F]' AND \"Name\" !~ '[\\u200B-\\u200F\\u202A-\\u202E\\u2060-\\u2069\\uFEFF]'");
+                        });
                 });
 
             modelBuilder.Entity("Maentl.SQL.Model.TeamMember", b =>
@@ -782,7 +873,12 @@ namespace Maentl.SQL.Repository.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Tenants");
+                    b.ToTable("Tenants", t =>
+                        {
+                            t.HasCheckConstraint("CK_Tenants_BrowserDomains", "cardinality(\"BrowserDomains\") <= 100 AND app_all_match(\"BrowserDomains\", '^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}$')");
+
+                            t.HasCheckConstraint("CK_Tenants_Name", "btrim(\"Name\") <> '' AND \"Name\" !~ '[\\u0001-\\u001F\\u007F]' AND \"Name\" !~ '[\\u200B-\\u200F\\u202A-\\u202E\\u2060-\\u2069\\uFEFF]'");
+                        });
                 });
 
             modelBuilder.Entity("Maentl.SQL.Model.TimeEntry", b =>
@@ -855,6 +951,8 @@ namespace Maentl.SQL.Repository.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("TenantId", "ApprovedByUserId");
+
                     b.HasIndex("TenantId", "DossierId");
 
                     b.HasIndex("TenantId", "ServiceTypeId");
@@ -865,7 +963,26 @@ namespace Maentl.SQL.Repository.Migrations
 
                     b.HasIndex("TenantId", "UserId", "WorkDate");
 
-                    b.ToTable("TimeEntries");
+                    b.ToTable("TimeEntries", t =>
+                        {
+                            t.HasCheckConstraint("CK_TimeEntries_ActualMinutes", "\"ActualMinutes\" BETWEEN 1 AND 1440");
+
+                            t.HasCheckConstraint("CK_TimeEntries_Approved", "(\"Status\" >= 2) = (\"ApprovedByUserId\" IS NOT NULL) AND (\"Status\" >= 2) = (\"ApprovedAt\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_TimeEntries_ApprovedByOther", "\"ApprovedByUserId\" <> \"UserId\"");
+
+                            t.HasCheckConstraint("CK_TimeEntries_ChargeBasis", "\"ChargeBasis\" IN (0, 1)");
+
+                            t.HasCheckConstraint("CK_TimeEntries_ChargedAmount", "\"ChargedAmount\" BETWEEN 0 AND 9999999999.99 AND (\"IsBillable\" OR \"ChargedAmount\" IS NULL)");
+
+                            t.HasCheckConstraint("CK_TimeEntries_Confirmed", "(\"Status\" = 0) = (\"ConfirmedAt\" IS NULL)");
+
+                            t.HasCheckConstraint("CK_TimeEntries_Description", "\"Description\" !~ '[\\u0001-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F]' AND \"Description\" !~ '[\\u200B-\\u200F\\u202A-\\u202E\\u2060-\\u2069\\uFEFF]'");
+
+                            t.HasCheckConstraint("CK_TimeEntries_Status", "\"Status\" IN (0, 1, 2, 3)");
+
+                            t.HasCheckConstraint("CK_TimeEntries_WorkDate", "\"WorkDate\" BETWEEN DATE '2000-01-01' AND DATE '2100-12-31'");
+                        });
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.DataProtection.EntityFrameworkCore.DataProtectionKey", b =>
@@ -1444,6 +1561,12 @@ namespace Maentl.SQL.Repository.Migrations
                         .HasForeignKey("TenantId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("Maentl.SQL.Model.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ApprovedByUserId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("Maentl.SQL.Model.Dossier", "Dossier")
                         .WithMany()

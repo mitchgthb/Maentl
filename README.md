@@ -57,6 +57,15 @@ dotnet run --project Maentl
 - **Tenant isolation**: every business table has `TenantId`; EF Core query filters add it to every
   query, and PostgreSQL row-level security enforces it again underneath. The API connects as the
   restricted role `maentl_app`, which cannot bypass RLS or change the schema.
+- **Personal rows**: activity, suggestions and what the inbox learned open only for their owner, also in
+  the database: row-level security compares `UserId` with the signed-in user (`app.user_id`). Nothing is
+  exempt; the retention job works as each person in turn. Time entries: your own, plus others' confirmed
+  time if you lead them or are a partner. You change only your own drafts, and the only thing anyone does
+  to someone else's entry is approve it. The database function `app_time_people()` repeats the rules of
+  `TimeScope.cs`; `DatabaseRulesTests` fails when the two differ.
+- **Taking access away**: every request checks the session's security stamp in the database
+  (`Maentl/Auth/SessionGuard.cs`). A role change, deactivation or new MFA key ends that person's browser
+  sessions, user tokens and live connections at once. After a role change they sign in again.
 - **Cross-firm links**: foreign keys include `TenantId` (`(TenantId, Id)`), so even the database owner
   cannot attach firm A's time to firm B's dossier.
 - **Authorization**: an endpoint without a rule of its own is closed. Code checks a permission, never
@@ -83,6 +92,11 @@ dotnet run --project Maentl
   text-direction marks. The web app mirrors the rules while you type (`src/lib/inputRules.ts`) and
   shows readable messages. Oversized sign-in input fails like a wrong password, before it reaches
   the password hasher. The CSV import applies the same shapes.
+- **Values in the database** (`Maentl.SQL.Repository/ValueChecks.cs`): PostgreSQL checks the same shapes
+  again (minutes, amounts, dates, KvK and VAT numbers, names, statuses), so a bug or an import cannot
+  store nonsense. A changed pattern in `DTO/Contracts.cs` needs the same change there, with a migration.
+- **SQL injection**: values reach the database only as parameters. `RawSqlTests` fails the build when
+  application code runs a string as SQL.
 
 ## Domain
 
@@ -315,5 +329,6 @@ dotnet ef migrations add <Name> --project Maentl.SQL.Repository --startup-projec
 
 New tenant tables: implement `ITenantOwned` (inherit `TenantEntityBase`) and add the table name to
 `MaentlDbContext.TenantTables` plus a row-level security policy in the migration.
+A table with someone's personal data also goes in `PersonalTables`, with an `owner_only` policy.
 
 In Development the API applies migrations on startup. Other environments run them as a separate deployment step.

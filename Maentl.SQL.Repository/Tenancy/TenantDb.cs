@@ -29,12 +29,14 @@ namespace Maentl.SQL.Repository.Tenancy
     }
 
     /// <summary>
-    /// Sets the PostgreSQL session setting <c>app.tenant_id</c> every time EF Core opens a
-    /// connection. The row-level security policies read it; without it they return no rows.
+    /// Sets the PostgreSQL session settings <c>app.tenant_id</c> and <c>app.user_id</c> every time
+    /// EF Core opens a connection. The row-level security policies read them: the firm for every
+    /// business table, the person for activity, suggestions and time. Without them they return no rows.
     /// </summary>
     public sealed class TenantConnectionInterceptor : DbConnectionInterceptor
     {
-        public const string SettingName = "app.tenant_id";
+        public const string TenantSetting = "app.tenant_id";
+        public const string UserSetting = "app.user_id";
 
         public override void ConnectionOpened(DbConnection connection, ConnectionEndEventData eventData)
         {
@@ -51,13 +53,15 @@ namespace Maentl.SQL.Repository.Tenancy
 
         private static DbCommand CreateCommand(DbConnection connection, ConnectionEndEventData eventData)
         {
-            var tenantId = (eventData.Context as MaentlDbContext)?.CurrentTenantId;
+            var context = eventData.Context as MaentlDbContext;
 
             var command = connection.CreateCommand();
-            command.CommandText = $"SELECT set_config('{SettingName}', @tenant, false)";
-            command.Parameters.Add(new NpgsqlParameter("tenant",
-                tenantId is { } id && id != Guid.Empty ? id.ToString() : string.Empty));
+            command.CommandText = $"SELECT set_config('{TenantSetting}', @tenant, false), set_config('{UserSetting}', @user, false)";
+            command.Parameters.Add(new NpgsqlParameter("tenant", Text(context?.CurrentTenantId)));
+            command.Parameters.Add(new NpgsqlParameter("user", Text(context?.CurrentUserId)));
             return command;
         }
+
+        private static string Text(Guid? id) => id is { } value && value != Guid.Empty ? value.ToString() : string.Empty;
     }
 }

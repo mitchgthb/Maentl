@@ -139,6 +139,8 @@ public sealed class TeamTests(TestApp app) : IClassFixture<TestApp>
         (await admin.PutAsJsonAsync($"/api/teams/{team.Id}", Team(team.Name, Member(larsId, isLead: true), Member(evaId)), Ct)).EnsureSuccessStatusCode();
         foreach (var role in new[] { "Consultant", "Manager" })
             (await admin.PostAsJsonAsync("/api/users", new { email = lars, displayName = lars, roles = new[] { role } }, Ct)).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await larsClient.GetAsync("/api/time-entries/colleagues", Ct)).StatusCode); // the old session ended
+        larsClient = await app.SignInAsync(lars);
         Assert.Empty(await FirmAsync(larsClient));
         // Nobody leads Eva now, so a partner can approve.
         Assert.Equal(HttpStatusCode.OK, await ApproveAsync(await app.SignInAsync(TestApp.PaulaA), entry));

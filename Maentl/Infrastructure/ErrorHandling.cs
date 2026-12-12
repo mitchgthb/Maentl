@@ -29,6 +29,11 @@ namespace Maentl.Infrastructure
                 {
                     PostgresErrorCodes.UniqueViolation => (StatusCodes.Status409Conflict, "This already exists."),
                     PostgresErrorCodes.ForeignKeyViolation => (StatusCodes.Status400BadRequest, "A referenced item does not exist."),
+                    // A value the API let through and the database did not (ValueChecks): the input was wrong.
+                    PostgresErrorCodes.CheckViolation when pg.ConstraintName?.StartsWith("CK_", StringComparison.Ordinal) == true
+                        => (StatusCodes.Status400BadRequest, "One of the values is not allowed."),
+                    PostgresErrorCodes.StringDataRightTruncation or PostgresErrorCodes.NumericValueOutOfRange or PostgresErrorCodes.CharacterNotInRepertoire
+                        => (StatusCodes.Status400BadRequest, "One of the values is not allowed."),
                     PostgresErrorCodes.CheckViolation => (StatusCodes.Status409Conflict, "This change is not allowed."),
                     PostgresErrorCodes.InsufficientPrivilege => (StatusCodes.Status404NotFound, "Not found."),
                     _ => (0, ""),

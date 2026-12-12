@@ -1,4 +1,4 @@
-import { createContext, useContext, type ReactNode } from "react"
+import { createContext, useContext, useEffect, type ReactNode } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { getSessionUser, type SessionUser } from "../services/authService"
 
@@ -28,6 +28,17 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const queryClient = useQueryClient()
   const session = useQuery({ queryKey: ["session"], queryFn: getSessionUser, retry: false })
   const user = session.data ?? null
+
+  // The server ended this session (signed out elsewhere, role changed, deactivated, expired): forget
+  // everything it loaded and go to the sign-in page, instead of showing errors on stale data.
+  useEffect(() => {
+    const ended = () => {
+      queryClient.setQueryData(["session"], null)
+      queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== "session" })
+    }
+    window.addEventListener("taxflow:unauthorized", ended)
+    return () => window.removeEventListener("taxflow:unauthorized", ended)
+  }, [queryClient])
 
   const refresh = async () => {
     // Drop all cached data from the previous session, then load the new one.

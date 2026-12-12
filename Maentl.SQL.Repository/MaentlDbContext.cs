@@ -23,6 +23,9 @@ namespace Maentl.SQL.Repository
         /// <summary>The tenant this context reads and writes; null means "no tenant" and matches no rows.</summary>
         public Guid? CurrentTenantId => _tenantProvider?.TenantId;
 
+        /// <summary>The person this context works for; null means nobody, and no personal rows.</summary>
+        public Guid? CurrentUserId => _tenantProvider?.UserId;
+
         // Used by the query filters; EF Core evaluates it per context instance.
         private Guid FilterTenantId => CurrentTenantId ?? Guid.Empty;
 
@@ -42,6 +45,12 @@ namespace Maentl.SQL.Repository
         public DbSet<DeviceEnrolmentCode> DeviceEnrolmentCodes => Set<DeviceEnrolmentCode>();
         public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
+        /// <summary>
+        /// Tables whose rows only their owner can read or change, whatever the query: row-level security
+        /// compares UserId with the signed-in user. No role and no background job is exempt.
+        /// </summary>
+        public static readonly string[] PersonalTables = ["ActivityEvents", "Suggestions", "AttributionMemories"];
+
         /// <summary>Tables protected by row-level security. A new tenant table must be added here and get a policy in its migration.</summary>
         public static readonly string[] TenantTables =
         [
@@ -59,7 +68,6 @@ namespace Maentl.SQL.Repository
             {
                 user.HasOne(u => u.Tenant).WithMany().HasForeignKey(u => u.TenantId).OnDelete(DeleteBehavior.Restrict);
                 user.HasIndex(u => u.TenantId);
-                user.ToTable(t => t.HasCheckConstraint("CK_AspNetUsers_Roles", "cardinality(\"Roles\") BETWEEN 1 AND 5"));
                 user.HasAlternateKey(u => new { u.TenantId, u.Id });
             });
 
@@ -177,6 +185,10 @@ namespace Maentl.SQL.Repository
                     .HasForeignKey(t => new { t.TenantId, t.SuggestionId })
                     .HasPrincipalKey(s => new { s.TenantId, s.Id })
                     .OnDelete(DeleteBehavior.Restrict);
+                e.HasOne<AppUser>().WithMany()
+                    .HasForeignKey(t => new { t.TenantId, t.ApprovedByUserId })
+                    .HasPrincipalKey(u => new { u.TenantId, u.Id })
+                    .OnDelete(DeleteBehavior.Restrict);
             });
             modelBuilder.Entity<Suggestion>().HasAlternateKey(s => new { s.TenantId, s.Id });
 
@@ -225,6 +237,8 @@ namespace Maentl.SQL.Repository
                 e.HasIndex(a => new { a.TenantId, a.At });
                 e.HasIndex(a => new { a.TenantId, a.EntityType, a.EntityId });
             });
+
+            ValueChecks.Apply(modelBuilder);
         }
 
         // e => e.TenantId == this.FilterTenantId
