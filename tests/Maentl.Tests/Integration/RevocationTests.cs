@@ -72,7 +72,7 @@ public sealed class RevocationTests(TestApp app) : IClassFixture<TestApp>
         var bearer = Bearer((await TokensAsync(session)).Access);
         (await session.PostAsync("/api/devices/enrolment-codes", null, Ct)).EnsureSuccessStatusCode();
 
-        Assert.Equal(HttpStatusCode.NoContent, (await admin.PostAsync($"/api/users/{leaver}/deactivate", null, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.PostAsync($"/api/users/{id}/deactivate", null, Ct)).StatusCode);
 
         Assert.Equal(HttpStatusCode.Unauthorized, await GetAsync(session, "/api/clients"));
         Assert.Equal(HttpStatusCode.Unauthorized, await GetAsync(bearer, "/api/clients"));

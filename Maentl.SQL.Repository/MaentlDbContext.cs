@@ -72,6 +72,7 @@ namespace Maentl.SQL.Repository
                 user.HasIndex(u => u.TenantId);
                 // Identity saves the whole user each time; an older copy must not bring back a used code.
                 user.Property(u => u.LastCodeStep).Metadata.SetAfterSaveBehavior(PropertySaveBehavior.Ignore);
+                user.Property(u => u.LastSignInOn).Metadata.SetAfterSaveBehavior(PropertySaveBehavior.Ignore);
                 user.HasAlternateKey(u => new { u.TenantId, u.Id });
             });
 

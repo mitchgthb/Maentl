@@ -137,6 +137,9 @@ namespace Maentl.SQL.Repository.Migrations
                     b.Property<long?>("LastCodeStep")
                         .HasColumnType("bigint");
 
+                    b.Property<DateOnly?>("LastSignInOn")
+                        .HasColumnType("date");
+
                     b.Property<bool>("LockoutEnabled")
                         .HasColumnType("boolean");
 

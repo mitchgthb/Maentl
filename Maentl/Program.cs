@@ -61,7 +61,7 @@ builder.Services.AddScoped<IDossierService, DossierService>();
 builder.Services.AddScoped<IActivityService, ActivityService>();
 builder.Services.AddScoped<BL.Suggestions.ISuggestionService, BL.Suggestions.SuggestionService>();
 builder.Services.AddScoped<ITimeEntryService, TimeEntryService>();
-builder.Services.AddScoped<IAuditService, AuditService>();
+builder.Services.AddScoped<BL.Audit.IAuditService, BL.Audit.AuditService>();
 builder.Services.AddScoped<BL.Devices.IDeviceService, BL.Devices.DeviceService>();
 builder.Services.AddScoped<BL.Retention.IFirmSettingsService, BL.Retention.FirmSettingsService>();
 builder.Services.AddScoped<BL.Retention.IActivityRetentionService, BL.Retention.ActivityRetentionService>();

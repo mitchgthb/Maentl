@@ -5,11 +5,11 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge, ErrorText, PageHeader } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
+import { formatDay } from "@/lib/forms"
 import { constrain, rules } from "@/lib/inputRules"
 import { passkeysSupported } from "@/lib/passkeys"
 import { addPasskey, listPasskeys, removePasskey, type Passkey } from "@/services/authService"
 
-const formatDate = (value: string) => new Intl.DateTimeFormat("nl-NL", { dateStyle: "medium" }).format(new Date(value))
 const message = (error: Error | null) => error?.message ?? null
 
 /** How you sign in: the authenticator app, and passkeys as the quicker and safer way. */
@@ -59,7 +59,7 @@ const SecurityView: React.FC = () => {
               <li key={p.id} className="flex flex-wrap items-center gap-3 px-4 py-3 text-sm">
                 <KeyRound className="h-4 w-4 shrink-0" />
                 <span className="min-w-32 flex-1 break-words font-medium">{p.name}</span>
-                <span className="text-muted-foreground">added {formatDate(p.createdAt)}</span>
+                <span className="text-muted-foreground">added {formatDay(p.createdAt)}</span>
                 <Button size="sm" variant="outline" disabled={remove.isPending} onClick={() => confirmRemove(p)}>
                   Remove
                 </Button>

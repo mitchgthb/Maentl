@@ -74,6 +74,29 @@
         }
       }
     },
+    "/bff/invitation": {
+      "post": {
+        "tags": [
+          "Bff"
+        ],
+        "operationId": "bffInvitation",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvitationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/bff/user": {
       "get": {
         "tags": [
@@ -879,7 +902,7 @@
         }
       }
     },
-    "/api/users/{email}/deactivate": {
+    "/api/users/{id}/deactivate": {
       "post": {
         "tags": [
           "Users"
@@ -887,17 +910,97 @@
         "operationId": "deactivateUser",
         "parameters": [
           {
-            "name": "email",
+            "name": "id",
             "in": "path",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
         "responses": {
           "200": {
             "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/users/{id}/reactivate": {
+      "post": {
+        "tags": [
+          "Users"
+        ],
+        "operationId": "reactivateUser",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/users/{id}/reset-mfa": {
+      "post": {
+        "tags": [
+          "Users"
+        ],
+        "operationId": "resetUserMfa",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/users/{id}/invitation": {
+      "post": {
+        "tags": [
+          "Users"
+        ],
+        "operationId": "inviteUser",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvitationResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -1994,7 +2097,7 @@
         "operationId": "listAuditEvents",
         "parameters": [
           {
-            "name": "entityType",
+            "name": "EntityType",
             "in": "query",
             "schema": {
               "maxLength": 100,
@@ -2004,13 +2107,47 @@
             }
           },
           {
-            "name": "entityId",
+            "name": "EntityId",
             "in": "query",
             "schema": {
               "maxLength": 100,
               "minLength": 0,
               "pattern": "^[^\\x00-\\x1F\\x7F]*$",
               "type": "string"
+            }
+          },
+          {
+            "name": "ActorId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "From",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "To",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "schema": {
+              "maximum": 9223372036854776000,
+              "minimum": 1,
+              "type": "integer",
+              "format": "int64"
             }
           },
           {
@@ -2037,6 +2174,42 @@
                   }
                 }
               }
+            }
+          }
+        }
+      }
+    },
+    "/api/audit/export": {
+      "post": {
+        "tags": [
+          "Audit"
+        ],
+        "operationId": "exportAuditEvents",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AuditFilter"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AuditFilter"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/AuditFilter"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/csv": { }
             }
           }
         }
@@ -2319,6 +2492,50 @@
           },
           "detailsHidden": {
             "type": "boolean"
+          }
+        }
+      },
+      "AuditFilter": {
+        "type": "object",
+        "properties": {
+          "entityType": {
+            "maxLength": 100,
+            "minLength": 0,
+            "pattern": "^[A-Za-z]+$",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "entityId": {
+            "maxLength": 100,
+            "minLength": 0,
+            "pattern": "^[^\\x00-\\x1F\\x7F]*$",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "actorId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "from": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "to": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
           }
         }
       },
@@ -3026,6 +3243,47 @@
           "Error"
         ]
       },
+      "InvitationRequest": {
+        "required": [
+          "userId",
+          "token",
+          "password"
+        ],
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "token": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string"
+          }
+        }
+      },
+      "InvitationResponse": {
+        "required": [
+          "userId",
+          "token",
+          "expiresAt"
+        ],
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "token": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "JsonElement": { },
       "LoginRequest": {
         "required": [
@@ -3636,7 +3894,9 @@
           "displayName",
           "roles",
           "isActive",
-          "mfaEnabled"
+          "mfaEnabled",
+          "hasPassword",
+          "lastSignInOn"
         ],
         "type": "object",
         "properties": {
@@ -3661,6 +3921,16 @@
           },
           "mfaEnabled": {
             "type": "boolean"
+          },
+          "hasPassword": {
+            "type": "boolean"
+          },
+          "lastSignInOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
           }
         }
       },

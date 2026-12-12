@@ -59,6 +59,10 @@ const post = <T>(path: string, body?: unknown) =>
 export const login = async (email: string, password: string): Promise<LoginStatus> =>
   (await post<{ status: LoginStatus }>("/login", { email, password })).status
 
+/** The first password of an invited person. Signs them in; setting up MFA is next. */
+export const acceptInvitation = (userId: string, token: string, password: string): Promise<void> =>
+  post<void>("/invitation", { userId, token, password })
+
 export const loginWithMfaCode = async (code: string): Promise<LoginStatus> =>
   (await post<{ status: LoginStatus }>("/login/mfa", { code })).status
 

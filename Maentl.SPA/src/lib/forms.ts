@@ -110,3 +110,9 @@ export const isoDate = (date: Date): string => {
   const pad = (n: number) => String(n).padStart(2, "0")
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
 }
+
+export const formatTime = (value: string | null): string =>
+  value ? new Intl.DateTimeFormat("nl-NL", { dateStyle: "short", timeStyle: "short" }).format(new Date(value)) : "—"
+
+export const formatDay = (value: string | null): string =>
+  value ? new Intl.DateTimeFormat("nl-NL", { dateStyle: "medium" }).format(new Date(value)) : "—"

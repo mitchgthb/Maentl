@@ -20,7 +20,9 @@ export const ListUsersResponseItem = zod.object({
   "displayName": zod.string(),
   "roles": zod.array(zod.enum(['Consultant', 'Manager', 'Partner', 'Assistant', 'Admin'])),
   "isActive": zod.boolean(),
-  "mfaEnabled": zod.boolean()
+  "mfaEnabled": zod.boolean(),
+  "hasPassword": zod.boolean(),
+  "lastSignInOn": zod.iso.date().nullable()
 })
 export const ListUsersResponse = zod.array(ListUsersResponseItem)
 
@@ -51,12 +53,36 @@ export const SaveUserResponse = zod.object({
   "displayName": zod.string(),
   "roles": zod.array(zod.enum(['Consultant', 'Manager', 'Partner', 'Assistant', 'Admin'])),
   "isActive": zod.boolean(),
-  "mfaEnabled": zod.boolean()
+  "mfaEnabled": zod.boolean(),
+  "hasPassword": zod.boolean(),
+  "lastSignInOn": zod.iso.date().nullable()
 })
 
 export const DeactivateUserParams = zod.object({
-  "email": zod.string()
+  "id": zod.uuid()
 })
 
 export const DeactivateUserResponse = zod.unknown()
+
+export const ReactivateUserParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const ReactivateUserResponse = zod.unknown()
+
+export const ResetUserMfaParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const ResetUserMfaResponse = zod.unknown()
+
+export const InviteUserParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const InviteUserResponse = zod.object({
+  "userId": zod.uuid(),
+  "token": zod.string(),
+  "expiresAt": zod.iso.datetime({"offset":true})
+})
 

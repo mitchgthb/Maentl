@@ -96,7 +96,7 @@ namespace BL.Services
                 if (!people.TryGetValue(member.UserId, out var person) || (!person.IsActive && !current.ContainsKey(member.UserId)))
                     throw DomainException.Invalid("Unknown colleague.");
                 if (member.IsLead && !RolePermissions.For(person.Roles).Contains(Permission.TimeApprove))
-                    throw DomainException.Invalid($"{person.DisplayName} needs the manager or partner role to lead a team.");
+                    throw DomainException.Invalid($"{person.DisplayName} needs the team lead or partner role to lead a team.");
             }
 
             team.Name = name;

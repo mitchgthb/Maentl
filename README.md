@@ -52,6 +52,11 @@ dotnet run --project Maentl
   On the **Security** page people can add passkeys (WebAuthn, built into ASP.NET Core Identity) and then
   sign in without password or code. Passkeys work only on the configured site and always with the
   device's own check (fingerprint, face or PIN). The authenticator app stays on as the way back in.
+- **Invitations**: a firm admin invites someone on the **People** page and passes the link on (there is no
+  e-mail yet). It works once, for 3 days; a newer invitation, the first password or a deactivation ends it,
+  and the key sits after the `#`, so it reaches no log. Someone who already has a password cannot be
+  invited again: together with an MFA reset that would let an admin sign in as a colleague. A forgotten
+  password therefore has no self-service way back yet.
 - **Step-up**: changing users, teams or firm settings, revoking a colleague's device and adding or
   removing a passkey need a second factor from the last 5 minutes (`[RequireStepUp]`,
   `Maentl/Auth/StepUp.cs`). Signing in counts. Otherwise the API answers 403 with code
@@ -99,7 +104,7 @@ dotnet run --project Maentl
   the hash before it, so a changed or removed event breaks the chain. Once a day `AuditAnchorWorker`
   checks every firm and writes the last number and hash to a file outside the database
   (`Audit:AnchorFile`); a log that was shortened or rewritten as a whole no longer fits it. A broken log
-  is logged as critical. Firm admins can check their own log: `GET /api/audit/verification`.
+  is logged as critical. Firm admins can check their own log: `GET /api/audit/verification`, also shown on the **Audit log** page. Exports (CSV, step-up) are in the log themselves.
 - **Input at the door**: every field accepts only its expected shape, enforced on the API's request
   types and query parameters (`DTO/Validation.cs`). Examples: a tax year is 2000–2100, a KvK number
   is 8 digits, money has at most 2 decimals, enum values travel as names only, and date ranges are in

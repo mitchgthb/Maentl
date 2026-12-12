@@ -5,22 +5,27 @@
  * OpenAPI spec version: v1
  */
 import {
+  useMutation,
   useQuery
 } from '@tanstack/react-query';
 import type {
   DataTag,
   DefinedInitialDataOptions,
   DefinedUseQueryResult,
+  MutationFunction,
   QueryClient,
   QueryFunction,
   QueryKey,
   UndefinedInitialDataOptions,
+  UseMutationOptions,
+  UseMutationResult,
   UseQueryOptions,
   UseQueryResult
 } from '@tanstack/react-query';
 
 import type {
   AuditEventResponse,
+  AuditFilter,
   AuditVerificationResponse,
   ListAuditEventsParams
 } from '../../model';
@@ -30,6 +35,26 @@ import { apiFetch } from '../../../fetcher';
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
+
+const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string | number | boolean | bigint | readonly string[] | undefined>)[]) => {
+  const seen = new Set<string>();
+  const layers: [string, string | readonly string[]][][] = [];
+  for (const source of sources.reverse()) {
+    if (!source) continue;
+    const entries = source instanceof Headers
+      ? source.entries()
+      : Symbol.iterator in source
+        ? Array.from(source as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string])
+        : Object.entries<string | number | boolean | bigint | readonly string[] | undefined>(source);
+    const layer: [string, string | readonly string[]][] = [];
+    for (const [name, value] of entries) {
+      if (value !== undefined && !seen.has(name.toLowerCase())) layer.push([name, typeof value === 'object' ? value : String(value)]);
+    }
+    for (const [name] of layer) seen.add(name.toLowerCase());
+    layers.push(layer);
+  }
+  return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
+};
 
 
 const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKey: K } => {
@@ -264,3 +289,82 @@ export function useListAuditEvents<TData = Awaited<ReturnType<typeof listAuditEv
 
 
 
+export type exportAuditEventsResponseDefault = {
+  data: unknown
+  status: number
+}
+
+;
+export type exportAuditEventsResponseError = (exportAuditEventsResponseDefault) & {
+  headers: Headers;
+};
+
+export type exportAuditEventsResponse = (exportAuditEventsResponseError)
+
+export const getExportAuditEventsUrl = () => {
+
+
+
+
+  return `/api/audit/export`
+}
+
+export const exportAuditEvents = async (auditFilter: AuditFilter, options?: Parameters<typeof apiFetch>[1]): Promise<exportAuditEventsResponse> => {
+
+  return apiFetch<exportAuditEventsResponse>(getExportAuditEventsUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(auditFilter)
+  }
+);}
+
+
+
+
+
+export const getExportAuditEventsMutationKey = () => ['exportAuditEvents'] as const;
+
+export const getExportAuditEventsMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof exportAuditEvents>>, TError,ExportAuditEventsMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof exportAuditEvents>>, TError,ExportAuditEventsMutationVariables, TContext> => {
+
+const mutationKey = getExportAuditEventsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof exportAuditEvents>>, ExportAuditEventsMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  exportAuditEvents(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ExportAuditEventsMutationResult = NonNullable<Awaited<ReturnType<typeof exportAuditEvents>>>
+    export type ExportAuditEventsMutationBody = AuditFilter
+    export type ExportAuditEventsMutationError = unknown
+    export type ExportAuditEventsMutationVariables = {data: AuditFilter}
+
+    export const useExportAuditEvents = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof exportAuditEvents>>, TError,ExportAuditEventsMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof exportAuditEvents>>,
+        TError,
+        ExportAuditEventsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getExportAuditEventsMutationOptions(options), queryClient);
+    }

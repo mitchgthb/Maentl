@@ -8,6 +8,12 @@ import ClientsView from "@/pages/ClientsView"
 import ServiceTypesView from "@/pages/ServiceTypesView"
 import ApprovalsView from "@/pages/ApprovalsView"
 import DevicesView from "@/pages/DevicesView"
+import PeopleView from "@/pages/PeopleView"
+import TeamsView from "@/pages/TeamsView"
+import FirmDevicesView from "@/pages/FirmDevicesView"
+import FirmSettingsView from "@/pages/FirmSettingsView"
+import AuditView from "@/pages/AuditView"
+import InvitationView from "@/pages/InvitationView"
 import LoginView from "@/pages/LoginView"
 import SecurityView from "@/pages/SecurityView"
 import StepUpDialog from "@/components/StepUpDialog"
@@ -66,6 +72,7 @@ const Home: React.FC = () => <Navigate to={homePath(useAuth().user)} replace />
 const AppRoutes: React.FC = () => (
   <Routes>
     <Route path="/login" element={<LoginView />} />
+    <Route path="/invitation" element={<InvitationView />} />
     <Route path="/mfa-setup" element={<MfaSetupView />} />
 
     <Route element={<ProtectedLayout />}>
@@ -73,6 +80,7 @@ const AppRoutes: React.FC = () => (
       <Route element={<Needs permission="OwnWork" />}>
         <Route path="/inbox" element={<InboxView />} />
         <Route path="/time" element={<TimeView />} />
+        <Route path="/devices" element={<DevicesView />} />
       </Route>
       <Route element={<Needs permission="TimeApprove" />}>
         <Route path="/approvals" element={<ApprovalsView />} />
@@ -80,7 +88,19 @@ const AppRoutes: React.FC = () => (
       <Route path="/dossiers" element={<DossiersView />} />
       <Route path="/clients" element={<ClientsView />} />
       <Route path="/services" element={<ServiceTypesView />} />
-      <Route path="/devices" element={<DevicesView />} />
+      <Route element={<Needs permission="UsersManage" />}>
+        <Route path="/people" element={<PeopleView />} />
+        <Route path="/teams" element={<TeamsView />} />
+      </Route>
+      <Route element={<Needs permission="DevicesManage" />}>
+        <Route path="/firm-devices" element={<FirmDevicesView />} />
+      </Route>
+      <Route element={<Needs permission="SettingsManage" />}>
+        <Route path="/firm-settings" element={<FirmSettingsView />} />
+      </Route>
+      <Route element={<Needs permission="AuditView" />}>
+        <Route path="/audit" element={<AuditView />} />
+      </Route>
       <Route path="/security" element={<SecurityView />} />
     </Route>
 

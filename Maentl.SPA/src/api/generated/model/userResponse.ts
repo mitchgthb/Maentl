@@ -13,4 +13,7 @@ export interface UserResponse {
   roles: UserRole[];
   isActive: boolean;
   mfaEnabled: boolean;
+  hasPassword: boolean;
+  /** @nullable */
+  lastSignInOn: string | null;
 }

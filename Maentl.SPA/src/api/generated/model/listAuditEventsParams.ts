@@ -11,13 +11,21 @@ export type ListAuditEventsParams = {
    * @maxLength 100
    * @pattern ^[A-Za-z]+$
    */
-  entityType?: string;
+  EntityType?: string;
   /**
    * @minLength 0
    * @maxLength 100
    * @pattern ^[^\x00-\x1F\x7F]*$
    */
-  entityId?: string;
+  EntityId?: string;
+  ActorId?: string;
+  From?: string;
+  To?: string;
+  /**
+   * @minimum 1
+   * @maximum 9223372036854776000
+   */
+  before?: number;
   /**
    * @minimum 1
    * @maximum 500

@@ -21,13 +21,15 @@ namespace BL.Services
         private readonly UserManager<AppUser> _userManager;
         private readonly ITenantProvider _tenant;
         private readonly ILiveSessions _live;
+        private readonly ITenantOverride _actAs;
 
-        public UserService(MaentlDbContext db, UserManager<AppUser> userManager, ITenantProvider tenant, ILiveSessions live)
+        public UserService(MaentlDbContext db, UserManager<AppUser> userManager, ITenantProvider tenant, ILiveSessions live, ITenantOverride actAs)
         {
             _db = db;
             _userManager = userManager;
             _tenant = tenant;
             _live = live;
+            _actAs = actAs;
         }
 
         private Guid TenantId => _tenant.TenantId ?? throw new InvalidOperationException("No tenant for this request.");
@@ -80,7 +82,7 @@ namespace BL.Services
             if (await _userManager.FindByEmailAsync(request.Email) is not null)
                 throw DomainException.Invalid("This email address cannot be used.");
 
-            // No password: the user sets one through the invite flow (next step on the roadmap).
+            // No password: the person sets one with their invitation (InviteAsync).
             var user = new AppUser
             {
                 Id = Guid.NewGuid(),
@@ -95,10 +97,11 @@ namespace BL.Services
             return ToResponse(user);
         }
 
-        public async Task<bool> DeactivateAsync(string email)
+        public async Task DeactivateAsync(Guid id)
         {
-            var user = await FindInTenantAsync(email);
-            if (user is null) return false;
+            // The admin doing this stays, so a firm cannot lose its last one here.
+            if (id == _tenant.UserId) throw DomainException.Forbidden("You cannot deactivate yourself.");
+            var user = await LoadAsync(id);
 
             var before = AuditState(user);
             user.IsActive = false;
@@ -113,7 +116,67 @@ namespace BL.Services
             }
             _db.DeviceEnrolmentCodes.RemoveRange(await _db.DeviceEnrolmentCodes.Where(c => c.UserId == user.Id).ToListAsync());
             await SaveAndEndSessionsAsync(user);
-            return true;
+        }
+
+        public async Task ReactivateAsync(Guid id)
+        {
+            var user = await LoadAsync(id);
+            if (user.IsActive) return;
+            var before = AuditState(user);
+            user.IsActive = true;
+            AddAudit("Updated", user, before, AuditState(user));
+            await SaveAndEndSessionsAsync(user);
+        }
+
+        public async Task ResetMfaAsync(Guid id)
+        {
+            // Otherwise a stolen session could put the thief's own phone in its place.
+            if (id == _tenant.UserId) throw DomainException.Forbidden("You cannot reset your own sign-in. Ask another admin.");
+            var user = await LoadAsync(id);
+
+            var passkeys = await _db.Set<IdentityUserPasskey<Guid>>().Where(p => p.UserId == id).ToListAsync();
+            var secrets = await _db.UserTokens.Where(t => t.UserId == id).ToListAsync(); // authenticator key and recovery codes
+            AddAudit("Updated", user,
+                JsonSerializer.Serialize(new { user.TwoFactorEnabled, Passkeys = passkeys.Count }),
+                JsonSerializer.Serialize(new { TwoFactorEnabled = false, Passkeys = 0 }));
+            user.TwoFactorEnabled = false;
+            _db.RemoveRange(passkeys);
+            _db.UserTokens.RemoveRange(secrets);
+            await SaveAndEndSessionsAsync(user);
+        }
+
+        // ---------- Invitations ----------
+
+        // Identity's own signed token: it names the person, the purpose and their security stamp, and
+        // expires. Setting the password changes the stamp, so it works once.
+        private const string Invitation = "Invitation";
+
+        /// <summary>How long an invitation works.</summary>
+        public static readonly TimeSpan InvitationLifetime = TimeSpan.FromDays(3);
+
+        public async Task<InvitationResponse> InviteAsync(Guid id)
+        {
+            var user = await LoadAsync(id);
+            if (!user.IsActive) throw DomainException.Conflict("This person is deactivated.");
+            // Never for an account in use: with a new password and an MFA reset an admin could sign in as someone else.
+            if (user.PasswordHash is not null) throw DomainException.Conflict("This person has already set a password.");
+
+            AddAudit("Created", user, null, JsonSerializer.Serialize(new { user.Email, user.DisplayName }), Invitation);
+            var expires = DateTime.UtcNow + InvitationLifetime;
+            await SaveAndEndSessionsAsync(user); // a new stamp: earlier invitations stop working
+            return new InvitationResponse(user.Id, await _userManager.GenerateUserTokenAsync(user, TokenOptions.DefaultProvider, Invitation), expires);
+        }
+
+        public async Task<AppUser?> AcceptInvitationAsync(Guid id, string token, string password)
+        {
+            var user = await _db.Users.Include(u => u.Tenant).FirstOrDefaultAsync(u => u.Id == id);
+            if (user is not { IsActive: true, PasswordHash: null, Tenant.IsActive: true }
+                || !await _userManager.VerifyUserTokenAsync(user, TokenOptions.DefaultProvider, Invitation, token)) return null;
+
+            _actAs.ActAs(user.TenantId, user.Id, user.Email);
+            AddAudit("Updated", user, "{\"HasPassword\":false}", "{\"HasPassword\":true}");
+            ThrowOnError(await _userManager.AddPasswordAsync(user, password));
+            return user;
         }
 
         /// <summary>
@@ -131,7 +194,7 @@ namespace BL.Services
 
         // Users are not tenant-owned rows, so the automatic audit log does not see them. Saved
         // together with the change itself.
-        private void AddAudit(string action, AppUser user, string? before, string after)
+        private void AddAudit(string action, AppUser user, string? before, string after, string entityType = "User")
         {
             if (before == after) return;
             _db.AuditEvents.Add(new AuditEvent
@@ -141,12 +204,15 @@ namespace BL.Services
                 ActorEmail = _tenant.UserEmail,
                 IpAddress = _tenant.IpAddress,
                 Action = action,
-                EntityType = "User",
+                EntityType = entityType,
                 EntityId = user.Id.ToString(),
                 Before = before,
                 After = after,
             });
         }
+
+        private async Task<AppUser> LoadAsync(Guid id) =>
+            await TenantUsers.FirstOrDefaultAsync(u => u.Id == id) ?? throw DomainException.NotFound("Person");
 
         private Task<AppUser?> FindInTenantAsync(string email)
         {
@@ -161,6 +227,6 @@ namespace BL.Services
         }
 
         private static UserResponse ToResponse(AppUser u) =>
-            new(u.Id, u.Email ?? string.Empty, u.DisplayName, u.Roles, u.IsActive, u.TwoFactorEnabled);
+            new(u.Id, u.Email ?? string.Empty, u.DisplayName, u.Roles, u.IsActive, u.TwoFactorEnabled, u.PasswordHash is not null, u.LastSignInOn);
     }
 }

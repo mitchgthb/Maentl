@@ -87,6 +87,9 @@ namespace Maentl.SQL.Model
 
         /// <summary>The half minute (Unix time / 30) of the last authenticator code used. Only a later one is accepted.</summary>
         public long? LastCodeStep { get; private set; }
+
+        /// <summary>The day of the last sign-in, so a firm admin can spot unused accounts. No time: nobody needs to know more.</summary>
+        public DateOnly? LastSignInOn { get; private set; }
     }
 
     /// <summary>

@@ -41,14 +41,42 @@ namespace Maentl.WebApi.Controllers
         public async Task<ActionResult<UserResponse>> CreateOrUpdate(UserRequest request) =>
             Ok(await users.CreateOrUpdateAsync(request));
 
-        [HttpPost("{email}/deactivate", Name = "deactivateUser")]
+        [HttpPost("{id:guid}/deactivate", Name = "deactivateUser")]
         [RequireStepUp]
         [RequirePermission(Permission.UsersManage)]
-        public async Task<IActionResult> Deactivate(string email)
+        public async Task<IActionResult> Deactivate(Guid id)
         {
-            if (string.Equals(email, User.GetEmail(), StringComparison.OrdinalIgnoreCase))
-                return Problem(title: "You cannot deactivate yourself.", statusCode: StatusCodes.Status400BadRequest);
-            return await users.DeactivateAsync(email) ? NoContent() : NotFound();
+            await users.DeactivateAsync(id);
+            return NoContent();
+        }
+
+        [HttpPost("{id:guid}/reactivate", Name = "reactivateUser")]
+        [RequireStepUp]
+        [RequirePermission(Permission.UsersManage)]
+        public async Task<IActionResult> Reactivate(Guid id)
+        {
+            await users.ReactivateAsync(id);
+            return NoContent();
+        }
+
+        /// <summary>For someone who lost their phone: they set up a new authenticator app after their next password.</summary>
+        [HttpPost("{id:guid}/reset-mfa", Name = "resetUserMfa")]
+        [RequireStepUp]
+        [RequirePermission(Permission.UsersManage)]
+        public async Task<IActionResult> ResetMfa(Guid id)
+        {
+            await users.ResetMfaAsync(id);
+            return NoContent();
+        }
+
+        /// <summary>A one-time invitation to pass on to someone who never signed in. Replaces an earlier one.</summary>
+        [HttpPost("{id:guid}/invitation", Name = "inviteUser")]
+        [RequireStepUp]
+        [RequirePermission(Permission.UsersManage)]
+        public async Task<ActionResult<InvitationResponse>> Invite(Guid id)
+        {
+            Response.Headers.CacheControl = "no-store";
+            return Ok(await users.InviteAsync(id));
         }
     }
 

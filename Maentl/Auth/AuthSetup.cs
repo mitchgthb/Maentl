@@ -210,6 +210,9 @@ namespace Maentl.Auth
                 .AddDefaultTokenProviders()
                 .AddTokenProvider<SingleUseAuthenticatorProvider>(TokenOptions.DefaultAuthenticatorProvider); // each code works once
 
+            // Invitations are the only use of these tokens.
+            services.Configure<DataProtectionTokenProviderOptions>(o => o.TokenLifespan = BL.Services.UserService.InvitationLifetime);
+
             // Browser session: one HttpOnly, Secure, SameSite=Strict, host-only cookie.
             services.ConfigureApplicationCookie(o =>
             {

@@ -6,9 +6,10 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Alert, AlertDescription } from "@/components/ui/alert"
-import { Check, Copy, Loader2, ShieldCheck } from "lucide-react"
+import { Loader2, ShieldCheck } from "lucide-react"
 import { QRCodeSVG } from "qrcode.react"
 import { CodeText } from "@/components/ui/code-text"
+import { CopyButton } from "@/components/ui/copy-button"
 import { useAuth } from "../context/AuthContext"
 import { enableMfa, getMfaSetup } from "../services/authService"
 import { constrain, rules } from "@/lib/inputRules"
@@ -133,29 +134,6 @@ const MfaSetupView: React.FC = () => {
         </form>
       )}
     </Page>
-  )
-}
-
-const CopyButton: React.FC<{ text: string; label?: string; size?: "sm"; className?: string }> = ({
-  text,
-  label = "Copy",
-  size,
-  className,
-}) => {
-  const [state, setState] = useState<"idle" | "copied" | "failed">("idle")
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(text)
-      setState("copied")
-    } catch {
-      setState("failed") // the browser refused access to the clipboard
-    }
-  }
-  return (
-    <Button type="button" variant="outline" size={size} className={className} onClick={copy}>
-      {state === "copied" ? <Check /> : <Copy />}
-      <span aria-live="polite">{state === "copied" ? "Copied" : state === "failed" ? "Select and copy by hand" : label}</span>
-    </Button>
   )
 }
 

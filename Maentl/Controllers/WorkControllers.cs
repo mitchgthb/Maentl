@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Text;
 using BL.Suggestions;
 using BL.Work;
 using DTO;
@@ -197,7 +198,7 @@ namespace Maentl.WebApi.Controllers
     [Route("api/audit")]
     [ApiController]
     [RequirePermission(Permission.AuditView)]
-    public sealed class AuditController(IAuditService audit, BL.Audit.IAuditChainService chain) : ControllerBase
+    public sealed class AuditController(BL.Audit.IAuditService audit, BL.Audit.IAuditChainService chain) : ControllerBase
     {
         /// <summary>Works out every hash of the log again and compares it with the last one kept outside the database.</summary>
         [HttpGet("verification", Name = "verifyAuditLog")]
@@ -205,9 +206,17 @@ namespace Maentl.WebApi.Controllers
 
         [HttpGet(Name = "listAuditEvents")]
         public async Task<ActionResult<IReadOnlyList<AuditEventResponse>>> List(
-            [FromQuery, StringLength(100), RegularExpression("^[A-Za-z]+$")] string? entityType,
-            [FromQuery, StringLength(100), RegularExpression(DTO.TextPatterns.Line), DTO.NoHiddenCharacters] string? entityId,
-            [FromQuery, Range(1, 500)] int take = 100) =>
-            Ok(await audit.ListAsync(entityType, entityId, take));
+            [FromQuery] AuditFilter filter, [FromQuery, Range(1, long.MaxValue)] long? before, [FromQuery, Range(1, 500)] int take = 100) =>
+            Ok(await audit.ListAsync(filter, before, take));
+
+        /// <summary>A CSV file of a period. POST: the export itself is recorded.</summary>
+        [HttpPost("export", Name = "exportAuditEvents")]
+        [RequireStepUp]
+        [Produces("text/csv")]
+        public async Task<FileContentResult> Export(AuditFilter filter)
+        {
+            Response.Headers.CacheControl = "no-store";
+            return File(Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(await audit.ExportAsync(filter))).ToArray(), "text/csv", "taxflow-audit-log.csv");
+        }
     }
 }

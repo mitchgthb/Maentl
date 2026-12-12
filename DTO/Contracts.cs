@@ -377,7 +377,12 @@ namespace DTO
         public required List<UserRole> Roles { get; init; }
     }
 
-    public sealed record UserResponse(Guid Id, string Email, string DisplayName, IReadOnlyList<UserRole> Roles, bool IsActive, bool MfaEnabled);
+    /// <param name="HasPassword">False until the person has used their invitation.</param>
+    public sealed record UserResponse(
+        Guid Id, string Email, string DisplayName, IReadOnlyList<UserRole> Roles, bool IsActive, bool MfaEnabled, bool HasPassword, DateOnly? LastSignInOn);
+
+    /// <summary>Lets one person set their password, once. Shown to the admin only now, to pass on; not stored.</summary>
+    public sealed record InvitationResponse(Guid UserId, string Token, DateTime ExpiresAt);
 
     /// <summary>A colleague's name, for pickers and lists. No address, roles or account details.</summary>
     public sealed record ColleagueResponse(Guid Id, string DisplayName, bool IsActive);
@@ -412,6 +417,24 @@ namespace DTO
     public sealed record AuditEventResponse(
         long Id, DateTime At, string? ActorEmail, string Action, string EntityType, string EntityId, string? Before, string? After, string? IpAddress,
         bool DetailsHidden);
+
+    /// <summary>Which part of the audit log to read. Empty fields do not filter.</summary>
+    public sealed class AuditFilter
+    {
+        [StringLength(100), RegularExpression("^[A-Za-z]+$")]
+        public string? EntityType { get; init; }
+
+        [StringLength(100), RegularExpression(TextPatterns.Line), NoHiddenCharacters]
+        public string? EntityId { get; init; }
+
+        /// <summary>Who did it.</summary>
+        public Guid? ActorId { get; init; }
+
+        /// <summary>First and last day, Dutch time.</summary>
+        public DateOnly? From { get; init; }
+
+        public DateOnly? To { get; init; }
+    }
 
     /// <summary>Whether the firm's audit log is complete and unchanged.</summary>
     /// <param name="FirstBroken">Number of the first event that is missing, added or changed.</param>

@@ -15,6 +15,7 @@ namespace Maentl.Auth
     {
         public sealed record LoginRequest(string Email, string Password);
         public sealed record CodeRequest(string Code);
+        public sealed record InvitationRequest(Guid UserId, string Token, string Password);
         public sealed record LoginResponse(string Status);
         public sealed record SessionUser(
             Guid Id, string Name, string Email, string[] Roles, string[] Permissions, Guid? TenantId, bool Mfa, bool MfaEnrolled, bool HasPasskey);
@@ -34,6 +35,8 @@ namespace Maentl.Auth
             login.MapPost("/", LoginAsync).WithName("bffLogin");
             login.MapPost("/mfa", LoginMfaAsync).WithName("bffLoginMfa");
             login.MapPost("/recovery", LoginRecoveryAsync).WithName("bffLoginRecovery");
+
+            bff.MapPost("/invitation", AcceptInvitationAsync).AllowAnonymous().RequireRateLimiting(RateLimits.Auth).WithName("bffInvitation");
 
             bff.MapGet("/user", GetUserAsync).AllowAnonymous().WithName("bffUser");
             bff.MapPost("/logout", LogoutAsync).RequireAuthorization(Policies.Session).WithName("bffLogout");
@@ -75,6 +78,24 @@ namespace Maentl.Auth
             // Password-only session: can reach /bff/mfa/* to enrol, nothing else (fallback policy needs amr=mfa).
             if (result.Succeeded) return Results.Ok(new LoginResponse("mfa_enrollment_required"));
             return SignInFailed();
+        }
+
+        // The first password of an invited person. They are signed in with it at once, and set up MFA next.
+        private static async Task<IResult> AcceptInvitationAsync(
+            InvitationRequest body, HttpContext http, BL.Interfaces.IUserService service, SignInManager<AppUser> signIn)
+        {
+            if (http.User.Identity?.IsAuthenticated == true)
+                return Results.Problem(title: "Someone is signed in in this browser. Sign out first.", statusCode: StatusCodes.Status409Conflict);
+
+            if (string.IsNullOrEmpty(body.Password) || body.Password.Length > MaxPasswordLength)
+                return Results.Problem(title: "Choose a password of 12 to 512 characters.", statusCode: StatusCodes.Status400BadRequest);
+            var user = string.IsNullOrEmpty(body.Token) || body.Token.Length > 2048
+                ? null : await service.AcceptInvitationAsync(body.UserId, body.Token, body.Password);
+            if (user is null)
+                return Results.Problem(title: "This invitation does not work any more. Ask your firm's admin for a new one.", statusCode: StatusCodes.Status400BadRequest);
+
+            var result = await signIn.PasswordSignInAsync(user, body.Password, isPersistent: false, lockoutOnFailure: true);
+            return result.Succeeded ? Results.Ok(new LoginResponse("mfa_enrollment_required")) : SignInFailed();
         }
 
         private static async Task<IResult> LoginMfaAsync(CodeRequest body, SignInManager<AppUser> signIn)

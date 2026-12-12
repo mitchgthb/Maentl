@@ -60,7 +60,8 @@ public sealed partial class PermissionMatrixTests(TestApp app) : IClassFixture<T
         ["listFirmTimeEntries"] = Leaders, ["listTimeColleagues"] = Leaders, ["approveTimeEntry"] = Leaders, // whose: TeamTests
 
         // Configuration
-        ["listUsers"] = Admins, ["saveUser"] = Admins, ["deactivateUser"] = Admins, ["updateFirmSettings"] = Admins,
+        ["listUsers"] = Admins, ["saveUser"] = Admins, ["deactivateUser"] = Admins, ["reactivateUser"] = Admins,
+        ["resetUserMfa"] = Admins, ["inviteUser"] = Admins, ["exportAuditEvents"] = Admins, ["updateFirmSettings"] = Admins,
         ["listTeams"] = Admins, ["createTeam"] = Admins, ["updateTeam"] = Admins, ["deleteTeam"] = Admins,
         ["listFirmDevices"] = Admins, ["revokeFirmDevice"] = Admins, ["listAuditEvents"] = Admins, ["verifyAuditLog"] = Admins,
 
@@ -72,13 +73,13 @@ public sealed partial class PermissionMatrixTests(TestApp app) : IClassFixture<T
     /// <summary>Need a second factor from the last five minutes on top (StepUpTests tries it on one of them).</summary>
     private static readonly string[] StepUp =
     [
-        "saveUser", "deactivateUser", "updateFirmSettings", "createTeam", "updateTeam", "deleteTeam", "revokeFirmDevice",
+        "saveUser", "deactivateUser", "reactivateUser", "resetUserMfa", "inviteUser", "exportAuditEvents", "updateFirmSettings", "createTeam", "updateTeam", "deleteTeam", "revokeFirmDevice",
         "bffPasskeyOptions", "bffPasskeyAdd", "bffPasskeyRemove",
     ];
 
     /// <summary>Reachable without signing in.</summary>
     private static readonly string[] Public =
-        ["bffLogin", "bffLoginMfa", "bffLoginRecovery", "bffPasskeyLoginOptions", "bffPasskeyLogin", "bffUser", "enrolDevice", "/connect/authorize", "/connect/token"];
+        ["bffInvitation", "bffLogin", "bffLoginMfa", "bffLoginRecovery", "bffPasskeyLoginOptions", "bffPasskeyLogin", "bffUser", "enrolDevice", "/connect/authorize", "/connect/token"];
 
     /// <summary>Reachable after the password, before MFA is set up.</summary>
     private static readonly string[] PasswordOnly = ["bffLogout", "bffMfaSetup", "bffMfaEnable"];
@@ -101,7 +102,7 @@ public sealed partial class PermissionMatrixTests(TestApp app) : IClassFixture<T
                     e.Metadata.GetMetadata<IEndpointNameMetadata>()?.EndpointName
                         ?? e.Metadata.GetMetadata<IRouteNameMetadata>()?.RouteName ?? pattern,
                     e.Metadata.GetMetadata<IHttpMethodMetadata>()?.HttpMethods.FirstOrDefault() ?? "GET",
-                    RouteParameter().Replace(pattern, m => m.Groups[1].Value == "email" ? "nobody@a.test" : Guid.NewGuid().ToString()));
+                    RouteParameter().Replace(pattern, m => Guid.NewGuid().ToString()));
             })
             .DistinctBy(e => e.Key).ToList();
 
@@ -239,7 +240,7 @@ public sealed partial class PermissionMatrixTests(TestApp app) : IClassFixture<T
         Assert.Equal(HttpStatusCode.OK, (await recover.GetAsync("/api/users", Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await recover.GetAsync("/api/suggestions", Ct)).StatusCode);
 
-        Assert.Equal(HttpStatusCode.NoContent, (await adam.PostAsync($"/api/users/{TestApp.RecoverA}/deactivate", null, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await adam.PostAsync($"/api/users/{await app.UserIdAsync(TestApp.RecoverA)}/deactivate", null, Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await recover.GetAsync("/api/clients", Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await recover.GetAsync("/bff/user", Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await device.GetAsync("/api/ingest/session", Ct)).StatusCode);

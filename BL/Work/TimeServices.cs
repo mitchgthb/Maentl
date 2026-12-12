@@ -326,35 +326,4 @@ namespace BL.Work
             };
         }
     }
-
-    public interface IAuditService
-    {
-        Task<IReadOnlyList<AuditEventResponse>> ListAsync(string? entityType, string? entityId, int take);
-    }
-
-    /// <summary>
-    /// The log holds the full content of changed rows, people's time included. Who may not see
-    /// the whole firm's time (a firm admin who is not also a partner) sees that an entry changed, by whom and when, not what is in it.
-    /// </summary>
-    public sealed class AuditService(MaentlDbContext db, IAccessService access) : IAuditService
-    {
-        private static readonly HashSet<string> TimeEntities = [nameof(TimeEntry)];
-
-        public async Task<IReadOnlyList<AuditEventResponse>> ListAsync(string? entityType, string? entityId, int take)
-        {
-            await access.RequireAsync(Permission.AuditView);
-            var seesTime = await access.CanAsync(Permission.TimeView) && await access.CanAsync(Permission.FirmTime);
-            var query = db.AuditEvents.AsNoTracking();
-            if (!string.IsNullOrWhiteSpace(entityType)) query = query.Where(a => a.EntityType == entityType);
-            if (!string.IsNullOrWhiteSpace(entityId)) query = query.Where(a => a.EntityId == entityId);
-            return (await query.OrderByDescending(a => a.Id).Take(Math.Clamp(take, 1, 500)).ToListAsync())
-                .Select(a =>
-                {
-                    var hidden = !seesTime && TimeEntities.Contains(a.EntityType);
-                    return new AuditEventResponse(a.Id, a.At, a.ActorEmail, a.Action, a.EntityType, a.EntityId,
-                        hidden ? null : a.Before, hidden ? null : a.After, a.IpAddress, hidden);
-                })
-                .ToList();
-        }
-    }
 }

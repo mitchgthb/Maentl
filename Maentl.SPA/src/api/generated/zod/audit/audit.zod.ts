@@ -25,6 +25,9 @@ export const listAuditEventsQueryEntityIdMax = 100;
 
 
 export const listAuditEventsQueryEntityIdRegExp = new RegExp('^[^\\x00-\\x1F\\x7F]*$');
+export const listAuditEventsQueryBeforeMin = 1;
+export const listAuditEventsQueryBeforeMax = 9223372036854776000;
+
 export const listAuditEventsQueryTakeDefault = 100;
 export const listAuditEventsQueryTakeMin = 1;
 export const listAuditEventsQueryTakeMax = 500;
@@ -32,8 +35,12 @@ export const listAuditEventsQueryTakeMax = 500;
 
 
 export const ListAuditEventsQueryParams = zod.object({
-  "entityType": zod.string().min(listAuditEventsQueryEntityTypeMin).max(listAuditEventsQueryEntityTypeMax).regex(listAuditEventsQueryEntityTypeRegExp).optional(),
-  "entityId": zod.string().min(listAuditEventsQueryEntityIdMin).max(listAuditEventsQueryEntityIdMax).regex(listAuditEventsQueryEntityIdRegExp).optional(),
+  "EntityType": zod.string().min(listAuditEventsQueryEntityTypeMin).max(listAuditEventsQueryEntityTypeMax).regex(listAuditEventsQueryEntityTypeRegExp).optional(),
+  "EntityId": zod.string().min(listAuditEventsQueryEntityIdMin).max(listAuditEventsQueryEntityIdMax).regex(listAuditEventsQueryEntityIdRegExp).optional(),
+  "ActorId": zod.uuid().optional(),
+  "From": zod.iso.date().optional(),
+  "To": zod.iso.date().optional(),
+  "before": zod.int().min(listAuditEventsQueryBeforeMin).max(listAuditEventsQueryBeforeMax).optional(),
   "take": zod.int().min(listAuditEventsQueryTakeMin).max(listAuditEventsQueryTakeMax).default(listAuditEventsQueryTakeDefault)
 })
 
@@ -50,4 +57,26 @@ export const ListAuditEventsResponseItem = zod.object({
   "detailsHidden": zod.boolean()
 })
 export const ListAuditEventsResponse = zod.array(ListAuditEventsResponseItem)
+
+export const exportAuditEventsBodyEntityTypeMin = 0;
+export const exportAuditEventsBodyEntityTypeMax = 100;
+
+
+export const exportAuditEventsBodyEntityTypeRegExp = new RegExp('^[A-Za-z]+$');
+export const exportAuditEventsBodyEntityIdMin = 0;
+export const exportAuditEventsBodyEntityIdMax = 100;
+
+
+export const exportAuditEventsBodyEntityIdRegExp = new RegExp('^[^\\x00-\\x1F\\x7F]*$');
+
+
+export const ExportAuditEventsBody = zod.object({
+  "entityType": zod.string().min(exportAuditEventsBodyEntityTypeMin).max(exportAuditEventsBodyEntityTypeMax).regex(exportAuditEventsBodyEntityTypeRegExp).nullish(),
+  "entityId": zod.string().min(exportAuditEventsBodyEntityIdMin).max(exportAuditEventsBodyEntityIdMax).regex(exportAuditEventsBodyEntityIdRegExp).nullish(),
+  "actorId": zod.uuid().nullish(),
+  "from": zod.iso.date().nullish(),
+  "to": zod.iso.date().nullish()
+})
+
+export const ExportAuditEventsResponse = zod.unknown()
 

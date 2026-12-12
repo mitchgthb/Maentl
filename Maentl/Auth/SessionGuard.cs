@@ -29,6 +29,8 @@ namespace Maentl.Auth
             var session = new UserSession { Id = Guid.NewGuid(), TenantId = tenantId, UserId = userId, CreatedAt = now, ExpiresAt = now + MaxLifetime };
             db.UserSessions.Add(session);
             await db.SaveChangesAsync();
+            var today = BL.Suggestions.FirmClock.LocalDate(now);
+            await db.Users.Where(u => u.Id == userId).ExecuteUpdateAsync(u => u.SetProperty(x => x.LastSignInOn, today));
             return session;
         }
 
