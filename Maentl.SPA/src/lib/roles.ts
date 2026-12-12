@@ -8,6 +8,8 @@ export type Permission =
   | "ServicesEdit"
   | "TimeView"
   | "TimeApprove"
+  | "FirmTime"
+  | "TimeExport"
   | "UsersManage"
   | "SettingsManage"
   | "DevicesManage"
@@ -25,7 +27,7 @@ export const roleInfo: { role: UserRole; label: string; adds: string }[] = [
   { role: UserRole.Consultant, label: "Employee", adds: "does client work and keeps their own time" },
   { role: UserRole.Assistant, label: "Assistant", adds: "own time, and keeps clients and dossiers up to date" },
   { role: UserRole.Manager, label: "Team lead", adds: "sees and approves the confirmed time of teams they lead" },
-  { role: UserRole.Partner, label: "Partner", adds: "services and rates, and confirmed time of the whole firm" },
+  { role: UserRole.Partner, label: "Partner", adds: "services and rates, confirmed time of the whole firm, and exporting it" },
   { role: UserRole.Admin, label: "Firm admin", adds: "people, teams, devices, settings and audit log; nobody's time" },
 ]
 

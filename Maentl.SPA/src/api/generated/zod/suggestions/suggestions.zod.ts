@@ -86,11 +86,17 @@ export const AcceptSuggestionResponse = zod.object({
   "chargeBasis": zod.enum(['Hourly', 'Standard']),
   "chargedAmount": zod.number().nullable(),
   "isBillable": zod.boolean(),
-  "status": zod.enum(['Draft', 'Confirmed', 'Approved', 'Exported']),
+  "status": zod.enum(['Draft', 'Confirmed', 'Approved', 'Exported', 'Returned']),
   "description": zod.string().nullable(),
   "confirmedAt": zod.iso.datetime({"offset":true}).nullable(),
   "approvedAt": zod.iso.datetime({"offset":true}).nullable(),
-  "canApprove": zod.boolean()
+  "canApprove": zod.boolean(),
+  "returnNote": zod.string().nullable(),
+  "returnedBy": zod.string().nullable(),
+  "returnedAt": zod.iso.datetime({"offset":true}).nullable(),
+  "approvedBy": zod.string().nullable(),
+  "exportedBy": zod.string().nullable(),
+  "exportedAt": zod.iso.datetime({"offset":true}).nullable()
 })
 
 export const SplitSuggestionParams = zod.object({

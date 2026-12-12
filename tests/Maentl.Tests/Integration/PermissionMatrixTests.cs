@@ -47,6 +47,7 @@ public sealed partial class PermissionMatrixTests(TestApp app) : IClassFixture<T
         ["splitSuggestion"] = Workers, ["rejectSuggestion"] = Workers,
         ["listMyTimeEntries"] = Workers, ["getTimeEntry"] = Workers, ["createTimeEntry"] = Workers,
         ["updateTimeEntry"] = Workers, ["confirmTimeEntry"] = Workers, ["deleteTimeEntry"] = Workers,
+        ["listReturnedTimeEntries"] = Workers, ["getTimeTodo"] = Workers,
         ["createEnrolmentCode"] = Workers, ["listMyDevices"] = Workers, ["revokeDevice"] = Workers, ["setDossierStatus"] = Workers,
         ["ingestActivities"] = Workers, ["getDeviceSession"] = Workers,
         ["/hubs/work"] = Workers, ["/hubs/work/negotiate"] = Workers,
@@ -58,6 +59,8 @@ public sealed partial class PermissionMatrixTests(TestApp app) : IClassFixture<T
 
         // Other people's time
         ["listFirmTimeEntries"] = Leaders, ["listTimeColleagues"] = Leaders, ["approveTimeEntry"] = Leaders, // whose: TeamTests
+        ["approveTimeEntries"] = Leaders, ["returnTimeEntries"] = Leaders, ["getTeamWeek"] = Leaders, // LeadershipTests
+        ["getFirmOverview"] = Partners, ["exportTimeEntries"] = Partners, ["listTimeExports"] = Partners,
 
         // Configuration
         ["listUsers"] = Admins, ["saveUser"] = Admins, ["deactivateUser"] = Admins, ["reactivateUser"] = Admins,
@@ -73,7 +76,7 @@ public sealed partial class PermissionMatrixTests(TestApp app) : IClassFixture<T
     /// <summary>Need a second factor from the last five minutes on top (StepUpTests tries it on one of them).</summary>
     private static readonly string[] StepUp =
     [
-        "saveUser", "deactivateUser", "reactivateUser", "resetUserMfa", "inviteUser", "exportAuditEvents", "updateFirmSettings", "createTeam", "updateTeam", "deleteTeam", "revokeFirmDevice",
+        "saveUser", "deactivateUser", "reactivateUser", "resetUserMfa", "inviteUser", "exportAuditEvents", "exportTimeEntries", "updateFirmSettings", "createTeam", "updateTeam", "deleteTeam", "revokeFirmDevice",
         "bffPasskeyOptions", "bffPasskeyAdd", "bffPasskeyRemove",
     ];
 

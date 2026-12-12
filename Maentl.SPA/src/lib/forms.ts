@@ -111,6 +111,22 @@ export const isoDate = (date: Date): string => {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
 }
 
+/** A day some days later, or earlier with a negative number. At noon, so a clock change never moves the date. */
+export const addDays = (day: string, days: number): string => {
+  const date = new Date(`${day}T12:00:00`)
+  date.setDate(date.getDate() + days)
+  return isoDate(date)
+}
+
+/** The first day of this month, or of one some months later or earlier. */
+export const monthStart = (months = 0): string => {
+  const now = new Date()
+  return isoDate(new Date(now.getFullYear(), now.getMonth() + months, 1))
+}
+
+/** "63%", or a dash when there is nothing to divide. */
+export const formatShare = (part: number, whole: number): string => (whole > 0 ? `${Math.round((part / whole) * 100)}%` : "–")
+
 export const formatTime = (value: string | null): string =>
   value ? new Intl.DateTimeFormat("nl-NL", { dateStyle: "short", timeStyle: "short" }).format(new Date(value)) : "—"
 

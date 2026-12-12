@@ -38,5 +38,8 @@ namespace Enums
 
         /// <summary>Widens TimeView and TimeApprove from one's own teams to the whole firm.</summary>
         FirmTime = 10,
+
+        /// <summary>Take the firm's approved time out as a file.</summary>
+        TimeExport = 11,
     }
 }

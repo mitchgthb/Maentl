@@ -1,44 +1,87 @@
 import { useState } from "react"
+import { useSearchParams } from "react-router"
 import { useQueryClient } from "@tanstack/react-query"
-import { CheckCheck } from "lucide-react"
+import { CheckCheck, Undo2 } from "lucide-react"
 import {
-  getListFirmTimeEntriesQueryKey,
-  useApproveTimeEntry,
+  useApproveTimeEntries,
   useListFirmTimeEntries,
   useListTimeColleagues,
+  useReturnTimeEntries,
 } from "@/api/generated/endpoints/time-entries/time-entries"
 import { TimeEntryStatus } from "@/api/generated/model"
 import { Button } from "@/components/ui/button"
 import { Combobox } from "@/components/ui/combobox"
-import { ErrorText, Field, PageHeader } from "@/components/ui/field"
+import { ErrorText, Field, PageHeader, Textarea } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { errorMessage, formatMinutes, formatMoney, isoDate } from "@/lib/forms"
-import { TimeStatusBadge } from "@/pages/timeStatus"
+import { errorMessage, formatMinutes, formatMoney, isoDate, monthStart } from "@/lib/forms"
+import { constrain, rules } from "@/lib/inputRules"
+import { refreshTime } from "@/lib/timeQueries"
+import { TimeHistory, TimeStatusBadge } from "@/pages/timeStatus"
+
+/** What the API takes in one decision. */
+const maxAtOnce = 500
+
+const isDay = (value: string | null): value is string => /^\d{4}-\d{2}-\d{2}$/.test(value ?? "")
 
 /** Confirmed time of the teams you lead, or of the firm for partners. The server decides who you see and may approve. */
 const ApprovalsView: React.FC = () => {
   const queryClient = useQueryClient()
-  const [from, setFrom] = useState(() => {
-    const d = new Date()
-    return isoDate(new Date(d.getFullYear(), d.getMonth() - 1, 1))
-  })
-  const [to, setTo] = useState(() => isoDate(new Date()))
-  const [userId, setUserId] = useState("")
+  // Team week links here with a person and a week.
+  const [link] = useSearchParams()
+  const [from, setFrom] = useState(() => (isDay(link.get("from")) ? link.get("from")! : monthStart(-1)))
+  const [to, setTo] = useState(() => (isDay(link.get("to")) ? link.get("to")! : isoDate(new Date())))
+  const [userId, setUserId] = useState(() => link.get("user") ?? "")
   const [onlyOpen, setOnlyOpen] = useState(true)
+  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set())
+  /** The text of the note while one is being written. */
+  const [note, setNote] = useState<string | null>(null)
 
+  const complete = from !== "" && to !== "" && from <= to
   const users = useListTimeColleagues()
-  const entries = useListFirmTimeEntries({ from, to, userId: userId || undefined })
-  const approve = useApproveTimeEntry({
-    mutation: { onSuccess: () => queryClient.invalidateQueries({ queryKey: getListFirmTimeEntriesQueryKey() }) },
-  })
+  const entries = useListFirmTimeEntries({ from, to, userId: userId || undefined }, { query: { enabled: complete } })
+  const done = {
+    mutation: {
+      onSuccess: () => {
+        setPicked(new Set())
+        setNote(null)
+      },
+      onSettled: () => refreshTime(queryClient), // also after a refusal: the list was out of date
+    },
+  }
+  const approve = useApproveTimeEntries(done)
+  const giveBack = useReturnTimeEntries(done)
+  const busy = approve.isPending || giveBack.isPending
 
   const names = new Map(users.data?.data.map((u) => [u.id, u.displayName]))
   const rows = (entries.data?.data ?? []).filter((e) => !onlyOpen || e.status === TimeEntryStatus.Confirmed)
+  const open = rows.filter((e) => e.canApprove)
+  // Only what is on the screen: a filter never leaves something selected out of sight.
+  const chosen = open.filter((e) => picked.has(e.id))
+  const ids = chosen.map((e) => e.id)
+  const tooMany = ids.length > maxAtOnce
+
+  const toggle = (id: string, on: boolean) => {
+    const next = new Set(picked)
+    if (on) next.add(id)
+    else next.delete(id)
+    setPicked(next)
+  }
+
+  const sendBack = (e: React.FormEvent) => {
+    e.preventDefault()
+    const text = (note ?? "").trim()
+    if (text) giveBack.mutate({ data: { ids, note: text } })
+  }
+
+  const error = entries.error ?? users.error ?? approve.error ?? giveBack.error
 
   return (
     <div>
-      <PageHeader title="Approvals" description="Confirmed time of the people you lead. Partners see the whole firm." />
+      <PageHeader
+        title="Approvals"
+        description="Confirmed time of the people you lead. Partners see the whole firm, and approve leads and partners."
+      />
 
       <div className="mb-4 flex flex-wrap items-end gap-4">
         <Field label="From">
@@ -64,45 +107,100 @@ const ApprovalsView: React.FC = () => {
         </label>
       </div>
 
-      <ErrorText>
-        {entries.error ? errorMessage(entries.error) : approve.error ? errorMessage(approve.error) : null}
-      </ErrorText>
+      <div className="mb-2 flex flex-wrap items-center gap-2">
+        <Button disabled={busy || ids.length === 0 || tooMany} onClick={() => approve.mutate({ data: { ids } })}>
+          <CheckCheck /> Approve selected
+        </Button>
+        <Button variant="outline" disabled={busy || ids.length === 0 || tooMany} onClick={() => setNote(note ?? "")}>
+          <Undo2 /> Return with note…
+        </Button>
+        <p className="text-sm text-muted-foreground" aria-live="polite">
+          {tooMany
+            ? `Select at most ${maxAtOnce} entries at a time.`
+            : `${ids.length} of ${open.length} selected · ${formatMinutes(chosen.reduce((sum, e) => sum + e.actualMinutes, 0))}`}
+        </p>
+      </div>
+
+      {note !== null && ids.length > 0 && (
+        <form onSubmit={sendBack} className="mb-4 max-w-2xl space-y-2 rounded-md border p-4">
+          <Field label={`What should be different? (${ids.length} ${ids.length === 1 ? "entry" : "entries"})`}>
+            <Textarea
+              autoFocus
+              required
+              {...constrain({ value: note, onChange: (e) => setNote(e.target.value) }, rules.lines(500))}
+            />
+          </Field>
+          <p className="text-xs text-muted-foreground">
+            The entry goes back to your colleague, who reads this note and corrects it. Nobody changes someone else&apos;s time.
+          </p>
+          <div className="flex gap-2">
+            <Button type="submit" disabled={busy || note.trim() === ""}>
+              Return
+            </Button>
+            <Button type="button" variant="outline" onClick={() => setNote(null)}>
+              Cancel
+            </Button>
+          </div>
+        </form>
+      )}
+
+      <ErrorText>{!complete ? "Choose a first and a last day, in that order." : error ? errorMessage(error) : null}</ErrorText>
       <Table>
         <TableHeader>
           <TableRow>
+            <TableHead className="w-10">
+              <input
+                type="checkbox"
+                aria-label="Select everything you may approve"
+                disabled={open.length === 0}
+                checked={open.length > 0 && chosen.length === open.length}
+                onChange={(e) => setPicked(e.target.checked ? new Set(open.map((o) => o.id)) : new Set())}
+              />
+            </TableHead>
             <TableHead>Colleague</TableHead>
             <TableHead>Date</TableHead>
-            <TableHead>Dossier</TableHead>
-            <TableHead>Time</TableHead>
-            <TableHead>Amount</TableHead>
+            <TableHead>Work</TableHead>
+            <TableHead className="text-right">Time</TableHead>
+            <TableHead className="text-right">Amount</TableHead>
             <TableHead>Status</TableHead>
-            <TableHead />
           </TableRow>
         </TableHeader>
         <TableBody>
-          {rows.map((e) => (
-            <TableRow key={e.id}>
-              <TableCell>{names.get(e.userId) ?? "—"}</TableCell>
-              <TableCell>{e.workDate}</TableCell>
-              <TableCell>{e.dossierTitle ?? `${e.serviceTypeName ?? "Internal"} (internal)`}</TableCell>
-              <TableCell>{formatMinutes(e.actualMinutes)}</TableCell>
-              <TableCell>{e.isBillable ? formatMoney(e.chargedAmount) : "not billable"}</TableCell>
-              <TableCell>
-                <TimeStatusBadge status={e.status} />
-              </TableCell>
-              <TableCell className="text-right">
-                {e.canApprove && (
-                  <Button size="sm" variant="outline" disabled={approve.isPending} onClick={() => approve.mutate({ id: e.id })}>
-                    <CheckCheck /> Approve
-                  </Button>
-                )}
-              </TableCell>
-            </TableRow>
-          ))}
-          {!entries.isPending && rows.length === 0 && (
+          {rows.map((e) => {
+            const name = names.get(e.userId) ?? "—"
+            return (
+              <TableRow key={e.id}>
+                <TableCell>
+                  {e.canApprove && (
+                    <input
+                      type="checkbox"
+                      aria-label={`Select ${name}, ${e.workDate}, ${formatMinutes(e.actualMinutes)}`}
+                      checked={picked.has(e.id)}
+                      onChange={(event) => toggle(e.id, event.target.checked)}
+                    />
+                  )}
+                </TableCell>
+                <TableCell>{name}</TableCell>
+                <TableCell className="whitespace-nowrap">{e.workDate}</TableCell>
+                <TableCell>
+                  {e.dossierTitle ?? `${e.serviceTypeName ?? "Internal"} (internal)`}
+                  {e.description && <p className="text-xs text-muted-foreground">{e.description}</p>}
+                </TableCell>
+                <TableCell className="whitespace-nowrap text-right tabular-nums">{formatMinutes(e.actualMinutes)}</TableCell>
+                <TableCell className="whitespace-nowrap text-right tabular-nums">
+                  {e.isBillable ? formatMoney(e.chargedAmount) : "not billable"}
+                </TableCell>
+                <TableCell>
+                  <TimeStatusBadge status={e.status} />
+                  <TimeHistory entry={e} />
+                </TableCell>
+              </TableRow>
+            )
+          })}
+          {entries.data && rows.length === 0 && (
             <TableRow>
               <TableCell colSpan={7} className="text-center text-muted-foreground">
-                Nothing to approve in this period.
+                {onlyOpen ? "Nothing to approve in this period." : "No confirmed time in this period."}
               </TableCell>
             </TableRow>
           )}

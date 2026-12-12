@@ -33,4 +33,16 @@ export interface TimeEntryResponse {
   /** @nullable */
   approvedAt: string | null;
   canApprove: boolean;
+  /** @nullable */
+  returnNote: string | null;
+  /** @nullable */
+  returnedBy: string | null;
+  /** @nullable */
+  returnedAt: string | null;
+  /** @nullable */
+  approvedBy: string | null;
+  /** @nullable */
+  exportedBy: string | null;
+  /** @nullable */
+  exportedAt: string | null;
 }

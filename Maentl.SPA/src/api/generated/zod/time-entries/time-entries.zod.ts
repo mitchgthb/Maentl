@@ -25,11 +25,17 @@ export const ListMyTimeEntriesResponseItem = zod.object({
   "chargeBasis": zod.enum(['Hourly', 'Standard']),
   "chargedAmount": zod.number().nullable(),
   "isBillable": zod.boolean(),
-  "status": zod.enum(['Draft', 'Confirmed', 'Approved', 'Exported']),
+  "status": zod.enum(['Draft', 'Confirmed', 'Approved', 'Exported', 'Returned']),
   "description": zod.string().nullable(),
   "confirmedAt": zod.iso.datetime({"offset":true}).nullable(),
   "approvedAt": zod.iso.datetime({"offset":true}).nullable(),
-  "canApprove": zod.boolean()
+  "canApprove": zod.boolean(),
+  "returnNote": zod.string().nullable(),
+  "returnedBy": zod.string().nullable(),
+  "returnedAt": zod.iso.datetime({"offset":true}).nullable(),
+  "approvedBy": zod.string().nullable(),
+  "exportedBy": zod.string().nullable(),
+  "exportedAt": zod.iso.datetime({"offset":true}).nullable()
 })
 export const ListMyTimeEntriesResponse = zod.array(ListMyTimeEntriesResponseItem)
 
@@ -66,11 +72,17 @@ export const CreateTimeEntryResponse = zod.object({
   "chargeBasis": zod.enum(['Hourly', 'Standard']),
   "chargedAmount": zod.number().nullable(),
   "isBillable": zod.boolean(),
-  "status": zod.enum(['Draft', 'Confirmed', 'Approved', 'Exported']),
+  "status": zod.enum(['Draft', 'Confirmed', 'Approved', 'Exported', 'Returned']),
   "description": zod.string().nullable(),
   "confirmedAt": zod.iso.datetime({"offset":true}).nullable(),
   "approvedAt": zod.iso.datetime({"offset":true}).nullable(),
-  "canApprove": zod.boolean()
+  "canApprove": zod.boolean(),
+  "returnNote": zod.string().nullable(),
+  "returnedBy": zod.string().nullable(),
+  "returnedAt": zod.iso.datetime({"offset":true}).nullable(),
+  "approvedBy": zod.string().nullable(),
+  "exportedBy": zod.string().nullable(),
+  "exportedAt": zod.iso.datetime({"offset":true}).nullable()
 })
 
 export const ListFirmTimeEntriesQueryParams = zod.object({
@@ -92,11 +104,17 @@ export const ListFirmTimeEntriesResponseItem = zod.object({
   "chargeBasis": zod.enum(['Hourly', 'Standard']),
   "chargedAmount": zod.number().nullable(),
   "isBillable": zod.boolean(),
-  "status": zod.enum(['Draft', 'Confirmed', 'Approved', 'Exported']),
+  "status": zod.enum(['Draft', 'Confirmed', 'Approved', 'Exported', 'Returned']),
   "description": zod.string().nullable(),
   "confirmedAt": zod.iso.datetime({"offset":true}).nullable(),
   "approvedAt": zod.iso.datetime({"offset":true}).nullable(),
-  "canApprove": zod.boolean()
+  "canApprove": zod.boolean(),
+  "returnNote": zod.string().nullable(),
+  "returnedBy": zod.string().nullable(),
+  "returnedAt": zod.iso.datetime({"offset":true}).nullable(),
+  "approvedBy": zod.string().nullable(),
+  "exportedBy": zod.string().nullable(),
+  "exportedAt": zod.iso.datetime({"offset":true}).nullable()
 })
 export const ListFirmTimeEntriesResponse = zod.array(ListFirmTimeEntriesResponseItem)
 
@@ -124,11 +142,17 @@ export const GetTimeEntryResponse = zod.object({
   "chargeBasis": zod.enum(['Hourly', 'Standard']),
   "chargedAmount": zod.number().nullable(),
   "isBillable": zod.boolean(),
-  "status": zod.enum(['Draft', 'Confirmed', 'Approved', 'Exported']),
+  "status": zod.enum(['Draft', 'Confirmed', 'Approved', 'Exported', 'Returned']),
   "description": zod.string().nullable(),
   "confirmedAt": zod.iso.datetime({"offset":true}).nullable(),
   "approvedAt": zod.iso.datetime({"offset":true}).nullable(),
-  "canApprove": zod.boolean()
+  "canApprove": zod.boolean(),
+  "returnNote": zod.string().nullable(),
+  "returnedBy": zod.string().nullable(),
+  "returnedAt": zod.iso.datetime({"offset":true}).nullable(),
+  "approvedBy": zod.string().nullable(),
+  "exportedBy": zod.string().nullable(),
+  "exportedAt": zod.iso.datetime({"offset":true}).nullable()
 })
 
 export const UpdateTimeEntryParams = zod.object({
@@ -168,11 +192,17 @@ export const UpdateTimeEntryResponse = zod.object({
   "chargeBasis": zod.enum(['Hourly', 'Standard']),
   "chargedAmount": zod.number().nullable(),
   "isBillable": zod.boolean(),
-  "status": zod.enum(['Draft', 'Confirmed', 'Approved', 'Exported']),
+  "status": zod.enum(['Draft', 'Confirmed', 'Approved', 'Exported', 'Returned']),
   "description": zod.string().nullable(),
   "confirmedAt": zod.iso.datetime({"offset":true}).nullable(),
   "approvedAt": zod.iso.datetime({"offset":true}).nullable(),
-  "canApprove": zod.boolean()
+  "canApprove": zod.boolean(),
+  "returnNote": zod.string().nullable(),
+  "returnedBy": zod.string().nullable(),
+  "returnedAt": zod.iso.datetime({"offset":true}).nullable(),
+  "approvedBy": zod.string().nullable(),
+  "exportedBy": zod.string().nullable(),
+  "exportedAt": zod.iso.datetime({"offset":true}).nullable()
 })
 
 export const DeleteTimeEntryParams = zod.object({
@@ -198,11 +228,17 @@ export const ConfirmTimeEntryResponse = zod.object({
   "chargeBasis": zod.enum(['Hourly', 'Standard']),
   "chargedAmount": zod.number().nullable(),
   "isBillable": zod.boolean(),
-  "status": zod.enum(['Draft', 'Confirmed', 'Approved', 'Exported']),
+  "status": zod.enum(['Draft', 'Confirmed', 'Approved', 'Exported', 'Returned']),
   "description": zod.string().nullable(),
   "confirmedAt": zod.iso.datetime({"offset":true}).nullable(),
   "approvedAt": zod.iso.datetime({"offset":true}).nullable(),
-  "canApprove": zod.boolean()
+  "canApprove": zod.boolean(),
+  "returnNote": zod.string().nullable(),
+  "returnedBy": zod.string().nullable(),
+  "returnedAt": zod.iso.datetime({"offset":true}).nullable(),
+  "approvedBy": zod.string().nullable(),
+  "exportedBy": zod.string().nullable(),
+  "exportedAt": zod.iso.datetime({"offset":true}).nullable()
 })
 
 export const ApproveTimeEntryParams = zod.object({
@@ -222,10 +258,157 @@ export const ApproveTimeEntryResponse = zod.object({
   "chargeBasis": zod.enum(['Hourly', 'Standard']),
   "chargedAmount": zod.number().nullable(),
   "isBillable": zod.boolean(),
-  "status": zod.enum(['Draft', 'Confirmed', 'Approved', 'Exported']),
+  "status": zod.enum(['Draft', 'Confirmed', 'Approved', 'Exported', 'Returned']),
   "description": zod.string().nullable(),
   "confirmedAt": zod.iso.datetime({"offset":true}).nullable(),
   "approvedAt": zod.iso.datetime({"offset":true}).nullable(),
-  "canApprove": zod.boolean()
+  "canApprove": zod.boolean(),
+  "returnNote": zod.string().nullable(),
+  "returnedBy": zod.string().nullable(),
+  "returnedAt": zod.iso.datetime({"offset":true}).nullable(),
+  "approvedBy": zod.string().nullable(),
+  "exportedBy": zod.string().nullable(),
+  "exportedAt": zod.iso.datetime({"offset":true}).nullable()
 })
+
+export const approveTimeEntriesBodyIdsMin = 1;
+export const approveTimeEntriesBodyIdsMax = 500;
+
+
+
+export const ApproveTimeEntriesBody = zod.object({
+  "ids": zod.array(zod.uuid()).min(approveTimeEntriesBodyIdsMin).max(approveTimeEntriesBodyIdsMax)
+})
+
+export const ApproveTimeEntriesResponse = zod.unknown()
+
+export const returnTimeEntriesBodyIdsMin = 1;
+export const returnTimeEntriesBodyIdsMax = 500;
+
+export const returnTimeEntriesBodyNoteMin = 1;
+export const returnTimeEntriesBodyNoteMax = 500;
+
+
+export const returnTimeEntriesBodyNoteRegExp = new RegExp('^[^\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F\\x7F]*$');
+
+
+export const ReturnTimeEntriesBody = zod.object({
+  "ids": zod.array(zod.uuid()).min(returnTimeEntriesBodyIdsMin).max(returnTimeEntriesBodyIdsMax),
+  "note": zod.string().min(returnTimeEntriesBodyNoteMin).max(returnTimeEntriesBodyNoteMax).regex(returnTimeEntriesBodyNoteRegExp)
+})
+
+export const ReturnTimeEntriesResponse = zod.unknown()
+
+export const ListReturnedTimeEntriesResponseItem = zod.object({
+  "id": zod.uuid(),
+  "userId": zod.uuid(),
+  "dossierId": zod.uuid().nullable(),
+  "dossierTitle": zod.string().nullable(),
+  "serviceTypeId": zod.uuid().nullable(),
+  "serviceTypeName": zod.string().nullable(),
+  "isInternal": zod.boolean(),
+  "workDate": zod.iso.date(),
+  "actualMinutes": zod.int(),
+  "chargeBasis": zod.enum(['Hourly', 'Standard']),
+  "chargedAmount": zod.number().nullable(),
+  "isBillable": zod.boolean(),
+  "status": zod.enum(['Draft', 'Confirmed', 'Approved', 'Exported', 'Returned']),
+  "description": zod.string().nullable(),
+  "confirmedAt": zod.iso.datetime({"offset":true}).nullable(),
+  "approvedAt": zod.iso.datetime({"offset":true}).nullable(),
+  "canApprove": zod.boolean(),
+  "returnNote": zod.string().nullable(),
+  "returnedBy": zod.string().nullable(),
+  "returnedAt": zod.iso.datetime({"offset":true}).nullable(),
+  "approvedBy": zod.string().nullable(),
+  "exportedBy": zod.string().nullable(),
+  "exportedAt": zod.iso.datetime({"offset":true}).nullable()
+})
+export const ListReturnedTimeEntriesResponse = zod.array(ListReturnedTimeEntriesResponseItem)
+
+export const GetTimeTodoResponse = zod.object({
+  "returned": zod.int(),
+  "waiting": zod.int(),
+  "oldestWaiting": zod.iso.date().nullable(),
+  "openDays": zod.array(zod.iso.date())
+})
+
+export const GetTeamWeekQueryParams = zod.object({
+  "day": zod.iso.date().optional()
+})
+
+export const GetTeamWeekResponse = zod.object({
+  "monday": zod.iso.date(),
+  "teams": zod.array(zod.object({
+  "id": zod.uuid(),
+  "name": zod.string()
+})),
+  "people": zod.array(zod.object({
+  "userId": zod.uuid(),
+  "displayName": zod.string(),
+  "teamIds": zod.array(zod.uuid()),
+  "days": zod.array(zod.object({
+  "date": zod.iso.date(),
+  "minutes": zod.int(),
+  "billableMinutes": zod.int(),
+  "waiting": zod.int()
+})),
+  "emptyDays": zod.int(),
+  "canApprove": zod.boolean()
+}))
+})
+
+export const GetFirmOverviewQueryParams = zod.object({
+  "from": zod.iso.date().optional(),
+  "to": zod.iso.date().optional()
+})
+
+export const GetFirmOverviewResponse = zod.object({
+  "total": zod.object({
+  "minutes": zod.int(),
+  "billableMinutes": zod.int(),
+  "amount": zod.number(),
+  "waiting": zod.int(),
+  "oldestWaiting": zod.iso.date().nullable()
+}),
+  "teams": zod.array(zod.object({
+  "id": zod.uuid(),
+  "name": zod.string(),
+  "members": zod.int(),
+  "totals": zod.object({
+  "minutes": zod.int(),
+  "billableMinutes": zod.int(),
+  "amount": zod.number(),
+  "waiting": zod.int(),
+  "oldestWaiting": zod.iso.date().nullable()
+})
+})),
+  "noTeam": zod.object({
+  "minutes": zod.int(),
+  "billableMinutes": zod.int(),
+  "amount": zod.number(),
+  "waiting": zod.int(),
+  "oldestWaiting": zod.iso.date().nullable()
+})
+})
+
+export const ExportTimeEntriesBody = zod.object({
+  "from": zod.iso.date().optional(),
+  "to": zod.iso.date().optional(),
+  "includeExported": zod.boolean().optional()
+})
+
+export const ExportTimeEntriesResponse = zod.unknown()
+
+export const ListTimeExportsResponseItem = zod.object({
+  "id": zod.string(),
+  "at": zod.iso.datetime({"offset":true}),
+  "by": zod.string(),
+  "from": zod.iso.date(),
+  "to": zod.iso.date(),
+  "includeExported": zod.boolean(),
+  "entries": zod.int(),
+  "minutes": zod.int()
+})
+export const ListTimeExportsResponse = zod.array(ListTimeExportsResponseItem)
 

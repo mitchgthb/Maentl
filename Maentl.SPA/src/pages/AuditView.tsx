@@ -18,6 +18,7 @@ import { Input } from "@/components/ui/input"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { useAuth } from "@/context/AuthContext"
 import { auditTypes, describeAudit, type AuditLine } from "@/lib/auditText"
+import { saveCsv } from "@/lib/download"
 import { errorMessage, formatTime, isoDate } from "@/lib/forms"
 import { can } from "@/lib/roles"
 
@@ -114,12 +115,7 @@ const AuditView: React.FC = () => {
   const download = useExportAuditEvents({
     mutation: {
       onSuccess: (response, { data }) => {
-        const file = new Blob(["\uFEFF", String(response.data)], { type: "text/csv" }) // the mark tells Excel it is UTF-8
-        const link = document.createElement("a")
-        link.href = URL.createObjectURL(file)
-        link.download = `taxflow-audit-log-${data.from}-${data.to}.csv`
-        link.click()
-        window.setTimeout(() => URL.revokeObjectURL(link.href), 10_000)
+        saveCsv(String(response.data), `taxflow-audit-log-${data.from}-${data.to}.csv`)
         return queryClient.invalidateQueries({ queryKey: getListAuditEventsQueryKey() }) // the export is in the log now
       },
     },

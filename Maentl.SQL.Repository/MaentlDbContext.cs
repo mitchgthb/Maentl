@@ -174,6 +174,11 @@ namespace Maentl.SQL.Repository
                 // A suggestion becomes at most one time entry, even when accepted twice at the same moment.
                 e.HasIndex(t => new { t.TenantId, t.SuggestionId }).IsUnique().HasFilter("\"SuggestionId\" IS NOT NULL");
                 e.Property(t => t.ChargedAmount).HasPrecision(12, 2);
+                e.HasIndex(t => new { t.TenantId, t.Status, t.WorkDate });
+                e.HasOne<AppUser>().WithMany()
+                    .HasForeignKey(t => new { t.TenantId, t.ReturnedByUserId })
+                    .HasPrincipalKey(u => new { u.TenantId, u.Id })
+                    .OnDelete(DeleteBehavior.Restrict);
                 e.HasOne<AppUser>().WithMany()
                     .HasForeignKey(t => new { t.TenantId, t.UserId })
                     .HasPrincipalKey(u => new { u.TenantId, u.Id })

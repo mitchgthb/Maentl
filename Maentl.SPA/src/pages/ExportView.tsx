@@ -1,0 +1,110 @@
+import type React from "react"
+import { useState } from "react"
+import { useQueryClient } from "@tanstack/react-query"
+import { Download } from "lucide-react"
+import { useExportTimeEntries, useListTimeExports } from "@/api/generated/endpoints/time-entries/time-entries"
+import { Button } from "@/components/ui/button"
+import { ErrorText, Field, PageHeader } from "@/components/ui/field"
+import { Input } from "@/components/ui/input"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { saveCsv } from "@/lib/download"
+import { addDays, errorMessage, formatDay, formatMinutes, formatTime, isoDate, monthStart } from "@/lib/forms"
+import { refreshTime } from "@/lib/timeQueries"
+
+/** Approved time as a file, for invoicing or the firm's own administration. For partners. */
+const ExportView: React.FC = () => {
+  const queryClient = useQueryClient()
+  const [today] = useState(() => isoDate(new Date()))
+  const [from, setFrom] = useState(() => monthStart(-1))
+  const [to, setTo] = useState(() => addDays(monthStart(), -1))
+  const [includeExported, setIncludeExported] = useState(false)
+  const complete = from !== "" && to !== "" && from <= to
+
+  const exports = useListTimeExports()
+  const download = useExportTimeEntries({
+    mutation: {
+      onSuccess: (response, { data }) => {
+        saveCsv(String(response.data), `taxflow-time-${data.from}-${data.to}.csv`)
+        return refreshTime(queryClient)
+      },
+    },
+  })
+  const rows = exports.data?.data ?? []
+
+  return (
+    <div>
+      <PageHeader title="Export" description="Approved time as a CSV file that opens in Excel." />
+
+      <form
+        className="mb-2 flex flex-wrap items-end gap-4"
+        onSubmit={(e) => {
+          e.preventDefault()
+          download.mutate({ data: { from, to, includeExported } })
+        }}
+      >
+        <Field label="From">
+          <Input type="date" min="2000-01-01" max={to || today} value={from} onChange={(e) => setFrom(e.target.value)} />
+        </Field>
+        <Field label="To">
+          <Input type="date" min={from || "2000-01-01"} max={today} value={to} onChange={(e) => setTo(e.target.value)} />
+        </Field>
+        <label className="flex items-center gap-2 pb-2 text-sm">
+          <input type="checkbox" checked={includeExported} onChange={(e) => setIncludeExported(e.target.checked)} />
+          Also what was exported before
+        </label>
+        <Button type="submit" disabled={!complete || download.isPending}>
+          <Download /> Export
+        </Button>
+      </form>
+      <p className="mb-4 max-w-3xl text-sm text-muted-foreground">
+        The file holds names of clients and colleagues: keep it only as long as you need it. TaxFlow keeps no copy. Exported
+        time is marked, so the next file does not hold it twice. Colleagues see that you exported their time.
+      </p>
+      <ErrorText>
+        {!complete
+          ? "Choose a first and a last day, in that order."
+          : download.error
+            ? errorMessage(download.error)
+            : exports.error
+              ? errorMessage(exports.error)
+              : null}
+      </ErrorText>
+
+      <h2 className="mb-2 mt-8 text-lg font-semibold">Earlier exports</h2>
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>When</TableHead>
+            <TableHead>Who</TableHead>
+            <TableHead>Period</TableHead>
+            <TableHead className="text-right">Entries</TableHead>
+            <TableHead className="text-right">Time</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {rows.map((e) => (
+            <TableRow key={e.id}>
+              <TableCell className="whitespace-nowrap">{formatTime(e.at)}</TableCell>
+              <TableCell>{e.by}</TableCell>
+              <TableCell>
+                {formatDay(e.from)} – {formatDay(e.to)}
+                {e.includeExported && <span className="ml-2 text-xs text-muted-foreground">with earlier exports</span>}
+              </TableCell>
+              <TableCell className="text-right tabular-nums">{e.entries}</TableCell>
+              <TableCell className="text-right tabular-nums">{formatMinutes(e.minutes)}</TableCell>
+            </TableRow>
+          ))}
+          {exports.data && rows.length === 0 && (
+            <TableRow>
+              <TableCell colSpan={5} className="text-center text-muted-foreground">
+                Nothing was exported yet.
+              </TableCell>
+            </TableRow>
+          )}
+        </TableBody>
+      </Table>
+    </div>
+  )
+}
+
+export default ExportView

@@ -24,11 +24,20 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  ApproveTimeRequest,
   ColleagueResponse,
+  FirmOverviewResponse,
+  GetFirmOverviewParams,
+  GetTeamWeekParams,
   ListFirmTimeEntriesParams,
   ListMyTimeEntriesParams,
+  ReturnTimeRequest,
+  TeamWeekResponse,
   TimeEntryRequest,
-  TimeEntryResponse
+  TimeEntryResponse,
+  TimeExportRequest,
+  TimeExportResponse,
+  TimeTodoResponse
 } from '../../model';
 
 import { apiFetch } from '../../../fetcher';
@@ -903,3 +912,779 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       > => {
       return useMutation(getApproveTimeEntryMutationOptions(options), queryClient);
     }
+    export type approveTimeEntriesResponse200 = {
+  data: void
+  status: 200
+}
+
+export type approveTimeEntriesResponseSuccess = (approveTimeEntriesResponse200) & {
+  headers: Headers;
+};
+;
+
+export type approveTimeEntriesResponse = (approveTimeEntriesResponseSuccess)
+
+export const getApproveTimeEntriesUrl = () => {
+
+
+
+
+  return `/api/time-entries/approve`
+}
+
+export const approveTimeEntries = async (approveTimeRequest: ApproveTimeRequest, options?: Parameters<typeof apiFetch>[1]): Promise<approveTimeEntriesResponse> => {
+
+  return apiFetch<approveTimeEntriesResponse>(getApproveTimeEntriesUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(approveTimeRequest)
+  }
+);}
+
+
+
+
+
+export const getApproveTimeEntriesMutationKey = () => ['approveTimeEntries'] as const;
+
+export const getApproveTimeEntriesMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approveTimeEntries>>, TError,ApproveTimeEntriesMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof approveTimeEntries>>, TError,ApproveTimeEntriesMutationVariables, TContext> => {
+
+const mutationKey = getApproveTimeEntriesMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof approveTimeEntries>>, ApproveTimeEntriesMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  approveTimeEntries(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ApproveTimeEntriesMutationResult = NonNullable<Awaited<ReturnType<typeof approveTimeEntries>>>
+    export type ApproveTimeEntriesMutationBody = ApproveTimeRequest
+    export type ApproveTimeEntriesMutationError = unknown
+    export type ApproveTimeEntriesMutationVariables = {data: ApproveTimeRequest}
+
+    export const useApproveTimeEntries = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approveTimeEntries>>, TError,ApproveTimeEntriesMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof approveTimeEntries>>,
+        TError,
+        ApproveTimeEntriesMutationVariables,
+        TContext
+      > => {
+      return useMutation(getApproveTimeEntriesMutationOptions(options), queryClient);
+    }
+    export type returnTimeEntriesResponse200 = {
+  data: void
+  status: 200
+}
+
+export type returnTimeEntriesResponseSuccess = (returnTimeEntriesResponse200) & {
+  headers: Headers;
+};
+;
+
+export type returnTimeEntriesResponse = (returnTimeEntriesResponseSuccess)
+
+export const getReturnTimeEntriesUrl = () => {
+
+
+
+
+  return `/api/time-entries/return`
+}
+
+export const returnTimeEntries = async (returnTimeRequest: ReturnTimeRequest, options?: Parameters<typeof apiFetch>[1]): Promise<returnTimeEntriesResponse> => {
+
+  return apiFetch<returnTimeEntriesResponse>(getReturnTimeEntriesUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(returnTimeRequest)
+  }
+);}
+
+
+
+
+
+export const getReturnTimeEntriesMutationKey = () => ['returnTimeEntries'] as const;
+
+export const getReturnTimeEntriesMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof returnTimeEntries>>, TError,ReturnTimeEntriesMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof returnTimeEntries>>, TError,ReturnTimeEntriesMutationVariables, TContext> => {
+
+const mutationKey = getReturnTimeEntriesMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof returnTimeEntries>>, ReturnTimeEntriesMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  returnTimeEntries(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReturnTimeEntriesMutationResult = NonNullable<Awaited<ReturnType<typeof returnTimeEntries>>>
+    export type ReturnTimeEntriesMutationBody = ReturnTimeRequest
+    export type ReturnTimeEntriesMutationError = unknown
+    export type ReturnTimeEntriesMutationVariables = {data: ReturnTimeRequest}
+
+    export const useReturnTimeEntries = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof returnTimeEntries>>, TError,ReturnTimeEntriesMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof returnTimeEntries>>,
+        TError,
+        ReturnTimeEntriesMutationVariables,
+        TContext
+      > => {
+      return useMutation(getReturnTimeEntriesMutationOptions(options), queryClient);
+    }
+    export type listReturnedTimeEntriesResponse200 = {
+  data: TimeEntryResponse[]
+  status: 200
+}
+
+export type listReturnedTimeEntriesResponseSuccess = (listReturnedTimeEntriesResponse200) & {
+  headers: Headers;
+};
+;
+
+export type listReturnedTimeEntriesResponse = (listReturnedTimeEntriesResponseSuccess)
+
+export const getListReturnedTimeEntriesUrl = () => {
+
+
+
+
+  return `/api/time-entries/returned`
+}
+
+export const listReturnedTimeEntries = async ( options?: Parameters<typeof apiFetch>[1]): Promise<listReturnedTimeEntriesResponse> => {
+
+  return apiFetch<listReturnedTimeEntriesResponse>(getListReturnedTimeEntriesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListReturnedTimeEntriesQueryKey = () => {
+    return [
+    `/api/time-entries/returned`
+    ] as const;
+    }
+
+
+export const getListReturnedTimeEntriesQueryOptions = <TData = Awaited<ReturnType<typeof listReturnedTimeEntries>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listReturnedTimeEntries>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListReturnedTimeEntriesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listReturnedTimeEntries>>> = ({ signal }) => listReturnedTimeEntries({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listReturnedTimeEntries>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListReturnedTimeEntriesQueryResult = NonNullable<Awaited<ReturnType<typeof listReturnedTimeEntries>>>
+export type ListReturnedTimeEntriesQueryError = unknown
+
+
+export function useListReturnedTimeEntries<TData = Awaited<ReturnType<typeof listReturnedTimeEntries>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listReturnedTimeEntries>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listReturnedTimeEntries>>,
+          TError,
+          Awaited<ReturnType<typeof listReturnedTimeEntries>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListReturnedTimeEntries<TData = Awaited<ReturnType<typeof listReturnedTimeEntries>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listReturnedTimeEntries>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listReturnedTimeEntries>>,
+          TError,
+          Awaited<ReturnType<typeof listReturnedTimeEntries>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListReturnedTimeEntries<TData = Awaited<ReturnType<typeof listReturnedTimeEntries>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listReturnedTimeEntries>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListReturnedTimeEntries<TData = Awaited<ReturnType<typeof listReturnedTimeEntries>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listReturnedTimeEntries>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListReturnedTimeEntriesQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export type getTimeTodoResponse200 = {
+  data: TimeTodoResponse
+  status: 200
+}
+
+export type getTimeTodoResponseSuccess = (getTimeTodoResponse200) & {
+  headers: Headers;
+};
+;
+
+export type getTimeTodoResponse = (getTimeTodoResponseSuccess)
+
+export const getGetTimeTodoUrl = () => {
+
+
+
+
+  return `/api/time-entries/todo`
+}
+
+export const getTimeTodo = async ( options?: Parameters<typeof apiFetch>[1]): Promise<getTimeTodoResponse> => {
+
+  return apiFetch<getTimeTodoResponse>(getGetTimeTodoUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetTimeTodoQueryKey = () => {
+    return [
+    `/api/time-entries/todo`
+    ] as const;
+    }
+
+
+export const getGetTimeTodoQueryOptions = <TData = Awaited<ReturnType<typeof getTimeTodo>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTimeTodo>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetTimeTodoQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getTimeTodo>>> = ({ signal }) => getTimeTodo({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getTimeTodo>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetTimeTodoQueryResult = NonNullable<Awaited<ReturnType<typeof getTimeTodo>>>
+export type GetTimeTodoQueryError = unknown
+
+
+export function useGetTimeTodo<TData = Awaited<ReturnType<typeof getTimeTodo>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTimeTodo>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTimeTodo>>,
+          TError,
+          Awaited<ReturnType<typeof getTimeTodo>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetTimeTodo<TData = Awaited<ReturnType<typeof getTimeTodo>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTimeTodo>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTimeTodo>>,
+          TError,
+          Awaited<ReturnType<typeof getTimeTodo>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetTimeTodo<TData = Awaited<ReturnType<typeof getTimeTodo>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTimeTodo>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetTimeTodo<TData = Awaited<ReturnType<typeof getTimeTodo>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTimeTodo>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetTimeTodoQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export type getTeamWeekResponse200 = {
+  data: TeamWeekResponse
+  status: 200
+}
+
+export type getTeamWeekResponseSuccess = (getTeamWeekResponse200) & {
+  headers: Headers;
+};
+;
+
+export type getTeamWeekResponse = (getTeamWeekResponseSuccess)
+
+export const getGetTeamWeekUrl = (params?: GetTeamWeekParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/time-entries/team-week?${stringifiedParams}` : `/api/time-entries/team-week`
+}
+
+export const getTeamWeek = async (params?: GetTeamWeekParams, options?: Parameters<typeof apiFetch>[1]): Promise<getTeamWeekResponse> => {
+
+  return apiFetch<getTeamWeekResponse>(getGetTeamWeekUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetTeamWeekQueryKey = (params?: GetTeamWeekParams,) => {
+    return [
+    `/api/time-entries/team-week`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetTeamWeekQueryOptions = <TData = Awaited<ReturnType<typeof getTeamWeek>>, TError = unknown>(params?: GetTeamWeekParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTeamWeek>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetTeamWeekQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getTeamWeek>>> = ({ signal }) => getTeamWeek(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getTeamWeek>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetTeamWeekQueryResult = NonNullable<Awaited<ReturnType<typeof getTeamWeek>>>
+export type GetTeamWeekQueryError = unknown
+
+
+export function useGetTeamWeek<TData = Awaited<ReturnType<typeof getTeamWeek>>, TError = unknown>(
+ params: undefined |  GetTeamWeekParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTeamWeek>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTeamWeek>>,
+          TError,
+          Awaited<ReturnType<typeof getTeamWeek>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetTeamWeek<TData = Awaited<ReturnType<typeof getTeamWeek>>, TError = unknown>(
+ params?: GetTeamWeekParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTeamWeek>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTeamWeek>>,
+          TError,
+          Awaited<ReturnType<typeof getTeamWeek>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetTeamWeek<TData = Awaited<ReturnType<typeof getTeamWeek>>, TError = unknown>(
+ params?: GetTeamWeekParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTeamWeek>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetTeamWeek<TData = Awaited<ReturnType<typeof getTeamWeek>>, TError = unknown>(
+ params?: GetTeamWeekParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTeamWeek>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetTeamWeekQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export type getFirmOverviewResponse200 = {
+  data: FirmOverviewResponse
+  status: 200
+}
+
+export type getFirmOverviewResponseSuccess = (getFirmOverviewResponse200) & {
+  headers: Headers;
+};
+;
+
+export type getFirmOverviewResponse = (getFirmOverviewResponseSuccess)
+
+export const getGetFirmOverviewUrl = (params?: GetFirmOverviewParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/time-entries/firm-overview?${stringifiedParams}` : `/api/time-entries/firm-overview`
+}
+
+export const getFirmOverview = async (params?: GetFirmOverviewParams, options?: Parameters<typeof apiFetch>[1]): Promise<getFirmOverviewResponse> => {
+
+  return apiFetch<getFirmOverviewResponse>(getGetFirmOverviewUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetFirmOverviewQueryKey = (params?: GetFirmOverviewParams,) => {
+    return [
+    `/api/time-entries/firm-overview`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetFirmOverviewQueryOptions = <TData = Awaited<ReturnType<typeof getFirmOverview>>, TError = unknown>(params?: GetFirmOverviewParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFirmOverview>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetFirmOverviewQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getFirmOverview>>> = ({ signal }) => getFirmOverview(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getFirmOverview>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetFirmOverviewQueryResult = NonNullable<Awaited<ReturnType<typeof getFirmOverview>>>
+export type GetFirmOverviewQueryError = unknown
+
+
+export function useGetFirmOverview<TData = Awaited<ReturnType<typeof getFirmOverview>>, TError = unknown>(
+ params: undefined |  GetFirmOverviewParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFirmOverview>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getFirmOverview>>,
+          TError,
+          Awaited<ReturnType<typeof getFirmOverview>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetFirmOverview<TData = Awaited<ReturnType<typeof getFirmOverview>>, TError = unknown>(
+ params?: GetFirmOverviewParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFirmOverview>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getFirmOverview>>,
+          TError,
+          Awaited<ReturnType<typeof getFirmOverview>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetFirmOverview<TData = Awaited<ReturnType<typeof getFirmOverview>>, TError = unknown>(
+ params?: GetFirmOverviewParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFirmOverview>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetFirmOverview<TData = Awaited<ReturnType<typeof getFirmOverview>>, TError = unknown>(
+ params?: GetFirmOverviewParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFirmOverview>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetFirmOverviewQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export type exportTimeEntriesResponseDefault = {
+  data: unknown
+  status: number
+}
+
+;
+export type exportTimeEntriesResponseError = (exportTimeEntriesResponseDefault) & {
+  headers: Headers;
+};
+
+export type exportTimeEntriesResponse = (exportTimeEntriesResponseError)
+
+export const getExportTimeEntriesUrl = () => {
+
+
+
+
+  return `/api/time-entries/export`
+}
+
+export const exportTimeEntries = async (timeExportRequest: TimeExportRequest, options?: Parameters<typeof apiFetch>[1]): Promise<exportTimeEntriesResponse> => {
+
+  return apiFetch<exportTimeEntriesResponse>(getExportTimeEntriesUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(timeExportRequest)
+  }
+);}
+
+
+
+
+
+export const getExportTimeEntriesMutationKey = () => ['exportTimeEntries'] as const;
+
+export const getExportTimeEntriesMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof exportTimeEntries>>, TError,ExportTimeEntriesMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof exportTimeEntries>>, TError,ExportTimeEntriesMutationVariables, TContext> => {
+
+const mutationKey = getExportTimeEntriesMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof exportTimeEntries>>, ExportTimeEntriesMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  exportTimeEntries(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ExportTimeEntriesMutationResult = NonNullable<Awaited<ReturnType<typeof exportTimeEntries>>>
+    export type ExportTimeEntriesMutationBody = TimeExportRequest
+    export type ExportTimeEntriesMutationError = unknown
+    export type ExportTimeEntriesMutationVariables = {data: TimeExportRequest}
+
+    export const useExportTimeEntries = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof exportTimeEntries>>, TError,ExportTimeEntriesMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof exportTimeEntries>>,
+        TError,
+        ExportTimeEntriesMutationVariables,
+        TContext
+      > => {
+      return useMutation(getExportTimeEntriesMutationOptions(options), queryClient);
+    }
+    export type listTimeExportsResponse200 = {
+  data: TimeExportResponse[]
+  status: 200
+}
+
+export type listTimeExportsResponseSuccess = (listTimeExportsResponse200) & {
+  headers: Headers;
+};
+;
+
+export type listTimeExportsResponse = (listTimeExportsResponseSuccess)
+
+export const getListTimeExportsUrl = () => {
+
+
+
+
+  return `/api/time-entries/exports`
+}
+
+export const listTimeExports = async ( options?: Parameters<typeof apiFetch>[1]): Promise<listTimeExportsResponse> => {
+
+  return apiFetch<listTimeExportsResponse>(getListTimeExportsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListTimeExportsQueryKey = () => {
+    return [
+    `/api/time-entries/exports`
+    ] as const;
+    }
+
+
+export const getListTimeExportsQueryOptions = <TData = Awaited<ReturnType<typeof listTimeExports>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTimeExports>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListTimeExportsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listTimeExports>>> = ({ signal }) => listTimeExports({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listTimeExports>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListTimeExportsQueryResult = NonNullable<Awaited<ReturnType<typeof listTimeExports>>>
+export type ListTimeExportsQueryError = unknown
+
+
+export function useListTimeExports<TData = Awaited<ReturnType<typeof listTimeExports>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTimeExports>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listTimeExports>>,
+          TError,
+          Awaited<ReturnType<typeof listTimeExports>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListTimeExports<TData = Awaited<ReturnType<typeof listTimeExports>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTimeExports>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listTimeExports>>,
+          TError,
+          Awaited<ReturnType<typeof listTimeExports>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListTimeExports<TData = Awaited<ReturnType<typeof listTimeExports>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTimeExports>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListTimeExports<TData = Awaited<ReturnType<typeof listTimeExports>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTimeExports>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListTimeExportsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+

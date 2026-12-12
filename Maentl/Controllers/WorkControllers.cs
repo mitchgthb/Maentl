@@ -135,7 +135,7 @@ namespace Maentl.WebApi.Controllers
     /// </summary>
     [Route("api/time-entries")]
     [ApiController]
-    public sealed class TimeEntriesController(ITimeEntryService entries) : ControllerBase
+    public sealed class TimeEntriesController(ITimeEntryService entries, ITimeOverviewService overview, ITimeExportService exports) : ControllerBase
     {
         [HttpGet(Name = "listMyTimeEntries")]
         [RequirePermission(Permission.OwnWork)]
@@ -184,6 +184,64 @@ namespace Maentl.WebApi.Controllers
         [HttpPost("{id:guid}/approve", Name = "approveTimeEntry")]
         [RequirePermission(Permission.TimeApprove)]
         public async Task<ActionResult<TimeEntryResponse>> Approve(Guid id) => Ok(await entries.ApproveAsync(id));
+
+        /// <summary>Several at once, for example someone's week. When one cannot be approved, none is.</summary>
+        [HttpPost("approve", Name = "approveTimeEntries")]
+        [RequirePermission(Permission.TimeApprove)]
+        public async Task<IActionResult> ApproveAll(ApproveTimeRequest request)
+        {
+            await entries.ApproveAsync(request.Ids);
+            return NoContent();
+        }
+
+        /// <summary>Back to the owner with a note. Nobody corrects someone else's time.</summary>
+        [HttpPost("return", Name = "returnTimeEntries")]
+        [RequirePermission(Permission.TimeApprove)]
+        public async Task<IActionResult> Return(ReturnTimeRequest request)
+        {
+            await entries.ReturnAsync(request.Ids, request.Note);
+            return NoContent();
+        }
+
+        [HttpGet("returned", Name = "listReturnedTimeEntries")]
+        [RequirePermission(Permission.OwnWork)]
+        public async Task<ActionResult<IReadOnlyList<TimeEntryResponse>>> ListReturned() => Ok(await entries.ListReturnedAsync());
+
+        [HttpGet("todo", Name = "getTimeTodo")]
+        [RequirePermission(Permission.OwnWork)]
+        public async Task<ActionResult<TimeTodoResponse>> Todo() => Ok(await overview.GetTodoAsync());
+
+        /// <param name="day">Any day of the week to show.</param>
+        [HttpGet("team-week", Name = "getTeamWeek")]
+        [RequirePermission(Permission.TimeView)]
+        public async Task<ActionResult<TeamWeekResponse>> TeamWeek([FromQuery] DateOnly day)
+        {
+            BL.DateRange.Check(day, day); // also refuses a missing day
+            return Ok(await overview.GetWeekAsync(day));
+        }
+
+        [HttpGet("firm-overview", Name = "getFirmOverview")]
+        [RequirePermission(Permission.FirmTime)]
+        public async Task<ActionResult<FirmOverviewResponse>> FirmOverview([FromQuery] DateOnly from, [FromQuery] DateOnly to)
+        {
+            BL.DateRange.Check(from, to);
+            return Ok(await overview.GetFirmAsync(from, to));
+        }
+
+        /// <summary>The approved time of a period as a CSV file. It is marked as exported, and every partner sees who did it.</summary>
+        [HttpPost("export", Name = "exportTimeEntries")]
+        [RequirePermission(Permission.TimeExport)]
+        [RequireStepUp]
+        [Produces("text/csv")]
+        public async Task<FileContentResult> Export(TimeExportRequest request)
+        {
+            Response.Headers.CacheControl = "no-store";
+            return File(Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(await exports.ExportAsync(request))).ToArray(), "text/csv", "taxflow-time.csv");
+        }
+
+        [HttpGet("exports", Name = "listTimeExports")]
+        [RequirePermission(Permission.TimeExport)]
+        public async Task<ActionResult<IReadOnlyList<TimeExportResponse>>> ListExports() => Ok(await exports.ListAsync());
 
         [HttpDelete("{id:guid}", Name = "deleteTimeEntry")]
         [RequirePermission(Permission.OwnWork)]

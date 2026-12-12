@@ -50,5 +50,8 @@ namespace Enums
         Confirmed = 1,
         Approved = 2,
         Exported = 3,
+
+        /// <summary>Sent back by the approver with a note. The owner corrects it (a draft again) or confirms it as it was.</summary>
+        Returned = 4,
     }
 }

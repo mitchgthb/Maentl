@@ -9,7 +9,6 @@ import {
   useRejectSuggestion,
   useSplitSuggestion,
 } from "@/api/generated/endpoints/suggestions/suggestions"
-import { getListMyTimeEntriesQueryKey } from "@/api/generated/endpoints/time-entries/time-entries"
 import { SuggestionStatus, type SuggestionResponse } from "@/api/generated/model"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -17,6 +16,7 @@ import { Combobox } from "@/components/ui/combobox"
 import { Badge, ErrorText, PageHeader } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { errorMessage, formatMinutes, formatMoney, isoDate } from "@/lib/forms"
+import { refreshTime } from "@/lib/timeQueries"
 import { constrain, rules } from "@/lib/inputRules"
 import { useActivityChanged } from "@/lib/liveUpdates"
 import { useWorkChoices } from "@/lib/workChoices"
@@ -201,7 +201,7 @@ const InboxView: React.FC = () => {
 
   const refresh = async () => {
     await queryClient.invalidateQueries({ queryKey: getListMySuggestionsQueryKey({ day }) })
-    await queryClient.invalidateQueries({ queryKey: getListMyTimeEntriesQueryKey() })
+    await refreshTime(queryClient)
   }
 
   // Opening a day turns its newest activity into suggestions first.

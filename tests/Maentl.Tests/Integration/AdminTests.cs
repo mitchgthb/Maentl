@@ -195,5 +195,5 @@ public sealed class AdminTests(TestApp app) : IClassFixture<TestApp>
     [InlineData("@SUM(A1)", "\"'@SUM(A1)\"")]
     [InlineData("a \"b\"; c", "\"a \"\"b\"\"; c\"")]
     [InlineData(null, "")]
-    public void A_cell_is_never_a_formula(string? value, string expected) => Assert.Equal(expected, BL.Audit.AuditService.Cell(value));
+    public void A_cell_is_never_a_formula(string? value, string expected) => Assert.Equal(expected, BL.Csv.Cell(value));
 }

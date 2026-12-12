@@ -946,6 +946,9 @@ namespace Maentl.SQL.Repository.Migrations
                     b.Property<Guid?>("DossierId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("ExportId")
+                        .HasColumnType("uuid");
+
                     b.Property<bool>("IsBillable")
                         .HasColumnType("boolean");
 
@@ -955,6 +958,16 @@ namespace Maentl.SQL.Repository.Migrations
                     b.Property<string>("ModifiedBy")
                         .HasMaxLength(256)
                         .HasColumnType("character varying(256)");
+
+                    b.Property<string>("ReturnNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime?>("ReturnedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ReturnedByUserId")
+                        .HasColumnType("uuid");
 
                     b.Property<Guid?>("ServiceTypeId")
                         .HasColumnType("uuid");
@@ -980,11 +993,15 @@ namespace Maentl.SQL.Repository.Migrations
 
                     b.HasIndex("TenantId", "DossierId");
 
+                    b.HasIndex("TenantId", "ReturnedByUserId");
+
                     b.HasIndex("TenantId", "ServiceTypeId");
 
                     b.HasIndex("TenantId", "SuggestionId")
                         .IsUnique()
                         .HasFilter("\"SuggestionId\" IS NOT NULL");
+
+                    b.HasIndex("TenantId", "Status", "WorkDate");
 
                     b.HasIndex("TenantId", "UserId", "WorkDate");
 
@@ -992,7 +1009,7 @@ namespace Maentl.SQL.Repository.Migrations
                         {
                             t.HasCheckConstraint("CK_TimeEntries_ActualMinutes", "\"ActualMinutes\" BETWEEN 1 AND 1440");
 
-                            t.HasCheckConstraint("CK_TimeEntries_Approved", "(\"Status\" >= 2) = (\"ApprovedByUserId\" IS NOT NULL) AND (\"Status\" >= 2) = (\"ApprovedAt\" IS NOT NULL)");
+                            t.HasCheckConstraint("CK_TimeEntries_Approved", "(\"Status\" IN (2, 3)) = (\"ApprovedByUserId\" IS NOT NULL) AND (\"Status\" IN (2, 3)) = (\"ApprovedAt\" IS NOT NULL)");
 
                             t.HasCheckConstraint("CK_TimeEntries_ApprovedByOther", "\"ApprovedByUserId\" <> \"UserId\"");
 
@@ -1000,11 +1017,19 @@ namespace Maentl.SQL.Repository.Migrations
 
                             t.HasCheckConstraint("CK_TimeEntries_ChargedAmount", "\"ChargedAmount\" BETWEEN 0 AND 9999999999.99 AND (\"IsBillable\" OR \"ChargedAmount\" IS NULL)");
 
-                            t.HasCheckConstraint("CK_TimeEntries_Confirmed", "(\"Status\" = 0) = (\"ConfirmedAt\" IS NULL)");
+                            t.HasCheckConstraint("CK_TimeEntries_Confirmed", "(\"Status\" IN (0, 4)) = (\"ConfirmedAt\" IS NULL)");
 
                             t.HasCheckConstraint("CK_TimeEntries_Description", "\"Description\" !~ '[\\u0001-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F]' AND \"Description\" !~ '[\\u200B-\\u200F\\u202A-\\u202E\\u2060-\\u2069\\uFEFF]'");
 
-                            t.HasCheckConstraint("CK_TimeEntries_Status", "\"Status\" IN (0, 1, 2, 3)");
+                            t.HasCheckConstraint("CK_TimeEntries_Exported", "(\"Status\" = 3) = (\"ExportId\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_TimeEntries_ReturnNote", "btrim(\"ReturnNote\") <> '' AND \"ReturnNote\" !~ '[\\u0001-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F]' AND \"ReturnNote\" !~ '[\\u200B-\\u200F\\u202A-\\u202E\\u2060-\\u2069\\uFEFF]'");
+
+                            t.HasCheckConstraint("CK_TimeEntries_Returned", "num_nonnulls(\"ReturnNote\", \"ReturnedByUserId\", \"ReturnedAt\") = CASE WHEN \"ReturnedAt\" IS NULL THEN 0 ELSE 3 END AND (\"Status\" <> 4 OR \"ReturnedAt\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_TimeEntries_ReturnedByOther", "\"ReturnedByUserId\" <> \"UserId\"");
+
+                            t.HasCheckConstraint("CK_TimeEntries_Status", "\"Status\" IN (0, 1, 2, 3, 4)");
 
                             t.HasCheckConstraint("CK_TimeEntries_WorkDate", "\"WorkDate\" BETWEEN DATE '2000-01-01' AND DATE '2100-12-31'");
                         });
@@ -1647,6 +1672,12 @@ namespace Maentl.SQL.Repository.Migrations
                     b.HasOne("Maentl.SQL.Model.Dossier", "Dossier")
                         .WithMany()
                         .HasForeignKey("TenantId", "DossierId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Maentl.SQL.Model.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ReturnedByUserId")
                         .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict);
 

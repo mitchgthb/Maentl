@@ -293,6 +293,17 @@ namespace Maentl.SQL.Model
         public Guid? ApprovedByUserId { get; set; }
 
         public DateTime? ApprovedAt { get; set; }
+
+        /// <summary>Why, by whom and when it was last sent back. Stays after the correction, so the approver sees what they asked.</summary>
+        [MaxLength(500)]
+        public string? ReturnNote { get; set; }
+
+        public Guid? ReturnedByUserId { get; set; }
+
+        public DateTime? ReturnedAt { get; set; }
+
+        /// <summary>The export this entry went out with: the EntityId of its event in the audit log.</summary>
+        public Guid? ExportId { get; set; }
     }
 
     /// <summary>

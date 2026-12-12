@@ -184,7 +184,7 @@ public sealed class DatabaseRulesTests(TestApp app) : IClassFixture<TestApp>
             // Her own confirmed entry: not even its amount, and no approval in Bob's name.
             Assert.Equal(0, await RunAsync(own, $"UPDATE \"TimeEntries\" SET \"ChargedAmount\" = 9999 WHERE \"Id\" = '{confirmed}'"));
             Assert.Equal(0, await RunAsync(own, $"UPDATE \"TimeEntries\" SET \"Status\" = 2, \"ApprovedAt\" = now(), \"ApprovedByUserId\" = '{bob}' WHERE \"Id\" = '{confirmed}'"));
-            await RefusedAsync(PostgresErrorCodes.InsufficientPrivilege, own, $"UPDATE \"TimeEntries\" SET \"Status\" = 2, \"ConfirmedAt\" = now(), \"ApprovedAt\" = now(), \"ApprovedByUserId\" = '{bob}' WHERE \"Id\" = '{draft}'");
+            await RefusedAsync(PostgresErrorCodes.CheckViolation, own, $"UPDATE \"TimeEntries\" SET \"Status\" = 2, \"ConfirmedAt\" = now(), \"ApprovedAt\" = now(), \"ApprovedByUserId\" = '{bob}' WHERE \"Id\" = '{draft}'");
             Assert.Equal(0, await RunAsync(own, $"DELETE FROM \"TimeEntries\" WHERE \"Id\" = '{confirmed}'"));
         }
         await using (var own = await AsAsync(sam)) await RunAsync(own, InsertTime(sams, sam, TimeEntryStatus.Confirmed));
@@ -210,6 +210,55 @@ public sealed class DatabaseRulesTests(TestApp app) : IClassFixture<TestApp>
         }
         await using var otherFirm = await AsAsync(bob, TestApp.FirmB);
         Assert.Equal(0, await CountAsync(otherFirm, "\"TimeEntries\""));
+    }
+
+    [Fact]
+    public async Task Returning_and_exporting_change_nothing_else_and_only_by_who_may()
+    {
+        app.SkipIfUnavailable();
+        Guid alice = await IdAsync(TestApp.AliceA), bob = await IdAsync(TestApp.BobA), paula = await IdAsync(TestApp.PaulaA), adam = await IdAsync(TestApp.AdamA);
+        Guid entry = Guid.NewGuid(), pauls = Guid.NewGuid(), bobs = Guid.NewGuid();
+        await using var own = await AsAsync(alice);
+        await using var lead = await AsAsync(bob);
+        await using var partner = await AsAsync(paula);
+        await using var admin = await AsAsync(adam);
+        await RunAsync(own, InsertTime(entry, alice, TimeEntryStatus.Confirmed));
+        await RunAsync(partner, InsertTime(pauls, paula, TimeEntryStatus.Confirmed));
+        await RunAsync(lead, InsertTime(bobs, bob, TimeEntryStatus.Confirmed));
+
+        string Return(Guid id, Guid by, string extra = "") => $"UPDATE \"TimeEntries\" SET \"Status\" = 4, \"ConfirmedAt\" = NULL, \"ReturnNote\" = 'why', \"ReturnedAt\" = now(), \"ReturnedByUserId\" = '{by}'{extra} WHERE \"Id\" = '{id}'";
+        string Set(Guid id, string values) => $"UPDATE \"TimeEntries\" SET {values} WHERE \"Id\" = '{id}'";
+
+        Assert.Equal(0, await RunAsync(own, Return(entry, alice))); // not by herself
+        Assert.Equal(0, await RunAsync(partner, Return(entry, paula))); // Alice has a lead
+        Assert.Equal(0, await RunAsync(lead, Return(bobs, bob)));
+        await RefusedAsync(PostgresErrorCodes.InsufficientPrivilege, lead, Return(entry, paula)); // in someone else's name
+        await RefusedAsync(PostgresErrorCodes.CheckViolation, lead, Return(entry, bob, ", \"ActualMinutes\" = 1"));
+        await RefusedAsync(PostgresErrorCodes.CheckViolation, lead, Set(entry, $"\"Status\" = 4, \"ConfirmedAt\" = NULL, \"ReturnedAt\" = now(), \"ReturnedByUserId\" = '{bob}'")); // without a note
+        Assert.Equal(1, await RunAsync(lead, Return(entry, bob)));
+
+        // Now it is Alice's again: not Bob's, and not changed while it still says "returned".
+        Assert.Equal(0, await RunAsync(lead, Set(entry, "\"ActualMinutes\" = 1")));
+        await RefusedAsync(PostgresErrorCodes.CheckViolation, own, Set(entry, "\"ActualMinutes\" = 45"));
+        await RefusedAsync(PostgresErrorCodes.CheckViolation, own, Set(entry, "\"Status\" = 0, \"ReturnNote\" = 'well done'"));
+        Assert.Equal(1, await RunAsync(own, Set(entry, "\"Status\" = 0, \"ActualMinutes\" = 45")));
+        Assert.Equal(0, await CountAsync(lead, $"\"TimeEntries\" WHERE \"Id\" = '{entry}'"));
+        Assert.Equal(1, await RunAsync(own, Set(entry, "\"Status\" = 1, \"ConfirmedAt\" = now()")));
+
+        var export = $"\"Status\" = 3, \"ExportId\" = '{Guid.NewGuid()}'";
+        await RefusedAsync(PostgresErrorCodes.CheckViolation, lead, Set(entry, export)); // not approved, and not a partner
+        Assert.Equal(1, await RunAsync(lead, Set(entry, $"\"Status\" = 2, \"ApprovedAt\" = now(), \"ApprovedByUserId\" = '{bob}'")));
+        foreach (var conn in new[] { own, lead, admin }) Assert.Equal(0, await RunAsync(conn, Set(entry, export)));
+        await RefusedAsync(PostgresErrorCodes.CheckViolation, partner, Set(entry, export + ", \"ChargedAmount\" = 1"));
+        await RefusedAsync(PostgresErrorCodes.CheckViolation, partner, Set(entry, export + $", \"ApprovedByUserId\" = '{paula}'"));
+        Assert.Equal(1, await RunAsync(partner, Set(entry, export)));
+        Assert.Equal(0, await RunAsync(partner, Set(entry, "\"ExportId\" = gen_random_uuid()")));
+
+        // A partner's own approved time: the export may mark it, nothing more.
+        await using (var pim = await AsAsync(await app.AddUserAsync($"pim{Guid.NewGuid():N}@a.test", UserRole.Partner)))
+            Assert.Equal(1, await RunAsync(pim, $"UPDATE \"TimeEntries\" SET \"Status\" = 2, \"ApprovedAt\" = now(), \"ApprovedByUserId\" = app_current_user() WHERE \"Id\" = '{pauls}'"));
+        await RefusedAsync(PostgresErrorCodes.CheckViolation, partner, Set(pauls, export + ", \"ChargedAmount\" = 9999"));
+        await RefusedAsync(PostgresErrorCodes.InsufficientPrivilege, own, $"INSERT INTO \"TimeEntries\" SELECT * FROM \"TimeEntries\" WHERE \"Id\" = '{entry}'");
     }
 
     // ---------- Which values ----------

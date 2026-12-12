@@ -134,6 +134,12 @@ namespace BL.Work
         Task<TimeEntryResponse> UpdateAsync(Guid id, TimeEntryRequest request);
         Task<TimeEntryResponse> ConfirmAsync(Guid id);
         Task<TimeEntryResponse> ApproveAsync(Guid id);
+        /// <summary>All of them or, when one cannot be approved, none.</summary>
+        Task ApproveAsync(IReadOnlyCollection<Guid> ids);
+        /// <summary>Sends confirmed entries back to their owners with a note. All or none.</summary>
+        Task ReturnAsync(IReadOnlyCollection<Guid> ids, string note);
+        /// <summary>The caller's own entries that came back, of any date.</summary>
+        Task<IReadOnlyList<TimeEntryResponse>> ListReturnedAsync();
         Task DeleteAsync(Guid id);
     }
 
@@ -151,24 +157,30 @@ namespace BL.Work
         public async Task<IReadOnlyList<TimeEntryResponse>> ListMineAsync(DateOnly from, DateOnly to)
         {
             var userId = CurrentUser.Id(tenant);
-            return (await Entries.AsNoTracking()
-                    .Where(t => t.UserId == userId && t.WorkDate >= from && t.WorkDate <= to)
-                    .OrderBy(t => t.WorkDate).ToListAsync())
-                .Select(t => ToResponse(t)).ToList();
+            return await ToResponsesAsync(await Entries.AsNoTracking()
+                .Where(t => t.UserId == userId && t.WorkDate >= from && t.WorkDate <= to)
+                .OrderBy(t => t.WorkDate).ToListAsync());
         }
 
-        /// <summary>Confirmed time only: a draft is its owner's business until they confirm it.</summary>
+        public async Task<IReadOnlyList<TimeEntryResponse>> ListReturnedAsync()
+        {
+            var userId = CurrentUser.Id(tenant);
+            return await ToResponsesAsync(await Entries.AsNoTracking()
+                .Where(t => t.UserId == userId && t.Status == TimeEntryStatus.Returned)
+                .OrderBy(t => t.WorkDate).Take(500).ToListAsync());
+        }
+
+        /// <summary>Confirmed time only: a draft is its owner's business until they confirm it. A returned entry is shown as it was confirmed.</summary>
         public async Task<IReadOnlyList<TimeEntryResponse>> ListFirmAsync(DateOnly from, DateOnly to, Guid? userId)
         {
             await access.RequireAsync(Permission.TimeView);
             var scope = await scopes.GetAsync();
             var visible = scope.Visible.ToList();
-            return (await Entries.AsNoTracking()
-                    .Where(t => t.Status != TimeEntryStatus.Draft
-                                && (scope.WholeFirm || visible.Contains(t.UserId))
-                                && t.WorkDate >= from && t.WorkDate <= to && (userId == null || t.UserId == userId))
-                    .OrderBy(t => t.WorkDate).Take(5000).ToListAsync())
-                .Select(t => ToResponse(t, scope)).ToList();
+            return await ToResponsesAsync(await Entries.AsNoTracking()
+                .Where(t => t.Status != TimeEntryStatus.Draft
+                            && (scope.WholeFirm || visible.Contains(t.UserId))
+                            && t.WorkDate >= from && t.WorkDate <= to && (userId == null || t.UserId == userId))
+                .OrderBy(t => t.WorkDate).Take(5000).ToListAsync(), scope);
         }
 
         public async Task<IReadOnlyList<ColleagueResponse>> ListColleaguesAsync()
@@ -185,8 +197,7 @@ namespace BL.Work
         public async Task<TimeEntryResponse> GetAsync(Guid id)
         {
             var entry = await LoadAsync(id);
-            if (entry.UserId == CurrentUser.Id(tenant)) return ToResponse(entry);
-            return ToResponse(entry, await RequireVisibleAsync(entry));
+            return await ToResponseAsync(entry, entry.UserId == CurrentUser.Id(tenant) ? null : await RequireVisibleAsync(entry));
         }
 
         /// <summary>Someone else's entry: outside the caller's scope, or still a draft, it does not exist for them.</summary>
@@ -212,50 +223,93 @@ namespace BL.Work
             }
             db.TimeEntries.Add(entry);
             await db.SaveChangesAsync();
-            return ToResponse(await LoadAsync(entry.Id));
+            return await ToResponseAsync(await LoadAsync(entry.Id));
         }
 
         public async Task<TimeEntryResponse> UpdateAsync(Guid id, TimeEntryRequest request)
         {
             var entry = await LoadOwnAsync(id);
-            if (entry.Status != TimeEntryStatus.Draft)
-                throw DomainException.Conflict("Only draft entries can be changed. Confirmed time is final.");
+            RequireOpen(entry, "Only draft entries can be changed. Confirmed time is final.");
             await ApplyAsync(entry, request);
+            entry.Status = TimeEntryStatus.Draft; // a returned entry is the owner's own business again
             await db.SaveChangesAsync();
-            return ToResponse(await LoadAsync(id));
+            return await ToResponseAsync(await LoadAsync(id));
         }
 
         public async Task<TimeEntryResponse> ConfirmAsync(Guid id)
         {
             var entry = await LoadOwnAsync(id);
-            if (entry.Status != TimeEntryStatus.Draft) throw DomainException.Conflict("This entry is already confirmed.");
+            RequireOpen(entry, "This entry is already confirmed.");
             entry.Status = TimeEntryStatus.Confirmed;
             entry.ConfirmedAt = DateTime.UtcNow;
             await db.SaveChangesAsync();
-            return ToResponse(entry);
+            return await ToResponseAsync(entry);
         }
 
         public async Task<TimeEntryResponse> ApproveAsync(Guid id)
         {
-            await access.RequireAsync(Permission.TimeApprove);
-            var approver = CurrentUser.Id(tenant);
-            var entry = await LoadAsync(id);
-            if (entry.UserId == approver) throw DomainException.Forbidden("You cannot approve your own time.");
-            var scope = await RequireVisibleAsync(entry);
-            if (!scope.MayApprove(entry.UserId))
-                throw DomainException.Forbidden("This time is approved by someone else: a team's lead approves its members, a partner approves leads and partners.");
-            if (entry.Status != TimeEntryStatus.Confirmed) throw DomainException.Conflict("Only confirmed entries can be approved.");
-            entry.Status = TimeEntryStatus.Approved;
-            entry.ApprovedByUserId = approver;
-            entry.ApprovedAt = DateTime.UtcNow;
+            await ApproveAsync([id]);
+            return await ToResponseAsync(await LoadAsync(id));
+        }
+
+        public async Task ApproveAsync(IReadOnlyCollection<Guid> ids)
+        {
+            var now = DateTime.UtcNow;
+            foreach (var entry in await LoadForApproverAsync(ids))
+            {
+                entry.Status = TimeEntryStatus.Approved;
+                entry.ApprovedByUserId = CurrentUser.Id(tenant);
+                entry.ApprovedAt = now;
+            }
             await db.SaveChangesAsync();
-            return ToResponse(entry);
+        }
+
+        public async Task ReturnAsync(IReadOnlyCollection<Guid> ids, string note)
+        {
+            var text = note.Trim();
+            if (text.Length == 0) throw DomainException.Invalid("Write what should be different.");
+            var now = DateTime.UtcNow;
+            foreach (var entry in await LoadForApproverAsync(ids))
+            {
+                entry.Status = TimeEntryStatus.Returned;
+                entry.ConfirmedAt = null;
+                entry.ReturnNote = text;
+                entry.ReturnedByUserId = CurrentUser.Id(tenant);
+                entry.ReturnedAt = now;
+            }
+            await db.SaveChangesAsync();
+        }
+
+        /// <summary>Entries that wait for a decision of the caller. Throws when one of them does not.</summary>
+        private async Task<List<TimeEntry>> LoadForApproverAsync(IReadOnlyCollection<Guid> ids)
+        {
+            await access.RequireAsync(Permission.TimeApprove);
+            var me = CurrentUser.Id(tenant);
+            var wanted = ids.Distinct().ToList();
+            var entries = await db.TimeEntries.Where(t => wanted.Contains(t.Id)).ToListAsync();
+            if (entries.Count != wanted.Count) throw DomainException.NotFound("Time entry");
+            foreach (var entry in entries)
+            {
+                if (entry.UserId == me) throw DomainException.Forbidden("You cannot approve your own time.");
+                var scope = await RequireVisibleAsync(entry);
+                if (!scope.MayApprove(entry.UserId))
+                    throw DomainException.Forbidden("This time is approved by someone else: a team's lead approves its members, a partner approves leads and partners.");
+                if (entry.Status != TimeEntryStatus.Confirmed)
+                    throw DomainException.Conflict("Only confirmed entries can be approved or returned. The list may have changed: load it again.");
+            }
+            return entries;
+        }
+
+        /// <summary>The owner may still change it: a draft, or sent back to them.</summary>
+        private static void RequireOpen(TimeEntry entry, string otherwise)
+        {
+            if (entry.Status is not (TimeEntryStatus.Draft or TimeEntryStatus.Returned)) throw DomainException.Conflict(otherwise);
         }
 
         public async Task DeleteAsync(Guid id)
         {
             var entry = await LoadOwnAsync(id);
-            if (entry.Status != TimeEntryStatus.Draft) throw DomainException.Conflict("Only draft entries can be deleted.");
+            RequireOpen(entry, "Only draft entries can be deleted.");
             // A draft made from a suggestion: the suggestion goes back to the inbox.
             if (entry.SuggestionId is { } suggestionId
                 && await db.Suggestions.FirstOrDefaultAsync(s => s.Id == suggestionId && s.Status == SuggestionStatus.Accepted) is { } suggestion)
@@ -303,10 +357,29 @@ namespace BL.Work
             entry.ChargedAmount = billable ? Charge.Suggest(r.ChargeBasis, r.ActualMinutes, serviceType) : null;
         }
 
-        private static TimeEntryResponse ToResponse(TimeEntry t, TimeScope? scope = null) => new(
+        private async Task<TimeEntryResponse> ToResponseAsync(TimeEntry entry, TimeScope? scope = null) => (await ToResponsesAsync([entry], scope))[0];
+
+        private async Task<IReadOnlyList<TimeEntryResponse>> ToResponsesAsync(IReadOnlyCollection<TimeEntry> entries, TimeScope? scope = null)
+        {
+            // Who had a hand in it: the owner may always see who returned, approved or exported their time.
+            var exportIds = entries.Where(t => t.ExportId is not null).Select(t => t.ExportId!.Value.ToString()).Distinct().ToList();
+            var exports = exportIds.Count == 0 ? [] : await db.AuditEvents.AsNoTracking()
+                .Where(a => a.EntityType == TimeExportService.AuditType && exportIds.Contains(a.EntityId))
+                .ToDictionaryAsync(a => a.EntityId, a => (By: a.ActorUserId, a.At));
+            var people = entries.SelectMany(t => new[] { t.ReturnedByUserId, t.ApprovedByUserId })
+                .Concat(exports.Values.Select(e => e.By)).OfType<Guid>().Distinct().ToList();
+            var names = people.Count == 0 ? [] : await db.Users.AsNoTracking()
+                .Where(u => u.TenantId == tenant.TenantId && people.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.DisplayName);
+            return entries.Select(t => ToResponse(t, scope, names, t.ExportId is { } id && exports.TryGetValue(id.ToString(), out var export) ? export : null)).ToList();
+        }
+
+        private static TimeEntryResponse ToResponse(TimeEntry t, TimeScope? scope, Dictionary<Guid, string> names, (Guid? By, DateTime At)? export) => new(
             t.Id, t.UserId, t.DossierId, t.Dossier is null ? null : DossierService.Title(t.Dossier), t.ServiceTypeId,
             t.ServiceType?.Name, t.ServiceType?.IsInternal == true, t.WorkDate, t.ActualMinutes, t.ChargeBasis, t.ChargedAmount, t.IsBillable, t.Status, t.Description,
-            t.ConfirmedAt, t.ApprovedAt, t.Status == TimeEntryStatus.Confirmed && scope?.MayApprove(t.UserId) == true);
+            t.ConfirmedAt, t.ApprovedAt, t.Status == TimeEntryStatus.Confirmed && scope?.MayApprove(t.UserId) == true,
+            t.ReturnNote, Name(names, t.ReturnedByUserId), t.ReturnedAt, Name(names, t.ApprovedByUserId), Name(names, export?.By), export?.At);
+
+        private static string? Name(Dictionary<Guid, string> names, Guid? id) => id is { } known ? names.GetValueOrDefault(known) : null;
     }
 
     /// <summary>

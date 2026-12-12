@@ -2069,6 +2069,242 @@
         }
       }
     },
+    "/api/time-entries/approve": {
+      "post": {
+        "tags": [
+          "TimeEntries"
+        ],
+        "operationId": "approveTimeEntries",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApproveTimeRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApproveTimeRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApproveTimeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/time-entries/return": {
+      "post": {
+        "tags": [
+          "TimeEntries"
+        ],
+        "operationId": "returnTimeEntries",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReturnTimeRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReturnTimeRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReturnTimeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/time-entries/returned": {
+      "get": {
+        "tags": [
+          "TimeEntries"
+        ],
+        "operationId": "listReturnedTimeEntries",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TimeEntryResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/time-entries/todo": {
+      "get": {
+        "tags": [
+          "TimeEntries"
+        ],
+        "operationId": "getTimeTodo",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimeTodoResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/time-entries/team-week": {
+      "get": {
+        "tags": [
+          "TimeEntries"
+        ],
+        "operationId": "getTeamWeek",
+        "parameters": [
+          {
+            "name": "day",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamWeekResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/time-entries/firm-overview": {
+      "get": {
+        "tags": [
+          "TimeEntries"
+        ],
+        "operationId": "getFirmOverview",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FirmOverviewResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/time-entries/export": {
+      "post": {
+        "tags": [
+          "TimeEntries"
+        ],
+        "operationId": "exportTimeEntries",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TimeExportRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TimeExportRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/TimeExportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/csv": { }
+            }
+          }
+        }
+      }
+    },
+    "/api/time-entries/exports": {
+      "get": {
+        "tags": [
+          "TimeEntries"
+        ],
+        "operationId": "listTimeExports",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TimeExportResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/audit/verification": {
       "get": {
         "tags": [
@@ -2433,6 +2669,23 @@
           "Call",
           "Manual"
         ]
+      },
+      "ApproveTimeRequest": {
+        "required": [
+          "ids"
+        ],
+        "type": "object",
+        "properties": {
+          "ids": {
+            "maxItems": 500,
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        }
       },
       "AuditEventResponse": {
         "required": [
@@ -3145,6 +3398,28 @@
           }
         }
       },
+      "FirmOverviewResponse": {
+        "required": [
+          "total",
+          "teams",
+          "noTeam"
+        ],
+        "type": "object",
+        "properties": {
+          "total": {
+            "$ref": "#/components/schemas/OverviewTotals"
+          },
+          "teams": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TeamOverview"
+            }
+          },
+          "noTeam": {
+            "$ref": "#/components/schemas/OverviewTotals"
+          }
+        }
+      },
       "FirmSettingsRequest": {
         "type": "object",
         "properties": {
@@ -3315,6 +3590,41 @@
           }
         }
       },
+      "OverviewTotals": {
+        "required": [
+          "minutes",
+          "billableMinutes",
+          "amount",
+          "waiting",
+          "oldestWaiting"
+        ],
+        "type": "object",
+        "properties": {
+          "minutes": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "billableMinutes": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "amount": {
+            "type": "number",
+            "format": "double"
+          },
+          "waiting": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "oldestWaiting": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          }
+        }
+      },
       "PasskeyRequest": {
         "required": [
           "credential"
@@ -3323,6 +3633,30 @@
         "properties": {
           "credential": {
             "$ref": "#/components/schemas/JsonElement"
+          }
+        }
+      },
+      "ReturnTimeRequest": {
+        "required": [
+          "ids",
+          "note"
+        ],
+        "type": "object",
+        "properties": {
+          "ids": {
+            "maxItems": 500,
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "note": {
+            "maxLength": 500,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F\\x7F]*$",
+            "type": "string"
           }
         }
       },
@@ -3652,6 +3986,47 @@
           }
         }
       },
+      "TeamName": {
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "TeamOverview": {
+        "required": [
+          "id",
+          "name",
+          "members",
+          "totals"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "members": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/OverviewTotals"
+          }
+        }
+      },
       "TeamRequest": {
         "required": [
           "name",
@@ -3693,6 +4068,99 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/TeamMemberResponse"
+            }
+          }
+        }
+      },
+      "TeamWeekDay": {
+        "required": [
+          "date",
+          "minutes",
+          "billableMinutes",
+          "waiting"
+        ],
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "minutes": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "billableMinutes": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "waiting": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "TeamWeekPerson": {
+        "required": [
+          "userId",
+          "displayName",
+          "teamIds",
+          "days",
+          "emptyDays",
+          "canApprove"
+        ],
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "teamIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TeamWeekDay"
+            }
+          },
+          "emptyDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "canApprove": {
+            "type": "boolean"
+          }
+        }
+      },
+      "TeamWeekResponse": {
+        "required": [
+          "monday",
+          "teams",
+          "people"
+        ],
+        "type": "object",
+        "properties": {
+          "monday": {
+            "type": "string",
+            "format": "date"
+          },
+          "teams": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TeamName"
+            }
+          },
+          "people": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TeamWeekPerson"
             }
           }
         }
@@ -3759,7 +4227,13 @@
           "description",
           "confirmedAt",
           "approvedAt",
-          "canApprove"
+          "canApprove",
+          "returnNote",
+          "returnedBy",
+          "returnedAt",
+          "approvedBy",
+          "exportedBy",
+          "exportedAt"
         ],
         "type": "object",
         "properties": {
@@ -3846,6 +4320,44 @@
           },
           "canApprove": {
             "type": "boolean"
+          },
+          "returnNote": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "returnedBy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "returnedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "approvedBy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "exportedBy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "exportedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           }
         }
       },
@@ -3854,8 +4366,102 @@
           "Draft",
           "Confirmed",
           "Approved",
-          "Exported"
+          "Exported",
+          "Returned"
         ]
+      },
+      "TimeExportRequest": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "includeExported": {
+            "type": "boolean"
+          }
+        }
+      },
+      "TimeExportResponse": {
+        "required": [
+          "id",
+          "at",
+          "by",
+          "from",
+          "to",
+          "includeExported",
+          "entries",
+          "minutes"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "by": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "includeExported": {
+            "type": "boolean"
+          },
+          "entries": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "minutes": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "TimeTodoResponse": {
+        "required": [
+          "returned",
+          "waiting",
+          "oldestWaiting",
+          "openDays"
+        ],
+        "type": "object",
+        "properties": {
+          "returned": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "waiting": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "oldestWaiting": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "openDays": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        }
       },
       "UserRequest": {
         "required": [

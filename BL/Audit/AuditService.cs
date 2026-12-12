@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text;
 using System.Text.Json;
 using BL.Access;
 using BL.Suggestions;
@@ -60,27 +59,17 @@ namespace BL.Audit
             });
             await db.SaveChangesAsync();
 
-            var csv = new StringBuilder("nr;when;who;action;record;record id;before;after;ip address;hash\r\n");
+            var csv = new Csv("nr", "when", "who", "action", "record", "record id", "before", "after", "ip address", "hash");
             foreach (var e in events)
             {
                 var row = ToResponse(e, seesTime);
-                csv.AppendJoin(';', new[]
-                {
+                csv.Row(
                     e.Seq.ToString(CultureInfo.InvariantCulture),
                     TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(e.At, DateTimeKind.Utc), FirmClock.Zone).ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture),
                     row.ActorEmail, row.Action, row.EntityType, row.EntityId,
-                    row.DetailsHidden ? "(hidden: someone's time)" : row.Before, row.After, row.IpAddress, e.Hash,
-                }.Select(Cell)).Append("\r\n");
+                    row.DetailsHidden ? "(hidden: someone's time)" : row.Before, row.After, row.IpAddress, e.Hash);
             }
             return csv.ToString();
-        }
-
-        /// <summary>One CSV cell. A value Excel would take for a formula gets an apostrophe in front, so it stays text.</summary>
-        public static string Cell(string? value)
-        {
-            if (string.IsNullOrEmpty(value)) return string.Empty;
-            if ("=+-@\t\r".Contains(value[0])) value = "'" + value;
-            return "\"" + value.Replace("\"", "\"\"") + "\"";
         }
 
         /// <summary>Returns whether the reader may also see what is in people's time.</summary>

@@ -75,8 +75,8 @@ dotnet run --project Maentl
 - **Personal rows**: activity, suggestions and what the inbox learned open only for their owner, also in
   the database: row-level security compares `UserId` with the signed-in user (`app.user_id`). Nothing is
   exempt; the retention job works as each person in turn. Time entries: your own, plus others' confirmed
-  time if you lead them or are a partner. You change only your own drafts, and the only thing anyone does
-  to someone else's entry is approve it. The database function `app_time_people()` repeats the rules of
+  time if you lead them or are a partner. You change only your own drafts and returned entries. What anyone does to
+  someone else's entry is approve it, return it with a note or, as a partner, export it; never change it. The database function `app_time_people()` repeats the rules of
   `TimeScope.cs`; `DatabaseRulesTests` fails when the two differ.
 - **Taking access away**: every request checks the session's security stamp in the database
   (`Maentl/Auth/SessionGuard.cs`). A role change, deactivation or new MFA key ends that person's browser
@@ -86,19 +86,24 @@ dotnet run --project Maentl
 - **Authorization**: an endpoint without a rule of its own is closed. Code checks a permission, never
   a role; roles are bundles of permissions (`BL/Access/RolePermissions.cs`) and a person can hold
   several. Employees do their own work; assistants also edit clients and dossiers; managers also see
-  and approve the confirmed time of the teams they lead; partners also set services and rates and see
-  the whole firm's confirmed time. Firm admins manage users, devices
+  and approve the confirmed time of the teams they lead; partners also set services and rates, see
+  the whole firm's confirmed time and export it. Firm admins manage users, devices
   and settings and read the audit log, but see nobody's time unless they also hold a work role (the
   audit log hides what is in a time entry from them). Permissions are read from the database on every
   request, so a role change or deactivation counts at once. Nobody changes their own roles.
   Activity, suggestions and drafts are visible only to their owner.
   `PermissionMatrixTests` tries every endpoint as every role; a new endpoint must be added there.
 - **Teams and approval** (`BL/Access/TimeScope.cs`): firm admins make teams and pick the leads
-  (`/api/teams`, no screen yet), but cannot change a team they are in themselves. Approval goes up a
+  (the **Teams** page), but cannot change a team they are in themselves. Approval goes up a
   level and never to yourself: a lead approves the members, a partner approves leads, other partners
   and people nobody leads. A manager without a team sees nobody's time.
+- **Returns, totals and export**: an approver returns entries with a note; the owner corrects or confirms
+  them again, and sees who returned, approved or exported their time. **Team week** and **Firm overview**
+  hold totals of confirmed time only, so a draft and an empty day look the same. **Export** (partners,
+  step-up, 10 an hour) sends approved time as CSV straight to the browser, marks it so the next file
+  does not hold it again, and is in the audit log. The server keeps no copy.
 - **Integrity**: amounts are always worked out on the server. Confirmed time cannot be changed or
-  deleted, and `AuditEvents` is append-only. Both rules are enforced by database triggers, not only by
+  deleted (only returned to its owner first), and `AuditEvents` is append-only. Both rules are enforced by database triggers, not only by
   the API. The API's database role may only read and add audit events, in the name of the signed-in user.
 - **Audit chain**: the database numbers each audit event per firm and stores a SHA-256 over the event and
   the hash before it, so a changed or removed event breaks the chain. Once a day `AuditAnchorWorker`
@@ -129,7 +134,7 @@ dotnet run --project Maentl
 | Activity event | Raw signal from the desktop app, extension, mail or calendar (personal), with identifiers found on the device |
 | Device | A paired desktop app or browser extension of one user; revocable |
 | Suggestion | Proposed time and charge built from activity; the user accepts or rejects it, nothing is submitted automatically |
-| Time entry | Draft → Confirmed (final) → Approved by a team lead or partner → Exported |
+| Time entry | Draft → Confirmed → Approved by a team lead or partner → Exported. From Confirmed it can be Returned with a note: the owner corrects it or confirms it again |
 | Audit event | Who changed what, with before and after values |
 
 ### Client import

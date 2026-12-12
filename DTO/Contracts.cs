@@ -299,7 +299,69 @@ namespace DTO
         string? Description,
         DateTime? ConfirmedAt,
         DateTime? ApprovedAt,
-        bool CanApprove);
+        bool CanApprove,
+        string? ReturnNote,
+        string? ReturnedBy,
+        DateTime? ReturnedAt,
+        string? ApprovedBy,
+        string? ExportedBy,
+        DateTime? ExportedAt);
+
+    public sealed class ApproveTimeRequest
+    {
+        [Required, MinLength(1), MaxLength(500)]
+        public required List<Guid> Ids { get; init; }
+    }
+
+    public sealed class ReturnTimeRequest
+    {
+        [Required, MinLength(1), MaxLength(500)]
+        public required List<Guid> Ids { get; init; }
+
+        /// <summary>What should be different. The person it goes back to reads this.</summary>
+        [Required, StringLength(500, MinimumLength = 1), RegularExpression(TextPatterns.Lines), NoHiddenCharacters]
+        public required string Note { get; init; }
+    }
+
+    /// <param name="Returned">Own entries that came back with a note.</param>
+    /// <param name="Waiting">Confirmed entries the caller may approve, and the day of the oldest.</param>
+    /// <param name="OpenDays">The caller's own days from Monday to Friday, in the last two weeks before today, without confirmed time.</param>
+    public sealed record TimeTodoResponse(int Returned, int Waiting, DateOnly? OldestWaiting, IReadOnlyList<DateOnly> OpenDays);
+
+    public sealed record TeamName(Guid Id, string Name);
+
+    /// <param name="Waiting">Entries of this day that are not approved yet.</param>
+    public sealed record TeamWeekDay(DateOnly Date, int Minutes, int BillableMinutes, int Waiting);
+
+    /// <param name="EmptyDays">Days from Monday to Friday before today without confirmed time. It does not say why.</param>
+    /// <param name="CanApprove">The caller approves this person's time.</param>
+    public sealed record TeamWeekPerson(
+        Guid UserId, string DisplayName, IReadOnlyList<Guid> TeamIds, IReadOnlyList<TeamWeekDay> Days, int EmptyDays, bool CanApprove);
+
+    public sealed record TeamWeekResponse(DateOnly Monday, IReadOnlyList<TeamName> Teams, IReadOnlyList<TeamWeekPerson> People);
+
+    /// <param name="Waiting">Entries not approved yet, of any date, and the day of the oldest.</param>
+    public sealed record OverviewTotals(int Minutes, int BillableMinutes, decimal Amount, int Waiting, DateOnly? OldestWaiting);
+
+    public sealed record TeamOverview(Guid Id, string Name, int Members, OverviewTotals Totals);
+
+    /// <param name="Total">Everyone once. Someone in two teams counts in both team rows.</param>
+    public sealed record FirmOverviewResponse(OverviewTotals Total, IReadOnlyList<TeamOverview> Teams, OverviewTotals NoTeam);
+
+    public sealed class TimeExportRequest
+    {
+        [YearBetween(2000, 2100)]
+        public DateOnly From { get; init; }
+
+        [YearBetween(2000, 2100)]
+        public DateOnly To { get; init; }
+
+        /// <summary>Also what went out with an earlier export.</summary>
+        public bool IncludeExported { get; init; }
+    }
+
+    public sealed record TimeExportResponse(
+        string Id, DateTime At, string By, DateOnly From, DateOnly To, bool IncludeExported, int Entries, int Minutes);
 
     // ---------- Devices ----------
 

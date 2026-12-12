@@ -7,6 +7,9 @@ import DossiersView from "@/pages/DossiersView"
 import ClientsView from "@/pages/ClientsView"
 import ServiceTypesView from "@/pages/ServiceTypesView"
 import ApprovalsView from "@/pages/ApprovalsView"
+import TeamWeekView from "@/pages/TeamWeekView"
+import FirmOverviewView from "@/pages/FirmOverviewView"
+import ExportView from "@/pages/ExportView"
 import DevicesView from "@/pages/DevicesView"
 import PeopleView from "@/pages/PeopleView"
 import TeamsView from "@/pages/TeamsView"
@@ -84,6 +87,15 @@ const AppRoutes: React.FC = () => (
       </Route>
       <Route element={<Needs permission="TimeApprove" />}>
         <Route path="/approvals" element={<ApprovalsView />} />
+      </Route>
+      <Route element={<Needs permission="TimeView" />}>
+        <Route path="/team-week" element={<TeamWeekView />} />
+      </Route>
+      <Route element={<Needs permission="FirmTime" />}>
+        <Route path="/firm-overview" element={<FirmOverviewView />} />
+      </Route>
+      <Route element={<Needs permission="TimeExport" />}>
+        <Route path="/export" element={<ExportView />} />
       </Route>
       <Route path="/dossiers" element={<DossiersView />} />
       <Route path="/clients" element={<ClientsView />} />

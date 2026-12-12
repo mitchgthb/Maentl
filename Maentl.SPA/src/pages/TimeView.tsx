@@ -3,11 +3,12 @@ import { Controller, useForm, useWatch } from "react-hook-form"
 import { useQueryClient } from "@tanstack/react-query"
 import { Check, Pencil, Plus, Trash2 } from "lucide-react"
 import {
-  getListMyTimeEntriesQueryKey,
   useConfirmTimeEntry,
   useCreateTimeEntry,
   useDeleteTimeEntry,
+  useGetTimeTodo,
   useListMyTimeEntries,
+  useListReturnedTimeEntries,
   useUpdateTimeEntry,
 } from "@/api/generated/endpoints/time-entries/time-entries"
 import { CreateTimeEntryBody } from "@/api/generated/zod/time-entries/time-entries.zod"
@@ -18,9 +19,10 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge, ErrorText, Field, PageHeader, Select } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { TimeStatusBadge } from "@/pages/timeStatus"
+import { TimeHistory, TimeStatusBadge } from "@/pages/timeStatus"
+import { refreshTime } from "@/lib/timeQueries"
 import { useWorkChoices } from "@/lib/workChoices"
-import { blankToNull, errorMessage, formatMinutes, formatMoney, isoDate, payloadResolver } from "@/lib/forms"
+import { blankToNull, errorMessage, formatMinutes, formatMoney, isoDate, monthStart, payloadResolver } from "@/lib/forms"
 import { constrain, rules } from "@/lib/inputRules"
 
 interface TimeForm {
@@ -93,16 +95,21 @@ const TimeEditor: React.FC<{ entry?: TimeEntryResponse; onDone: () => void }> = 
   const submit = form.handleSubmit(async (body) => {
     if (entry) await update.mutateAsync({ id: entry.id, data: body })
     else await create.mutateAsync({ data: body })
-    await queryClient.invalidateQueries({ queryKey: getListMyTimeEntriesQueryKey() })
+    await refreshTime(queryClient)
     onDone()
   })
 
   return (
     <Card className="mb-6">
       <CardHeader>
-        <CardTitle>{entry ? "Edit draft" : "Log time"}</CardTitle>
+        <CardTitle>{!entry ? "Log time" : entry.status === TimeEntryStatus.Returned ? "Correct returned entry" : "Edit draft"}</CardTitle>
       </CardHeader>
       <CardContent>
+        {entry?.status === TimeEntryStatus.Returned && (
+          <p className="mb-4 whitespace-pre-line rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">
+            {entry.returnedBy ?? "Your approver"} asks: {entry.returnNote}
+          </p>
+        )}
         <form onSubmit={submit} className="grid gap-4 md:grid-cols-4" noValidate>
           <Field label="Work for" error={errors.workFor?.message} className="md:col-span-2">
             <Controller
@@ -167,31 +174,36 @@ const TimeEditor: React.FC<{ entry?: TimeEntryResponse; onDone: () => void }> = 
   )
 }
 
-const startOfMonth = () => {
-  const d = new Date()
-  return isoDate(new Date(d.getFullYear(), d.getMonth(), 1))
-}
+const mayChange = (e: TimeEntryResponse) => e.status === TimeEntryStatus.Draft || e.status === TimeEntryStatus.Returned
+
+const dayName = (day: string) =>
+  new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short" }).format(new Date(`${day}T12:00:00`))
 
 const TimeView: React.FC = () => {
   const queryClient = useQueryClient()
   const [creating, setCreating] = useState(false)
   const [editing, setEditing] = useState<TimeEntryResponse | null>(null)
-  const [from, setFrom] = useState(startOfMonth)
+  const [from, setFrom] = useState(() => monthStart())
   const [to, setTo] = useState(() => isoDate(new Date()))
 
   const entries = useListMyTimeEntries({ from, to })
-  const refresh = { mutation: { onSuccess: () => queryClient.invalidateQueries({ queryKey: getListMyTimeEntriesQueryKey() }) } }
+  const returned = useListReturnedTimeEntries()
+  const openDays = useGetTimeTodo().data?.data.openDays ?? []
+  const refresh = { mutation: { onSuccess: () => refreshTime(queryClient) } }
   const confirm = useConfirmTimeEntry(refresh)
   const remove = useDeleteTimeEntry(refresh)
-  const rows = entries.data?.data ?? []
+  // Returned entries come first, also those from before the chosen period.
+  const sentBack = returned.data?.data ?? []
+  const own = entries.data?.data ?? []
+  const rows = [...sentBack, ...own.filter((e) => !sentBack.some((r) => r.id === e.id))]
 
-  const total = rows.reduce((sum, e) => sum + e.actualMinutes, 0)
-  const charged = rows.reduce((sum, e) => sum + (e.isBillable ? (e.chargedAmount ?? 0) : 0), 0)
+  const total = own.reduce((sum, e) => sum + e.actualMinutes, 0)
+  const charged = own.reduce((sum, e) => sum + (e.isBillable ? (e.chargedAmount ?? 0) : 0), 0)
   const busy = confirm.isPending || remove.isPending
 
   return (
     <div>
-      <PageHeader title="My time" description="Drafts stay editable; confirmed time is final and goes to your manager.">
+      <PageHeader title="My time" description="Drafts stay editable; confirmed time goes to your approver, who approves it or returns it with a note.">
         <Button onClick={() => { setEditing(null); setCreating(true) }}>
           <Plus /> Log time
         </Button>
@@ -211,6 +223,19 @@ const TimeView: React.FC = () => {
           {formatMinutes(total)} logged · {formatMoney(charged)} billable
         </p>
       </div>
+
+      {sentBack.length > 0 && (
+        <p role="status" className="mb-4 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          {sentBack.length === 1
+            ? "1 entry was returned to you. Correct it, or confirm it again as it is."
+            : `${sentBack.length} entries were returned to you. Correct them, or confirm them again as they are.`}
+        </p>
+      )}
+      {openDays.length > 0 && (
+        <p className="mb-4 rounded-md border px-3 py-2 text-sm">
+          No confirmed time yet on {openDays.map(dayName).join(", ")}. Were you off? Then you can leave it.
+        </p>
+      )}
 
       <ErrorText>
         {entries.error
@@ -236,7 +261,7 @@ const TimeView: React.FC = () => {
         <TableBody>
           {rows.map((e) => (
             <TableRow key={e.id}>
-              <TableCell>{e.workDate}</TableCell>
+              <TableCell className="whitespace-nowrap">{e.workDate}</TableCell>
               <TableCell>
                 {e.dossierTitle ?? (
                   <span className="flex items-center gap-2">
@@ -245,19 +270,20 @@ const TimeView: React.FC = () => {
                 )}
               </TableCell>
               <TableCell>{e.description ?? ""}</TableCell>
-              <TableCell>{formatMinutes(e.actualMinutes)}</TableCell>
+              <TableCell className="whitespace-nowrap">{formatMinutes(e.actualMinutes)}</TableCell>
               <TableCell>{e.isBillable ? formatMoney(e.chargedAmount) : "not billable"}</TableCell>
               <TableCell>
                 <TimeStatusBadge status={e.status} />
+                <TimeHistory entry={e} />
               </TableCell>
               <TableCell className="text-right">
-                {e.status === TimeEntryStatus.Draft && (
+                {mayChange(e) && (
                   <div className="flex justify-end gap-1">
                     <Button
                       size="sm"
                       variant="ghost"
                       disabled={busy}
-                      aria-label="Edit draft"
+                      aria-label="Edit"
                       onClick={() => {
                         setCreating(false)
                         setEditing(e)
@@ -273,7 +299,7 @@ const TimeView: React.FC = () => {
                       size="sm"
                       variant="ghost"
                       disabled={busy}
-                      aria-label="Delete draft"
+                      aria-label="Delete"
                       onClick={() => {
                         if (editing?.id === e.id) setEditing(null)
                         remove.mutate({ id: e.id })

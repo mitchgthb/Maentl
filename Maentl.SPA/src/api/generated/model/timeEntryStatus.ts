@@ -13,4 +13,5 @@ export const TimeEntryStatus = {
   Confirmed: 'Confirmed',
   Approved: 'Approved',
   Exported: 'Exported',
+  Returned: 'Returned',
 } as const;
