@@ -155,7 +155,7 @@ namespace Maentl.Auth
             var valid = await users.VerifyTwoFactorTokenAsync(
                 user, users.Options.Tokens.AuthenticatorTokenProvider, Clean(body.Code));
             if (!valid)
-                return Results.Problem(title: "The code is not valid. Check the time on your phone and try again.",
+                return Results.Problem(title: "The code is not valid or was used before. Wait for the next one, and check the time on your phone.",
                     statusCode: StatusCodes.Status400BadRequest);
 
             db.AuditEvents.Add(Audit(http, user, "Updated", "User", "{\"TwoFactorEnabled\":false}", "{\"TwoFactorEnabled\":true}"));

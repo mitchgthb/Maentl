@@ -48,7 +48,7 @@ dotnet run --project Maentl
 ## Security model (summary)
 
 - **Sign-in**: ASP.NET Core Identity (PBKDF2 password hashing, lockout after 5 failures, rate limits)
-  with mandatory TOTP MFA. A password-only session can only reach the MFA setup endpoints.
+  with mandatory TOTP MFA; each code works once (`SingleUseAuthenticatorProvider`). A password-only session can only reach the MFA setup endpoints.
   On the **Security** page people can add passkeys (WebAuthn, built into ASP.NET Core Identity) and then
   sign in without password or code. Passkeys work only on the configured site and always with the
   device's own check (fingerprint, face or PIN). The authenticator app stays on as the way back in.

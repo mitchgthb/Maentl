@@ -87,7 +87,7 @@ namespace Maentl.Auth
         // Not with a recovery code: those are for signing in without the phone.
         private static async Task<IResult> StepUpCodeAsync(BffEndpoints.CodeRequest body, HttpContext http, UserManager<AppUser> users, TimeProvider time)
         {
-            const string wrong = "The code is not valid. After several wrong codes, wait 15 minutes.";
+            const string wrong = "The code is not valid or was used before. Wait for the next one. After several wrong codes, wait 15 minutes.";
             var user = await users.GetUserAsync(http.User);
             if (user is null) return Results.Unauthorized();
 

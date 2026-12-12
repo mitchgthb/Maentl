@@ -140,6 +140,50 @@ public sealed class SignInTests(TestApp app) : IClassFixture<TestApp>
         Assert.Equal(HttpStatusCode.BadRequest, (await PostAsync(client, "/bff/step-up", new { code = await app.CurrentTotpAsync(mail) })).StatusCode); // right, but too late
     }
 
+    // ---------- Codes work once ----------
+
+    private async Task<HttpClient> PasswordAsync(string mail)
+    {
+        var client = app.CreateClient();
+        (await PostAsync(client, "/bff/login", new { email = mail, password = TestApp.Password })).EnsureSuccessStatusCode();
+        return client;
+    }
+
+    private static async Task<HttpStatusCode> CodeAsync(HttpClient client, string code, string url = "/bff/login/mfa") =>
+        (await PostAsync(client, url, new { code })).StatusCode;
+
+    [Fact]
+    public async Task An_authenticator_code_works_once_everywhere()
+    {
+        app.SkipIfUnavailable();
+        var mail = await UserAsync(UserRole.Admin);
+        var code = await app.CurrentTotpAsync(mail);
+        var client = await PasswordAsync(mail);
+        Assert.Equal(HttpStatusCode.OK, await CodeAsync(client, code));
+
+        Assert.Equal(HttpStatusCode.Unauthorized, await CodeAsync(await PasswordAsync(mail), code));
+        Assert.Equal(HttpStatusCode.BadRequest, await CodeAsync(client, code, "/bff/step-up"));
+        // One from before it, still valid and never used, does not work either.
+        Assert.Equal(HttpStatusCode.Unauthorized, await CodeAsync(await PasswordAsync(mail), await app.TotpAtAsync(mail, TimeSpan.FromSeconds(-30))));
+
+        // The next one does, and saving the person in between did not bring an old one back.
+        var next = await app.TotpAtAsync(mail, TimeSpan.FromSeconds(30));
+        Assert.Equal(HttpStatusCode.NoContent, await CodeAsync(client, next, "/bff/step-up"));
+        Assert.Equal(HttpStatusCode.Unauthorized, await CodeAsync(await PasswordAsync(mail), next));
+    }
+
+    [Fact]
+    public async Task Of_several_people_with_the_same_code_at_the_same_moment_one_gets_in()
+    {
+        app.SkipIfUnavailable();
+        var mail = await UserAsync();
+        var browsers = new List<HttpClient>();
+        for (var i = 0; i < 4; i++) browsers.Add(await PasswordAsync(mail));
+        var code = await app.CurrentTotpAsync(mail);
+        var results = await Task.WhenAll(browsers.Select(b => PostAsync(b, "/bff/login/mfa", new { code })));
+        Assert.Single(results, r => r.StatusCode == HttpStatusCode.OK);
+    }
+
     // ---------- Passkeys ----------
 
     private static async Task<JsonElement> OptionsAsync(HttpClient client, string url)

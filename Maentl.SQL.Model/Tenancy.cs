@@ -84,6 +84,9 @@ namespace Maentl.SQL.Model
         public List<UserRole> Roles { get; set; } = [UserRole.Consultant];
 
         public bool IsActive { get; set; } = true;
+
+        /// <summary>The half minute (Unix time / 30) of the last authenticator code used. Only a later one is accepted.</summary>
+        public long? LastCodeStep { get; private set; }
     }
 
     /// <summary>

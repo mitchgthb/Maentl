@@ -70,6 +70,8 @@ namespace Maentl.SQL.Repository
             {
                 user.HasOne(u => u.Tenant).WithMany().HasForeignKey(u => u.TenantId).OnDelete(DeleteBehavior.Restrict);
                 user.HasIndex(u => u.TenantId);
+                // Identity saves the whole user each time; an older copy must not bring back a used code.
+                user.Property(u => u.LastCodeStep).Metadata.SetAfterSaveBehavior(PropertySaveBehavior.Ignore);
                 user.HasAlternateKey(u => new { u.TenantId, u.Id });
             });
 

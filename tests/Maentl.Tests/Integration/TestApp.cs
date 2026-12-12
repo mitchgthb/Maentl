@@ -252,13 +252,21 @@ public sealed class TestApp : IAsyncLifetime
         return client;
     }
 
+    /// <summary>A code that works now. Forgets the last one used: tests sign in more often than twice a minute.</summary>
     public async Task<string> CurrentTotpAsync(string email)
+    {
+        await ScalarAsync<int>($"UPDATE \"AspNetUsers\" SET \"LastCodeStep\" = NULL WHERE \"Email\" = '{email}' RETURNING 1");
+        return await TotpAtAsync(email, TimeSpan.Zero);
+    }
+
+    /// <summary>The code the person's phone shows this much earlier or later.</summary>
+    public async Task<string> TotpAtAsync(string email, TimeSpan offset)
     {
         using var scope = Factory.Services.CreateScope();
         var users = scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
         var user = await users.FindByEmailAsync(email) ?? throw new InvalidOperationException(email);
         var key = await users.GetAuthenticatorKeyAsync(user) ?? throw new InvalidOperationException("No key.");
-        return Totp(Base32Decode(key), DateTimeOffset.UtcNow);
+        return Totp(Base32Decode(key), DateTimeOffset.UtcNow + offset);
     }
 
     /// <summary>New recovery codes for a user, as the user would see them once.</summary>

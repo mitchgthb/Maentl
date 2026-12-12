@@ -91,7 +91,7 @@ const LoginView: React.FC = () => {
           <CardTitle className="text-2xl font-bold">Sign in to TaxFlow</CardTitle>
           <CardDescription>
             {step === "password" && "Use your work email and password."}
-            {step === "code" && "Enter the 6-digit code from your authenticator app."}
+            {step === "code" && "Enter the 6-digit code from your authenticator app. Each code works once."}
             {step === "recovery" && "Enter one of your recovery codes."}
           </CardDescription>
         </CardHeader>

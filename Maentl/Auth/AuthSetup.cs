@@ -207,7 +207,8 @@ namespace Maentl.Auth
                 .AddUserStore<HashedRecoveryCodeUserStore>() // recovery codes stored as hashes only
                 .AddSignInManager<AppSignInManager>()
                 .AddClaimsPrincipalFactory<AppClaimsPrincipalFactory>()
-                .AddDefaultTokenProviders();
+                .AddDefaultTokenProviders()
+                .AddTokenProvider<SingleUseAuthenticatorProvider>(TokenOptions.DefaultAuthenticatorProvider); // each code works once
 
             // Browser session: one HttpOnly, Secure, SameSite=Strict, host-only cookie.
             services.ConfigureApplicationCookie(o =>
