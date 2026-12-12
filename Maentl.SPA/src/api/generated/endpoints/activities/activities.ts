@@ -25,6 +25,7 @@ import type {
 
 import type {
   ActivityResponse,
+  DeleteMyActivitiesParams,
   ListMyActivitiesParams
 } from '../../model';
 
@@ -162,7 +163,93 @@ export function useListMyActivities<TData = Awaited<ReturnType<typeof listMyActi
 
 
 
-export type deleteMyActivityResponse200 = {
+export type deleteMyActivitiesResponse200 = {
+  data: void
+  status: 200
+}
+
+export type deleteMyActivitiesResponseSuccess = (deleteMyActivitiesResponse200) & {
+  headers: Headers;
+};
+;
+
+export type deleteMyActivitiesResponse = (deleteMyActivitiesResponseSuccess)
+
+export const getDeleteMyActivitiesUrl = (params?: DeleteMyActivitiesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/activities?${stringifiedParams}` : `/api/activities`
+}
+
+export const deleteMyActivities = async (params?: DeleteMyActivitiesParams, options?: Parameters<typeof apiFetch>[1]): Promise<deleteMyActivitiesResponse> => {
+
+  return apiFetch<deleteMyActivitiesResponse>(getDeleteMyActivitiesUrl(params),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteMyActivitiesMutationKey = () => ['deleteMyActivities'] as const;
+
+export const getDeleteMyActivitiesMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteMyActivities>>, TError,DeleteMyActivitiesMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteMyActivities>>, TError,DeleteMyActivitiesMutationVariables, TContext> => {
+
+const mutationKey = getDeleteMyActivitiesMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteMyActivities>>, DeleteMyActivitiesMutationVariables> = (props) => {
+          const {params} = props ?? {};
+
+          return  deleteMyActivities(params,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteMyActivitiesMutationResult = NonNullable<Awaited<ReturnType<typeof deleteMyActivities>>>
+
+    export type DeleteMyActivitiesMutationError = unknown
+    export type DeleteMyActivitiesMutationVariables = {params?: DeleteMyActivitiesParams}
+
+    export const useDeleteMyActivities = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteMyActivities>>, TError,DeleteMyActivitiesMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteMyActivities>>,
+        TError,
+        DeleteMyActivitiesMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteMyActivitiesMutationOptions(options), queryClient);
+    }
+    export type deleteMyActivityResponse200 = {
   data: void
   status: 200
 }

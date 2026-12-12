@@ -20,9 +20,17 @@ export const ListMyActivitiesResponseItem = zod.object({
   "app": zod.string().nullable(),
   "title": zod.string().nullable(),
   "reference": zod.string().nullable(),
-  "estimatedMinutes": zod.number()
+  "estimatedMinutes": zod.number(),
+  "device": zod.string().nullable()
 })
 export const ListMyActivitiesResponse = zod.array(ListMyActivitiesResponseItem)
+
+export const DeleteMyActivitiesQueryParams = zod.object({
+  "from": zod.iso.datetime({"offset":true}).optional(),
+  "to": zod.iso.datetime({"offset":true}).optional()
+})
+
+export const DeleteMyActivitiesResponse = zod.unknown()
 
 export const DeleteMyActivityParams = zod.object({
   "id": zod.uuid()

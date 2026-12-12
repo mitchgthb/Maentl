@@ -34,7 +34,7 @@ namespace BL.Work
 
         public const string AuditType = "TimeExport";
 
-        private sealed record Details(DateOnly From, DateOnly To, bool IncludeExported, int Entries, int Minutes);
+        internal sealed record Details(DateOnly From, DateOnly To, bool IncludeExported, int Entries, int Minutes);
 
         private IQueryable<AuditEvent> Exports => db.AuditEvents.AsNoTracking().Where(a => a.EntityType == AuditType);
 

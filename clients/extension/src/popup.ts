@@ -83,9 +83,10 @@ function pairView(status: Status, error: string | null): HTMLElement {
 function statusLine(status: Status): string {
   switch (status.status) {
     case "paused":
+      if (status.pausedInWeb && status.pausedUntil === -1) return "Paused in TaxFlow, for all your devices. Resume it there under My data."
       return status.pausedUntil === -1
         ? "Paused until you resume."
-        : `Paused until ${new Date(status.pausedUntil ?? 0).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}.`
+        : `Paused${status.pausedInWeb ? " in TaxFlow, for all your devices," : ""} until ${new Date(status.pausedUntil ?? 0).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}.`
     case "offline":
       return "TaxFlow cannot be reached. Activity is kept and sent later."
     default:
@@ -139,7 +140,7 @@ function pairedView(status: Status, error: string | null): HTMLElement {
     el("p", { className: `status ${status.status}`, textContent: statusLine(status) }),
     error ? el("p", { className: "error", textContent: error }) : null,
     el("div", { className: "row" },
-      ...(status.status === "paused" ? [resume] : [pause("Pause 15 min", 15), pause("Pause 1 hour", 60), pause("Until I resume", null)]),
+      ...(status.pausedInWeb ? [] : status.status === "paused" ? [resume] : [pause("Pause 15 min", 15), pause("Pause 1 hour", 60), pause("Until I resume", null)]),
     ),
     el("h2", { textContent: "Today" }),
     list,

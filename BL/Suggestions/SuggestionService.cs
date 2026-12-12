@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using BL.Work;
 using DTO;
 using Enums;
@@ -33,6 +34,12 @@ namespace BL.Suggestions
         Task<TimeEntryResponse> AcceptAsync(Guid id, AcceptSuggestionRequest request);
         Task<IReadOnlyList<SuggestionResponse>> SplitAsync(Guid id, int minutes);
         Task RejectAsync(Guid id);
+
+        /// <summary>Deletes one captured block of the signed-in user, and what was suggested from it.</summary>
+        Task DeleteActivityAsync(Guid id);
+
+        /// <summary>The same for everything that started in a period. Returns how many blocks went.</summary>
+        Task<int> DeleteActivitiesAsync(DateTime from, DateTime to);
     }
 
     /// <summary>
@@ -187,6 +194,43 @@ namespace BL.Suggestions
                 await db.SaveChangesAsync();
                 return true;
             });
+        }
+
+        public async Task DeleteActivityAsync(Guid id)
+        {
+            if (await DeleteActivitiesAsync(a => a.Id == id) == 0) throw DomainException.NotFound("Activity");
+        }
+
+        public Task<int> DeleteActivitiesAsync(DateTime from, DateTime to) => DeleteActivitiesAsync(a => a.StartedAt >= from && a.StartedAt < to);
+
+        /// <summary>
+        /// Deleted means gone from the inbox too: an open suggestion says in words what it was made from.
+        /// It goes, and its day is worked out again from what is left. Time the user booked stays; only
+        /// its link to the deleted activity goes.
+        /// </summary>
+        private async Task<int> DeleteActivitiesAsync(Expression<Func<ActivityEvent, bool>> which)
+        {
+            var userId = UserId;
+            var (count, days) = await InUserLockAsync(userId, async () =>
+            {
+                var mine = db.ActivityEvents.Where(a => a.UserId == userId).Where(which);
+                var gone = (await mine.Select(a => a.Id).ToListAsync()).ToHashSet();
+                if (gone.Count == 0) return (0, new HashSet<DateOnly>());
+                await db.ActivityEvents.Where(a => a.UserId == userId && gone.Contains(a.Id)).ExecuteDeleteAsync();
+
+                var again = new HashSet<DateOnly>();
+                foreach (var s in await db.Suggestions.Where(s => s.UserId == userId && s.ActivityEventIds.Any(i => gone.Contains(i))).ToListAsync())
+                {
+                    s.ActivityEventIds = s.ActivityEventIds.Where(i => !gone.Contains(i)).ToList();
+                    var replaceable = s.Status == SuggestionStatus.Open && !s.EditedByUser;
+                    if (replaceable) again.Add(FirmClock.LocalDate(s.StartedAt));
+                    if (replaceable || (s.Status != SuggestionStatus.Accepted && s.ActivityEventIds.Count == 0)) db.Suggestions.Remove(s);
+                }
+                await db.SaveChangesAsync();
+                return (gone.Count, again);
+            });
+            foreach (var day in days) await BuildMineAsync(day);
+            return count;
         }
 
         private Guid UserId => tenant.UserId ?? throw new InvalidOperationException("No signed-in user for this request.");

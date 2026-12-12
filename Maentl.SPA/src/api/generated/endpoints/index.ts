@@ -5,6 +5,7 @@ export * from './devices/devices';
 export * from './dossiers/dossiers';
 export * from './firm-settings/firm-settings';
 export * from './ingest/ingest';
+export * from './my-data/my-data';
 export * from './service-types/service-types';
 export * from './suggestions/suggestions';
 export * from './teams/teams';

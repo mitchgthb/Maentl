@@ -32,7 +32,7 @@ namespace BL.Devices
     /// web app (signed in with MFA); the device redeems it once for its own long secret. Only hashes
     /// of codes and secrets are stored. A revoked device stops at its next request.
     /// </summary>
-    public sealed class DeviceService(MaentlDbContext db, ITenantProvider tenant, ITenantOverride tenantOverride, BL.Access.IAccessService access) : IDeviceService
+    public sealed class DeviceService(MaentlDbContext db, ITenantProvider tenant, ITenantOverride tenantOverride, BL.Access.IAccessService access, BL.Privacy.ICapturePauseService pauses) : IDeviceService
     {
         // No 0/O or 1/I: people read these codes off one screen and type them into another.
         private const string CodeAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -153,7 +153,8 @@ namespace BL.Devices
             var device = await db.Devices.AsNoTracking().FirstOrDefaultAsync(d => d.Id == deviceId) ?? throw DomainException.NotFound("Device");
             var user = await db.Users.AsNoTracking().FirstAsync(u => u.Id == device.UserId);
             var domains = await db.Tenants.AsNoTracking().Where(t => t.Id == device.TenantId).Select(t => t.BrowserDomains).FirstAsync();
-            return new DeviceSessionResponse(device.Id, device.Name, device.Kind, user.Email ?? string.Empty, user.DisplayName, domains);
+            var pause = await pauses.GetAsync();
+            return new DeviceSessionResponse(device.Id, device.Name, device.Kind, user.Email ?? string.Empty, user.DisplayName, domains, pause.Paused, pause.Until);
         }
 
         // A heartbeat, written straight to the row: no audit event, no ModifiedAt change.

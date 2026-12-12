@@ -29,7 +29,18 @@ export interface Session {
   userEmail: string
   userName: string | null
   browserDomains: string[]
+  /** Paused in the web app, for all the user's devices. */
+  paused?: boolean
+  /** When that pause ends; null: when the user resumes there. */
+  pausedUntil?: string | null
 }
+
+/** A pause as this extension keeps it: the time it ends, -1 until resumed, null for none. */
+export const webPause = (session: Pick<Session, "paused" | "pausedUntil">): number | null =>
+  session.paused ? (session.pausedUntil ? Date.parse(session.pausedUntil) : -1) : null
+
+export const pauseRuns = (until: number | null | undefined, now = Date.now()): boolean =>
+  until === -1 || (typeof until === "number" && until > now)
 
 export type ApiErrorKind = "offline" | "revoked" | "rejected" | "invalid"
 

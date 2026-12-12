@@ -54,6 +54,9 @@ namespace BL.Access
     {
         /// <summary>The signed-in user's scope, as teams and roles are in the database right now.</summary>
         Task<TimeScope> GetAsync();
+
+        /// <summary>Who sees the signed-in user's confirmed time, and whether they approve it.</summary>
+        Task<IReadOnlyDictionary<Guid, bool>> GetViewersAsync();
     }
 
     /// <summary>Read once per request, like the permissions: a team change counts from the next request.</summary>
@@ -68,13 +71,27 @@ namespace BL.Access
                 throw new InvalidOperationException("No signed-in user for this request.");
             if (_scope is not null && _loadedFor == me) return _scope;
 
-            var people = await db.Users.AsNoTracking().Where(u => u.TenantId == tenantId)
-                .Select(u => new ScopePerson(u.Id, u.Roles, u.IsActive)).ToListAsync();
-            var memberships = await db.TeamMembers.AsNoTracking()
-                .Select(m => new ScopeMembership(m.TeamId, m.UserId, m.IsLead)).ToListAsync();
+            var (people, memberships) = await LoadAsync(tenantId);
             _scope = TimeScope.Resolve(me, people, memberships);
             _loadedFor = me;
             return _scope;
         }
+
+        public async Task<IReadOnlyDictionary<Guid, bool>> GetViewersAsync()
+        {
+            if (tenant.UserId is not { } me || tenant.TenantId is not { } tenantId)
+                throw new InvalidOperationException("No signed-in user for this request.");
+            var (people, memberships) = await LoadAsync(tenantId);
+            return people.Where(p => p.Id != me && p.IsActive)
+                .Select(p => (p.Id, Scope: TimeScope.Resolve(p.Id, people, memberships)))
+                .Where(p => p.Scope.Sees(me))
+                .ToDictionary(p => p.Id, p => p.Scope.MayApprove(me));
+        }
+
+        private async Task<(List<ScopePerson>, List<ScopeMembership>)> LoadAsync(Guid tenantId) => (
+            await db.Users.AsNoTracking().Where(u => u.TenantId == tenantId)
+                .Select(u => new ScopePerson(u.Id, u.Roles, u.IsActive)).ToListAsync(),
+            await db.TeamMembers.AsNoTracking()
+                .Select(m => new ScopeMembership(m.TeamId, m.UserId, m.IsLead)).ToListAsync());
     }
 }

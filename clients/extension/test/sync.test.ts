@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { ApiError, TaxFlowApi, validateServer, type ActivityRequest, type Credential } from "../src/core/api.ts"
+import { ApiError, pauseRuns, TaxFlowApi, validateServer, webPause, type ActivityRequest, type Credential } from "../src/core/api.ts"
 import { browserName, emptyQueue, enqueue, MAX_PENDING, pruneSent, removePending, syncOnce, toRequest } from "../src/core/queue.ts"
 
 const credential: Credential = {
@@ -44,6 +44,16 @@ test("server address: HTTPS, or plain HTTP only on this computer", () => {
   assert.throws(() => validateServer("http://taxflow.firm.nl"), ApiError)
   assert.throws(() => validateServer("https://u:p@taxflow.firm.nl"), ApiError)
   assert.throws(() => validateServer("taxflow"), ApiError)
+})
+
+test("a pause from the web app: until a time, until resumed, or none", () => {
+  const now = Date.UTC(2026, 11, 3, 9)
+  const hour = webPause({ paused: true, pausedUntil: "2026-12-03T10:00:00Z" })
+  assert.equal(pauseRuns(hour, now), true)
+  assert.equal(pauseRuns(hour, now + 3_600_000), false) // ends by itself, also without a connection
+  assert.equal(pauseRuns(webPause({ paused: true, pausedUntil: null }), now), true)
+  assert.equal(pauseRuns(webPause({ paused: false, pausedUntil: null }), now), false)
+  assert.equal(pauseRuns(webPause({}), now), false) // a server that does not know pauses yet
 })
 
 test("browser name from the user agent", () => {

@@ -39,10 +39,11 @@ public sealed partial class PermissionMatrixTests(TestApp app) : IClassFixture<T
     {
         // Lists to pick from
         ["listClients"] = Everyone, ["getClient"] = Everyone, ["listDossiers"] = Everyone, ["getDossier"] = Everyone,
-        ["listServiceTypes"] = Everyone, ["listColleagues"] = Everyone, ["getFirmSettings"] = Everyone,
+        ["listServiceTypes"] = Everyone, ["listColleagues"] = Everyone, ["getFirmSettings"] = Everyone, ["getMyData"] = Everyone,
 
         // Own work
-        ["listMyActivities"] = Workers, ["deleteMyActivity"] = Workers,
+        ["listMyActivities"] = Workers, ["deleteMyActivity"] = Workers, ["deleteMyActivities"] = Workers,
+        ["listMyTimeDecisions"] = Workers, ["pauseMyCapture"] = Workers, ["resumeMyCapture"] = Workers,
         ["listMySuggestions"] = Workers, ["buildMySuggestions"] = Workers, ["acceptSuggestion"] = Workers,
         ["splitSuggestion"] = Workers, ["rejectSuggestion"] = Workers,
         ["listMyTimeEntries"] = Workers, ["getTimeEntry"] = Workers, ["createTimeEntry"] = Workers,

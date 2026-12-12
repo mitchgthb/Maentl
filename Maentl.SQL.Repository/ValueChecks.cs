@@ -105,6 +105,9 @@ namespace Maentl.SQL.Repository
                 ("SuggestedCharge", "\"SuggestedCharge\" BETWEEN 0 AND 9999999999.99"),
                 ("Status", Enum<Enums.SuggestionStatus>("Status")));
 
+            Table<CapturePause>(
+                ("EndsAt", "\"EndsAt\" >= \"StartedAt\""));
+
             Table<AttributionMemory>(
                 ("KeyHash", Like("KeyHash", Sha256)),
                 ("Count", "\"Count\" >= 1"));

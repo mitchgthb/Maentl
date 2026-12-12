@@ -18,6 +18,7 @@ import FirmSettingsView from "@/pages/FirmSettingsView"
 import AuditView from "@/pages/AuditView"
 import InvitationView from "@/pages/InvitationView"
 import LoginView from "@/pages/LoginView"
+import MyDataView from "@/pages/MyDataView"
 import SecurityView from "@/pages/SecurityView"
 import StepUpDialog from "@/components/StepUpDialog"
 import MfaSetupView from "@/pages/MfaSetupView"
@@ -113,6 +114,7 @@ const AppRoutes: React.FC = () => (
       <Route element={<Needs permission="AuditView" />}>
         <Route path="/audit" element={<AuditView />} />
       </Route>
+      <Route path="/my-data" element={<MyDataView />} />
       <Route path="/security" element={<SecurityView />} />
     </Route>
 

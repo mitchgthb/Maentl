@@ -1,13 +1,16 @@
 import type React from "react"
-import { useNavigate } from "react-router"
-import { LogOut } from "lucide-react"
+import { Link, useNavigate } from "react-router"
+import { LogOut, Pause } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { useAuth } from "@/context/AuthContext"
+import { useMyData } from "@/lib/myData"
+import { can } from "@/lib/roles"
 import { logout } from "@/services/authService"
 
 const Header: React.FC = () => {
   const { user, refresh } = useAuth()
   const navigate = useNavigate()
+  const pause = useMyData(can(user, "OwnWork")).data?.data.pause
 
   const signOut = async () => {
     try {
@@ -25,6 +28,11 @@ const Header: React.FC = () => {
       <div className="text-xl font-semibold tracking-tight">TaxFlow</div>
       {user && (
         <div className="flex items-center gap-4 text-sm">
+          {pause?.paused && (
+            <Link to="/my-data" className="flex items-center gap-1 rounded-full bg-amber-100 px-3 py-1 font-medium text-amber-800">
+              <Pause className="h-4 w-4" /> Recording paused
+            </Link>
+          )}
           <span className="text-muted-foreground">{user.name}</span>
           <Button variant="outline" size="sm" onClick={signOut}>
             <LogOut className="mr-2 h-4 w-4" />

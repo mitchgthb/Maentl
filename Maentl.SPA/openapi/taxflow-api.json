@@ -1529,6 +1529,35 @@
             }
           }
         }
+      },
+      "delete": {
+        "tags": [
+          "Activities"
+        ],
+        "operationId": "deleteMyActivities",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
       }
     },
     "/api/activities/{id}": {
@@ -1551,6 +1580,127 @@
         "responses": {
           "200": {
             "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/my-data": {
+      "get": {
+        "tags": [
+          "MyData"
+        ],
+        "operationId": "getMyData",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyDataResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/my-data/decisions": {
+      "get": {
+        "tags": [
+          "MyData"
+        ],
+        "operationId": "listMyTimeDecisions",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TimeDecisionResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/my-data/pause": {
+      "post": {
+        "tags": [
+          "MyData"
+        ],
+        "operationId": "pauseMyCapture",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CapturePauseRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CapturePauseRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/CapturePauseRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapturePauseResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/my-data/resume": {
+      "post": {
+        "tags": [
+          "MyData"
+        ],
+        "operationId": "resumeMyCapture",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapturePauseResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -2542,6 +2692,11 @@
             "type": "integer",
             "format": "int32",
             "default": 0
+          },
+          "paused": {
+            "type": "integer",
+            "format": "int32",
+            "default": 0
           }
         }
       },
@@ -2614,7 +2769,8 @@
           "app",
           "title",
           "reference",
-          "estimatedMinutes"
+          "estimatedMinutes",
+          "device"
         ],
         "type": "object",
         "properties": {
@@ -2657,6 +2813,12 @@
           "estimatedMinutes": {
             "type": "number",
             "format": "double"
+          },
+          "device": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -2824,6 +2986,39 @@
             "format": "int64"
           },
           "anchoredAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "CapturePauseRequest": {
+        "type": "object",
+        "properties": {
+          "minutes": {
+            "maximum": 1440,
+            "minimum": 1,
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "CapturePauseResponse": {
+        "required": [
+          "paused",
+          "until"
+        ],
+        "type": "object",
+        "properties": {
+          "paused": {
+            "type": "boolean"
+          },
+          "until": {
             "type": [
               "null",
               "string"
@@ -3251,6 +3446,17 @@
             "items": {
               "type": "string"
             }
+          },
+          "paused": {
+            "type": "boolean",
+            "default": false
+          },
+          "pausedUntil": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           }
         }
       },
@@ -3572,6 +3778,42 @@
           },
           "password": {
             "type": "string"
+          }
+        }
+      },
+      "MyDataResponse": {
+        "required": [
+          "retentionDays",
+          "pause",
+          "activities",
+          "oldest",
+          "viewers"
+        ],
+        "type": "object",
+        "properties": {
+          "retentionDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pause": {
+            "$ref": "#/components/schemas/CapturePauseResponse"
+          },
+          "activities": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "oldest": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "viewers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TimeViewer"
+            }
           }
         }
       },
@@ -4165,6 +4407,31 @@
           }
         }
       },
+      "TimeDecisionResponse": {
+        "required": [
+          "day",
+          "by",
+          "what",
+          "entries"
+        ],
+        "type": "object",
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date"
+          },
+          "by": {
+            "type": "string"
+          },
+          "what": {
+            "$ref": "#/components/schemas/TimeEntryStatus"
+          },
+          "entries": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "TimeEntryRequest": {
         "type": "object",
         "properties": {
@@ -4463,6 +4730,21 @@
           }
         }
       },
+      "TimeViewer": {
+        "required": [
+          "name",
+          "approves"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "approves": {
+            "type": "boolean"
+          }
+        }
+      },
       "UserRequest": {
         "required": [
           "email",
@@ -4581,6 +4863,9 @@
     },
     {
       "name": "Activities"
+    },
+    {
+      "name": "MyData"
     },
     {
       "name": "Suggestions"

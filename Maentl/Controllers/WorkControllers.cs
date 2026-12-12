@@ -71,7 +71,7 @@ namespace Maentl.WebApi.Controllers
     [Route("api/activities")]
     [ApiController]
     [RequirePermission(Permission.OwnWork)]
-    public sealed class ActivitiesController(IActivityService activities) : ControllerBase
+    public sealed class ActivitiesController(IActivityService activities, ISuggestionService suggestions) : ControllerBase
     {
         [HttpGet(Name = "listMyActivities")]
         public async Task<ActionResult<IReadOnlyList<ActivityResponse>>> ListMine([FromQuery] DateTime from, [FromQuery] DateTime to)
@@ -83,9 +83,43 @@ namespace Maentl.WebApi.Controllers
         [HttpDelete("{id:guid}", Name = "deleteMyActivity")]
         public async Task<IActionResult> DeleteMine(Guid id)
         {
-            await activities.DeleteMineAsync(id);
+            await suggestions.DeleteActivityAsync(id);
             return NoContent();
         }
+
+        /// <summary>Deletes everything captured in a period, for good. Booked time stays.</summary>
+        [HttpDelete(Name = "deleteMyActivities")]
+        public async Task<IActionResult> DeleteAllMine([FromQuery] DateTime from, [FromQuery] DateTime to)
+        {
+            BL.DateRange.Check(from, to);
+            await suggestions.DeleteActivitiesAsync(from.ToUniversalTime(), to.ToUniversalTime());
+            return NoContent();
+        }
+    }
+
+    /// <summary>What TaxFlow keeps about the signed-in user and who sees it. Always about the caller, never about someone else.</summary>
+    [Route("api/my-data")]
+    [ApiController]
+    public sealed class MyDataController(BL.Privacy.IMyDataService myData, BL.Privacy.ICapturePauseService pauses) : ControllerBase
+    {
+        [HttpGet(Name = "getMyData")]
+        [RequirePermission(Permission.DirectoryRead)]
+        public async Task<ActionResult<MyDataResponse>> Get() => Ok(await myData.GetAsync());
+
+        /// <summary>Who approved, returned or exported the caller's time, per day.</summary>
+        [HttpGet("decisions", Name = "listMyTimeDecisions")]
+        [RequirePermission(Permission.OwnWork)]
+        public async Task<ActionResult<IReadOnlyList<TimeDecisionResponse>>> Decisions([FromQuery] DateOnly from, [FromQuery] DateOnly to) =>
+            Ok(await myData.ListDecisionsAsync(from, to));
+
+        /// <summary>Stops recording on all of the caller's devices. Nobody else sees this.</summary>
+        [HttpPost("pause", Name = "pauseMyCapture")]
+        [RequirePermission(Permission.OwnWork)]
+        public async Task<ActionResult<CapturePauseResponse>> Pause(CapturePauseRequest request) => Ok(await pauses.PauseAsync(request.Minutes));
+
+        [HttpPost("resume", Name = "resumeMyCapture")]
+        [RequirePermission(Permission.OwnWork)]
+        public async Task<ActionResult<CapturePauseResponse>> Resume() => Ok(await pauses.ResumeAsync());
     }
 
     /// <summary>

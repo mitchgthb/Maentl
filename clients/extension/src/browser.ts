@@ -30,6 +30,8 @@ export interface Status {
   userEmail: string | null
   server: string | null
   pausedUntil: number | null // -1: until resumed
+  /** Paused in the web app: it is resumed there. */
+  pausedInWeb: boolean
   lastSync: number | null
   lastError: string | null
   today: TodayItem[]

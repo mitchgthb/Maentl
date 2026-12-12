@@ -37,6 +37,7 @@ namespace Maentl.SQL.Repository
         public DbSet<Dossier> Dossiers => Set<Dossier>();
         public DbSet<ActivityEvent> ActivityEvents => Set<ActivityEvent>();
         public DbSet<Suggestion> Suggestions => Set<Suggestion>();
+        public DbSet<CapturePause> CapturePauses => Set<CapturePause>();
         public DbSet<AttributionMemory> AttributionMemories => Set<AttributionMemory>();
         public DbSet<TimeEntry> TimeEntries => Set<TimeEntry>();
         public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
@@ -51,13 +52,13 @@ namespace Maentl.SQL.Repository
         /// Tables whose rows only their owner can read or change, whatever the query: row-level security
         /// compares UserId with the signed-in user. No role and no background job is exempt.
         /// </summary>
-        public static readonly string[] PersonalTables = ["ActivityEvents", "Suggestions", "AttributionMemories"];
+        public static readonly string[] PersonalTables = ["ActivityEvents", "Suggestions", "AttributionMemories", "CapturePauses"];
 
         /// <summary>Tables protected by row-level security. A new tenant table must be added here and get a policy in its migration.</summary>
         public static readonly string[] TenantTables =
         [
             "Clients", "ClientContacts", "ServiceTypes", "Dossiers",
-            "ActivityEvents", "Suggestions", "TimeEntries", "AuditEvents", "Devices", "AttributionMemories",
+            "ActivityEvents", "Suggestions", "TimeEntries", "AuditEvents", "Devices", "AttributionMemories", "CapturePauses",
             "Teams", "TeamMembers",
         ];
 
@@ -152,6 +153,15 @@ namespace Maentl.SQL.Repository
                     .HasForeignKey(s => new { s.TenantId, s.ServiceTypeId })
                     .HasPrincipalKey(s => new { s.TenantId, s.Id })
                     .OnDelete(DeleteBehavior.Restrict);
+            });
+
+            modelBuilder.Entity<CapturePause>(e =>
+            {
+                e.HasIndex(p => new { p.TenantId, p.UserId, p.StartedAt });
+                e.HasOne<AppUser>().WithMany()
+                    .HasForeignKey(p => new { p.TenantId, p.UserId })
+                    .HasPrincipalKey(u => new { u.TenantId, u.Id })
+                    .OnDelete(DeleteBehavior.Cascade);
             });
 
             modelBuilder.Entity<AttributionMemory>(e =>

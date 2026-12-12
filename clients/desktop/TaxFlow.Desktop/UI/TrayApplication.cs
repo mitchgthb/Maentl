@@ -76,12 +76,12 @@ namespace TaxFlow.Desktop.UI
             _detail.Text = status switch
             {
                 AgentStatus.NotPaired => "Pair this computer to start",
-                AgentStatus.Paused => _state.PausedUntil is { } until ? $"Paused until {until:HH:mm}" : "Paused",
+                AgentStatus.Paused => (_state.IsPausedInWeb ? "Paused in TaxFlow (My data)" : "Paused") + (_state.PausedUntil is { } until ? $" until {until:HH:mm}" : ""),
                 AgentStatus.Offline => $"Offline · {_state.Pending} waiting",
                 _ => _state.LastSync is { } at ? $"Tracking · sent {at:HH:mm} · {_state.Pending} waiting" : $"Tracking · {_state.Pending} waiting",
             };
             _pause.Visible = status is AgentStatus.Tracking or AgentStatus.Offline;
-            _resume.Visible = status == AgentStatus.Paused;
+            _resume.Visible = status == AgentStatus.Paused && !_state.IsPausedInWeb;
             _myData.Enabled = device is not null;
             _open.Enabled = device is not null;
             _pair.Visible = device is null;

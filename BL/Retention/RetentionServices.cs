@@ -196,6 +196,8 @@ namespace BL.Retention
                     .Where(s => s.StartedAt < cutoff && s.ActivityEventIds.Count > 0)
                     .ExecuteUpdateAsync(set => set.SetProperty(s => s.ActivityEventIds, new List<Guid>()));
 
+                await db.CapturePauses.Where(p => p.EndsAt != null && p.EndsAt < cutoff).ExecuteDeleteAsync();
+
                 var memoryCutoff = now - MemoryLifetime;
                 var memories = await db.AttributionMemories.Where(m => m.LastSeenAt < memoryCutoff).ExecuteDeleteAsync();
 

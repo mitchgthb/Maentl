@@ -1,7 +1,7 @@
 import type React from "react"
 import { NavLink } from "react-router"
 import {
-  BookOpen, Briefcase, CalendarDays, ChartColumn, CheckCheck, Clock, Download, Inbox, Laptop, MonitorSmartphone, ScrollText, Settings, ShieldCheck,
+  BookOpen, Briefcase, CalendarDays, ChartColumn, CheckCheck, Clock, Download, Fingerprint, Inbox, Laptop, MonitorSmartphone, ScrollText, Settings, ShieldCheck,
   UserCog, Users, UsersRound,
 } from "lucide-react"
 import { useGetTimeTodo } from "@/api/generated/endpoints/time-entries/time-entries"
@@ -22,6 +22,7 @@ const workItems: NavItem[] = [
   { path: "/clients", label: "Clients", icon: Users },
   { path: "/services", label: "Services", icon: BookOpen },
   { path: "/devices", label: "My devices", icon: Laptop, needs: "OwnWork" },
+  { path: "/my-data", label: "My data", icon: Fingerprint },
   { path: "/security", label: "Security", icon: ShieldCheck },
 ]
 

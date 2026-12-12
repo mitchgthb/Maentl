@@ -195,10 +195,11 @@ namespace DTO
     }
 
     /// <summary>Expired: older than the firm keeps raw activity, so not stored.</summary>
-    public sealed record ActivityBatchResult(int Accepted, int Duplicates, int Expired = 0);
+    /// <param name="Paused">Captured while the user had paused: not stored.</param>
+    public sealed record ActivityBatchResult(int Accepted, int Duplicates, int Expired = 0, int Paused = 0);
 
     public sealed record ActivityResponse(
-        Guid Id, ActivitySource Source, DateTime StartedAt, DateTime? EndedAt, string? App, string? Title, string? Reference, double EstimatedMinutes);
+        Guid Id, ActivitySource Source, DateTime StartedAt, DateTime? EndedAt, string? App, string? Title, string? Reference, double EstimatedMinutes, string? Device);
 
     // ---------- Suggestions (the timesheet inbox) ----------
 
@@ -401,9 +402,35 @@ namespace DTO
         DateTime? RevokedAt,
         string? RevokedBy);
 
+    /// <param name="Paused">Paused in the web app, for all devices: capture nothing until PausedUntil, or until this is false.</param>
     /// <summary>What a capture client shows in its status ("signed in as ... on ...").</summary>
     public sealed record DeviceSessionResponse(
-        Guid DeviceId, string DeviceName, DeviceKind Kind, string UserEmail, string? UserName, IReadOnlyList<string> BrowserDomains);
+        Guid DeviceId, string DeviceName, DeviceKind Kind, string UserEmail, string? UserName, IReadOnlyList<string> BrowserDomains,
+        bool Paused = false, DateTime? PausedUntil = null);
+
+    // ---------- My data and privacy ----------
+
+    public sealed class CapturePauseRequest
+    {
+        /// <summary>How long; leave out to pause until resumed.</summary>
+        [Range(1, 1440)]
+        public int? Minutes { get; init; }
+    }
+
+    /// <param name="Until">Null while paused: until resumed.</param>
+    public sealed record CapturePauseResponse(bool Paused, DateTime? Until);
+
+    /// <param name="Approves">Approves this user's time; the others only see it.</param>
+    public sealed record TimeViewer(string Name, bool Approves);
+
+    /// <param name="RetentionDays">After this many days captured activity is deleted.</param>
+    /// <param name="Activities">How many captured blocks are kept now, and when the oldest started.</param>
+    /// <param name="Viewers">Who can see this user's confirmed time. Captured activity: nobody.</param>
+    public sealed record MyDataResponse(
+        int RetentionDays, CapturePauseResponse Pause, int Activities, DateTime? Oldest, IReadOnlyList<TimeViewer> Viewers);
+
+    /// <param name="What">Approved, Returned or Exported.</param>
+    public sealed record TimeDecisionResponse(DateOnly Day, string By, TimeEntryStatus What, int Entries);
 
     // ---------- Firm settings ----------
 

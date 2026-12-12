@@ -72,7 +72,7 @@ dotnet run --project Maentl
 - **Tenant isolation**: every business table has `TenantId`; EF Core query filters add it to every
   query, and PostgreSQL row-level security enforces it again underneath. The API connects as the
   restricted role `maentl_app`, which cannot bypass RLS or change the schema.
-- **Personal rows**: activity, suggestions and what the inbox learned open only for their owner, also in
+- **Personal rows**: activity, suggestions, pauses and what the inbox learned open only for their owner, also in
   the database: row-level security compares `UserId` with the signed-in user (`app.user_id`). Nothing is
   exempt; the retention job works as each person in turn. Time entries: your own, plus others' confirmed
   time if you lead them or are a partner. You change only your own drafts and returned entries. What anyone does to
@@ -170,7 +170,7 @@ Rules on what a device may send:
 ### Retention of raw activity
 
 Raw captured activity is deleted automatically once it is older than the firm's retention period:
-60 days by default, 7 to 365 days, set by a firm admin on the **Devices** page
+60 days by default, 7 to 365 days, set by a firm admin on the **Firm settings** page
 (`PUT /api/firm/settings`; everyone can read it with `GET`). The database refuses values outside
 that range.
 
@@ -183,6 +183,21 @@ that range.
   `system:retention`. Changing the period is audited too.
 - Ingest does not store activity that is already past the period (a device that was offline a long
   time); the batch result counts it as `expired`.
+
+### My data and privacy
+
+The **My data** page (everyone; `/api/my-data`) is always about the signed-in user, never about someone else:
+
+- **Pause** for 15 minutes, an hour or until resumed, on all devices at once (`CapturePauses`). The tray
+  app and the extension ask once a minute and stop. The server also cuts away whatever falls inside a
+  pause, whenever it arrives, and counts it as `paused`. A pause is a personal row: it is in no
+  audit log and nobody else can see it. It is deleted with the activity of that time. A pause set in the
+  web app is resumed there; a pause set on a device covers that device only.
+- **Delete** one captured block, or a whole day (`DELETE /api/activities?from&to`). Open suggestions made
+  from it go too, and the day is worked out again from what is left. Booked time stays, without its
+  link to the deleted activity.
+- **Who sees my time**: who leads the user and which partners see confirmed time (from `TimeScope`), and
+  who approved, returned or exported it (from the audit log). Looking is not recorded, and the page says so.
 
 ### Timesheet inbox (suggestions)
 
@@ -281,7 +296,7 @@ Click the TaxFlow icon, type the address (`http://localhost:8080` locally) and a
 host access.
 
 What it records, only while a browser window has focus and the user is active (2 minutes idle stops it):
-- on the firm's **business sites** (Devices page, set by a firm admin; each covers its subdomains):
+- on the firm's **business sites** (Firm settings page, set by a firm admin; each covers its subdomains):
   page title and address without query string or fragment, plus identifiers in the title (labelled
   KvK, VAT, e-mail addresses and domains);
 - on every other site: only "Other browsing", without title or address;

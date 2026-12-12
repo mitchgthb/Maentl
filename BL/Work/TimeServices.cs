@@ -21,7 +21,6 @@ namespace BL.Work
         /// <param name="allowedSources">Sources this caller may send; a browser extension cannot claim desktop activity.</param>
         Task<ActivityBatchResult> IngestAsync(ActivityBatchRequest request, Guid? deviceId, IReadOnlySet<ActivitySource>? allowedSources = null);
         Task<IReadOnlyList<ActivityResponse>> ListMineAsync(DateTime from, DateTime to);
-        Task DeleteMineAsync(Guid id);
     }
 
     /// <summary>
@@ -70,29 +69,37 @@ namespace BL.Work
             // Activity older than the firm keeps it (a device that was offline a long time) is not stored at all.
             var cutoff = await retention.CutoffAsync(now);
 
-            int accepted = 0, duplicates = 0, expired = 0;
+            // What was captured while the user had paused is not stored either, whenever it arrives.
+            var pauses = await db.CapturePauses.AsNoTracking()
+                .Where(p => p.UserId == userId && (p.EndsAt == null || p.EndsAt > now.AddDays(-32))).ToListAsync();
+
+            int accepted = 0, duplicates = 0, expired = 0, paused = 0;
             foreach (var a in request.Activities)
             {
                 if (a.StartedAt < cutoff) { expired++; continue; }
                 if (a.ContentHash is not null && !known.Add(a.ContentHash)) { duplicates++; continue; }
-                db.ActivityEvents.Add(new ActivityEvent
-                {
-                    UserId = userId,
-                    DeviceId = deviceId,
-                    Source = a.Source,
-                    StartedAt = a.StartedAt,
-                    EndedAt = a.EndedAt,
-                    App = OneLine(a.App),
-                    // Clients strip BSNs before sending; this is the second line of defence.
-                    Title = Clients.ClientRules.RedactBsns(OneLine(a.Title)),
-                    Reference = Clients.ClientRules.RedactBsns(OneLine(a.Reference)),
-                    ContentHash = a.ContentHash,
-                    Signals = a.Signals?.Distinct().ToList() ?? [],
-                });
+                var parts = Privacy.PausedTime.Outside(a.StartedAt, a.EndedAt, pauses);
+                if (parts.Count == 0) { paused++; continue; }
+                foreach (var (start, end) in parts)
+                    db.ActivityEvents.Add(new ActivityEvent
+                    {
+                        UserId = userId,
+                        DeviceId = deviceId,
+                        Source = a.Source,
+                        StartedAt = start,
+                        EndedAt = end,
+                        App = OneLine(a.App),
+                        // Clients strip BSNs before sending; this is the second line of defence.
+                        Title = Clients.ClientRules.RedactBsns(OneLine(a.Title)),
+                        Reference = Clients.ClientRules.RedactBsns(OneLine(a.Reference)),
+                        // One part carries the hash, so a block sent twice is still recognised as a whole.
+                        ContentHash = start == parts[0].Start ? a.ContentHash : null,
+                        Signals = a.Signals?.Distinct().ToList() ?? [],
+                    });
                 accepted++;
             }
             await db.SaveChangesAsync();
-            return new ActivityBatchResult(accepted, duplicates, expired);
+            return new ActivityBatchResult(accepted, duplicates, expired, paused);
         }
 
         // Window titles come from any program: control characters become spaces instead of refusing the whole batch.
@@ -105,17 +112,10 @@ namespace BL.Work
             var events = await db.ActivityEvents.AsNoTracking()
                 .Where(e => e.UserId == userId && e.StartedAt >= from && e.StartedAt < to)
                 .OrderBy(e => e.StartedAt).Take(5000).ToListAsync();
+            var devices = await db.Devices.AsNoTracking().Where(d => d.UserId == userId).ToDictionaryAsync(d => d.Id, d => d.Name);
             return events.Select(e => new ActivityResponse(
-                e.Id, e.Source, e.StartedAt, e.EndedAt, e.App, e.Title, e.Reference, effort.EstimateMinutes(e))).ToList();
-        }
-
-        public async Task DeleteMineAsync(Guid id)
-        {
-            var userId = CurrentUser.Id(tenant);
-            var activity = await db.ActivityEvents.FirstOrDefaultAsync(e => e.Id == id && e.UserId == userId)
-                           ?? throw DomainException.NotFound("Activity");
-            db.ActivityEvents.Remove(activity);
-            await db.SaveChangesAsync();
+                e.Id, e.Source, e.StartedAt, e.EndedAt, e.App, e.Title, e.Reference, effort.EstimateMinutes(e),
+                e.DeviceId is { } device ? devices.GetValueOrDefault(device) : null)).ToList();
         }
     }
 

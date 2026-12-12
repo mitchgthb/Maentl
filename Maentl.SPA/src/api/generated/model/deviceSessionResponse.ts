@@ -14,4 +14,7 @@ export interface DeviceSessionResponse {
   /** @nullable */
   userName: string | null;
   browserDomains: string[];
+  paused?: boolean;
+  /** @nullable */
+  pausedUntil?: string | null;
 }

@@ -4,7 +4,8 @@ namespace TaxFlow.Desktop.Core.Sync
 {
     public enum SyncOutcome { NothingToSend, Sent, Offline, Revoked }
 
-    public sealed record SyncResult(SyncOutcome Outcome, int Sent, int Dropped, string? Message = null);
+    /// <param name="Session">What the server says about this device, with a pause set in the web app. Null when it could not be asked.</param>
+    public sealed record SyncResult(SyncOutcome Outcome, int Sent, int Dropped, string? Message = null, DeviceSessionResponse? Session = null);
 
     /// <summary>
     /// Sends queued activity in batches. Network trouble keeps everything queued for the next
@@ -19,8 +20,10 @@ namespace TaxFlow.Desktop.Core.Sync
         {
             int sent = 0, dropped = 0;
             string? lastProblem = null;
+            DeviceSessionResponse? session = null;
             try
             {
+                session = await api.GetSessionAsync(device, ct);
                 while (!ct.IsCancellationRequested)
                 {
                     var batch = store.PeekPending(BatchSize);
@@ -63,10 +66,10 @@ namespace TaxFlow.Desktop.Core.Sync
             }
             catch (Exception e) when (e is HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
             {
-                return new SyncResult(SyncOutcome.Offline, sent, dropped, e.Message);
+                return new SyncResult(SyncOutcome.Offline, sent, dropped, e.Message, session);
             }
 
-            return new SyncResult(sent + dropped == 0 ? SyncOutcome.NothingToSend : SyncOutcome.Sent, sent, dropped, lastProblem);
+            return new SyncResult(sent + dropped == 0 ? SyncOutcome.NothingToSend : SyncOutcome.Sent, sent, dropped, lastProblem, session);
         }
     }
 }

@@ -19,6 +19,7 @@ internal sealed class FakeServer : HttpMessageHandler
 {
     public bool Revoked { get; set; }
     public bool Down { get; set; }
+    public bool Paused { get; set; }
     public string? RefuseTitleContaining { get; set; }
     public List<int> BatchSizes { get; } = [];
 
@@ -30,6 +31,13 @@ internal sealed class FakeServer : HttpMessageHandler
             return Revoked
                 ? Json(HttpStatusCode.BadRequest, new { error = "invalid_grant", error_description = "Revoked." })
                 : Json(HttpStatusCode.OK, new { access_token = "token", expires_in = 900 });
+
+        if (path == "/api/ingest/session")
+            return Json(HttpStatusCode.OK, new
+            {
+                deviceId = Guid.NewGuid(), deviceName = "Laptop", kind = "Desktop", userEmail = "alice@a.test", userName = "Alice",
+                browserDomains = Array.Empty<string>(), paused = Paused, pausedUntil = (DateTime?)null,
+            });
 
         if (path == "/api/ingest/activities")
         {
@@ -127,6 +135,25 @@ public sealed class SyncTests : IDisposable
 
         Assert.Equal(SyncOutcome.Offline, result.Outcome);
         Assert.Equal(1, store.PendingCount);
+    }
+
+    [Fact]
+    public async Task A_pause_in_the_web_app_is_reported_every_round_also_with_nothing_to_send()
+    {
+        var (engine, store, server) = Create();
+        server.Paused = true;
+        var result = await engine.SyncOnceAsync(_device, CancellationToken.None);
+        Assert.Equal(SyncOutcome.NothingToSend, result.Outcome);
+        Assert.True(result.Session!.Paused);
+
+        server.Paused = false;
+        store.Enqueue(Activity(1)); // what is waiting still goes out; the server drops what falls in the pause
+        result = await engine.SyncOnceAsync(_device, CancellationToken.None);
+        Assert.Equal(SyncOutcome.Sent, result.Outcome);
+        Assert.False(result.Session!.Paused);
+
+        server.Down = true;
+        Assert.Null((await engine.SyncOnceAsync(_device, CancellationToken.None)).Session); // unknown: the app keeps what it knew
     }
 
     [Fact]

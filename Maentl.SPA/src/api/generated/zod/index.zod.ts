@@ -5,6 +5,7 @@ export * from './devices/devices.zod';
 export * from './dossiers/dossiers.zod';
 export * from './firm-settings/firm-settings.zod';
 export * from './ingest/ingest.zod';
+export * from './my-data/my-data.zod';
 export * from './service-types/service-types.zod';
 export * from './suggestions/suggestions.zod';
 export * from './teams/teams.zod';

@@ -1,5 +1,5 @@
 import { ext, type Message, type Reply, type Status, type TodayItem, type TrackingStatus } from "./browser.ts"
-import { ApiError, TaxFlowApi, validateServer, type Credential } from "./core/api.ts"
+import { ApiError, pauseRuns, TaxFlowApi, validateServer, webPause, type Credential } from "./core/api.ts"
 import { browserName, emptyQueue, enqueue, pruneSent, removePending, syncOnce, toRequest, type QueueState } from "./core/queue.ts"
 import { describe, emptyState, observe, type Page, type TrackerState } from "./core/tracker.ts"
 
@@ -11,7 +11,6 @@ import { describe, emptyState, observe, type Page, type TrackerState } from "./c
 // Every change runs through one queue (serial) so two events never interleave.
 
 const IDLE_SECONDS = 120
-const SESSION_REFRESH_MS = 15 * 60_000
 const APP = browserName(navigator.userAgent)
 const api = new TaxFlowApi()
 
@@ -19,8 +18,8 @@ interface Local {
   credential?: Credential
   queue?: QueueState
   pausedUntil?: number | null // -1: until resumed
+  webPausedUntil?: number | null // the same, set in the web app for all devices
   domains?: string[]
-  sessionAt?: number
   lastSync?: number | null
   lastError?: string | null
   offline?: boolean
@@ -36,10 +35,7 @@ function serial<T>(work: () => Promise<T>): Promise<T> {
 const load = async () => (await ext.storage.local.get(null)) as Local
 const save = (patch: Partial<Local>) => ext.storage.local.set(patch as Record<string, unknown>)
 
-function isPaused(local: Local, now = Date.now()): boolean {
-  const until = local.pausedUntil
-  return until === -1 || (typeof until === "number" && until > now)
-}
+const isPaused = (local: Local) => pauseRuns(local.pausedUntil) || pauseRuns(local.webPausedUntil)
 
 function startOfToday(): number {
   const d = new Date()
@@ -86,7 +82,7 @@ async function forget(message: string | null, keepPermission = false): Promise<v
   const local = await load()
   api.forgetToken()
   await ext.storage.session.set({ tracker: emptyState() })
-  await ext.storage.local.remove(["credential", "queue", "domains", "sessionAt", "pausedUntil", "lastSync", "offline"])
+  await ext.storage.local.remove(["credential", "queue", "domains", "pausedUntil", "webPausedUntil", "lastSync", "offline"])
   await save({ lastError: message })
   if (local.credential && !keepPermission) {
     const origin = new URL(local.credential.server)
@@ -95,14 +91,17 @@ async function forget(message: string | null, keepPermission = false): Promise<v
 }
 
 async function sync(): Promise<void> {
-  const local = await load()
+  let local = await load()
   if (!local.credential) return
-  let domains = local.domains ?? []
-  let sessionAt = local.sessionAt ?? 0
   try {
-    if (Date.now() - sessionAt > SESSION_REFRESH_MS) {
-      domains = (await api.session(local.credential)).browserDomains
-      sessionAt = Date.now()
+    // Every round: a pause in the web app must stop this browser within a minute.
+    const session = await api.session(local.credential)
+    const wasPaused = isPaused(local)
+    await save({ domains: session.browserDomains, webPausedUntil: webPause(session) })
+    local = await load()
+    if (isPaused(local) !== wasPaused) {
+      await step() // ends the block that was running, or starts one
+      local = await load()
     }
   } catch (error) {
     if (error instanceof ApiError && error.kind === "revoked") return forget(error.message)
@@ -110,13 +109,12 @@ async function sync(): Promise<void> {
     return
   }
 
+  if (!local.credential) return
   const result = await syncOnce(api, local.credential, pruneSent(local.queue ?? emptyQueue(), startOfToday()))
   if (result.outcome === "revoked") return forget(result.message ?? "This browser is no longer paired with TaxFlow.")
   const offline = result.outcome === "offline"
   await save({
     queue: result.queue,
-    domains,
-    sessionAt,
     offline,
     lastSync: offline ? (local.lastSync ?? null) : Date.now(),
     lastError: offline ? (result.message ?? "TaxFlow cannot be reached.") : null,
@@ -143,7 +141,8 @@ async function status(): Promise<Status> {
     status: state,
     userEmail: local.credential?.userEmail ?? null,
     server: local.credential?.server ?? null,
-    pausedUntil: isPaused(local) ? (local.pausedUntil ?? null) : null,
+    pausedUntil: pauseRuns(local.webPausedUntil) ? local.webPausedUntil! : pauseRuns(local.pausedUntil) ? local.pausedUntil! : null,
+    pausedInWeb: pauseRuns(local.webPausedUntil),
     lastSync: local.lastSync ?? null,
     lastError: local.lastError ?? null,
     today: items,
@@ -192,7 +191,7 @@ async function pair(serverInput: string, code: string): Promise<void> {
   await forget(null, true)
   const credential = await api.enrol(server, code, `${APP} on ${platformName()}`, `${APP} ${ext.runtime.getManifest().version}`)
   const session = await api.session(credential)
-  await save({ credential, queue: emptyQueue(), domains: session.browserDomains, sessionAt: Date.now(), lastError: null, offline: false, pausedUntil: null })
+  await save({ credential, queue: emptyQueue(), domains: session.browserDomains, lastError: null, offline: false, pausedUntil: null, webPausedUntil: webPause(session) })
   await ext.storage.session.set({ pairedCode: code })
 }
 

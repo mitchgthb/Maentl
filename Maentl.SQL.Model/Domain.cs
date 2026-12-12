@@ -237,6 +237,20 @@ namespace Maentl.SQL.Model
     }
 
     /// <summary>
+    /// A stretch of time in which nothing of this person is recorded, on any device. Personal like
+    /// activity: nobody else can see that someone paused. Deleted with the activity of that time.
+    /// </summary>
+    public class CapturePause : TenantEntityBase<Guid>
+    {
+        public Guid UserId { get; set; }
+
+        public DateTime StartedAt { get; set; }
+
+        /// <summary>Null: until resumed.</summary>
+        public DateTime? EndsAt { get; set; }
+    }
+
+    /// <summary>
     /// What a user taught the inbox by booking time: "work with this (hashed) title or address was
     /// for this client", with how often. Personal like activity, and only a SHA-256 hash of the title
     /// or address is kept, never the text, so it can outlive the raw activity it came from.

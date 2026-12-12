@@ -38,12 +38,16 @@ export const IngestActivitiesBody = zod.object({
 })
 
 export const ingestActivitiesResponseExpiredDefault = 0;
+export const ingestActivitiesResponsePausedDefault = 0;
 
 export const IngestActivitiesResponse = zod.object({
   "accepted": zod.int(),
   "duplicates": zod.int(),
-  "expired": zod.int().default(ingestActivitiesResponseExpiredDefault)
+  "expired": zod.int().default(ingestActivitiesResponseExpiredDefault),
+  "paused": zod.int().default(ingestActivitiesResponsePausedDefault)
 })
+
+export const getDeviceSessionResponsePausedDefault = false;
 
 export const GetDeviceSessionResponse = zod.object({
   "deviceId": zod.uuid(),
@@ -51,6 +55,8 @@ export const GetDeviceSessionResponse = zod.object({
   "kind": zod.enum(['Desktop', 'BrowserExtension']),
   "userEmail": zod.string(),
   "userName": zod.string().nullable(),
-  "browserDomains": zod.array(zod.string())
+  "browserDomains": zod.array(zod.string()),
+  "paused": zod.boolean().default(getDeviceSessionResponsePausedDefault),
+  "pausedUntil": zod.iso.datetime({"offset":true}).nullish()
 })
 
