@@ -175,6 +175,47 @@ public sealed class DatabaseRulesTests(TestApp app) : IClassFixture<TestApp>
     }
 
     [Fact]
+    public async Task A_partner_approves_their_own_time_only_as_the_only_one_and_with_the_setting_on()
+    {
+        app.SkipIfUnavailable();
+        await using var db = new MaentlDbContext(new DbContextOptionsBuilder<MaentlDbContext>().UseNpgsql(app.OwnerConnection).Options);
+        var firm = new Tenant { Name = "Small firm" };
+        db.Tenants.Add(firm);
+        AppUser Person(string name, params UserRole[] roles) => new() { TenantId = firm.Id, UserName = name + "@small.test", Email = name + "@small.test", DisplayName = name, Roles = [.. roles] };
+        AppUser partner = Person("solo", UserRole.Partner), second = Person("second", UserRole.Partner), lead = Person("solo-lead", UserRole.Manager),
+            employee = Person("solo-employee", UserRole.Consultant), admin = Person("solo-admin", UserRole.Admin);
+        AppUser[] everyone = [partner, second, lead, employee, admin];
+        string Entry(Guid id) => InsertTime(id, partner.Id, TimeEntryStatus.Confirmed).Replace(TestApp.FirmA.ToString(), firm.Id.ToString());
+        db.Users.AddRange(everyone);
+        await db.SaveChangesAsync(Ct);
+
+        foreach (var on in new[] { false, true })
+            foreach (var secondActive in new[] { false, true })
+            {
+                (firm.PartnerSelfApproval, second.IsActive) = (on, secondActive);
+                await db.SaveChangesAsync(Ct);
+                var people = everyone.Select(u => new ScopePerson(u.Id, u.Roles, u.IsActive)).ToList();
+                foreach (var me in everyone.Where(u => u.IsActive))
+                {
+                    var scope = TimeScope.Resolve(me.Id, people, [], on);
+                    Assert.Equal(me == partner && on && !secondActive, scope.MayApprove(me.Id));
+                    await using var conn = await AsAsync(me.Id, firm.Id);
+                    foreach (var other in everyone)
+                        Assert.Equal(scope.MayApprove(other.Id) ? 1 : 0, await CountAsync(conn, $"app_time_people() WHERE user_id = '{other.Id}' AND can_approve"));
+                }
+
+                // And what that means for the entry itself, without the API in between.
+                await using var own = await AsAsync(partner.Id, firm.Id);
+                foreach (var decision in new[] { "\"Status\" = 2, \"ApprovedByUserId\" = \"UserId\", \"ApprovedAt\" = now()", "\"Status\" = 4, \"ConfirmedAt\" = NULL, \"ReturnNote\" = 'x', \"ReturnedByUserId\" = \"UserId\", \"ReturnedAt\" = now()" })
+                {
+                    var entry = Guid.NewGuid();
+                    await RunAsync(own, Entry(entry));
+                    Assert.Equal(on && !secondActive ? 1 : 0, await RunAsync(own, $"UPDATE \"TimeEntries\" SET {decision} WHERE \"Id\" = '{entry}'"));
+                }
+            }
+    }
+
+    [Fact]
     public async Task Time_of_others_can_be_read_once_confirmed_and_only_approved()
     {
         app.SkipIfUnavailable();

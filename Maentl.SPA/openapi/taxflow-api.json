@@ -3647,6 +3647,12 @@
             "items": {
               "type": "string"
             }
+          },
+          "partnerSelfApproval": {
+            "type": [
+              "null",
+              "boolean"
+            ]
           }
         }
       },
@@ -3656,7 +3662,8 @@
           "activityRetentionDays",
           "minRetentionDays",
           "maxRetentionDays",
-          "browserDomains"
+          "browserDomains",
+          "partnerSelfApproval"
         ],
         "type": "object",
         "properties": {
@@ -3680,6 +3687,9 @@
             "items": {
               "type": "string"
             }
+          },
+          "partnerSelfApproval": {
+            "type": "boolean"
           }
         }
       },

@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button"
 import { Combobox } from "@/components/ui/combobox"
 import { ErrorText, Field, PageHeader, Textarea } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
+import { useAuth } from "@/context/AuthContext"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { errorMessage, formatMinutes, formatMoney, isoDate, monthStart } from "@/lib/forms"
 import { constrain, rules } from "@/lib/inputRules"
@@ -28,6 +29,7 @@ const isDay = (value: string | null): value is string => /^\d{4}-\d{2}-\d{2}$/.t
 const ApprovalsView: React.FC = () => {
   const queryClient = useQueryClient()
   // Team week links here with a person and a week.
+  const { user } = useAuth()
   const [link] = useSearchParams()
   const [from, setFrom] = useState(() => (isDay(link.get("from")) ? link.get("from")! : monthStart(-1)))
   const [to, setTo] = useState(() => (isDay(link.get("to")) ? link.get("to")! : isoDate(new Date())))
@@ -60,6 +62,8 @@ const ApprovalsView: React.FC = () => {
   const chosen = open.filter((e) => picked.has(e.id))
   const ids = chosen.map((e) => e.id)
   const tooMany = ids.length > maxAtOnce
+  /** Only the firm's single partner gets to approve these, when the firm allows it. */
+  const ownChosen = chosen.filter((e) => e.userId === user?.id).length
 
   const toggle = (id: string, on: boolean) => {
     const next = new Set(picked)
@@ -121,6 +125,12 @@ const ApprovalsView: React.FC = () => {
         </p>
       </div>
 
+      {ownChosen > 0 && (
+        <p className="mb-2 text-sm text-amber-800">
+          {ownChosen === 1 ? "1 selected entry is" : `${ownChosen} selected entries are`} your own. Nobody else checks them; the audit log says so.
+        </p>
+      )}
+
       {note !== null && ids.length > 0 && (
         <form onSubmit={sendBack} className="mb-4 max-w-2xl space-y-2 rounded-md border p-4">
           <Field label={`What should be different? (${ids.length} ${ids.length === 1 ? "entry" : "entries"})`}>
@@ -131,7 +141,7 @@ const ApprovalsView: React.FC = () => {
             />
           </Field>
           <p className="text-xs text-muted-foreground">
-            The entry goes back to your colleague, who reads this note and corrects it. Nobody changes someone else&apos;s time.
+            The entry goes back to its owner, who reads this note and corrects it. Nobody changes someone else&apos;s time.
           </p>
           <div className="flex gap-2">
             <Button type="submit" disabled={busy || note.trim() === ""}>

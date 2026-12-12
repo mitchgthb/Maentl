@@ -44,6 +44,13 @@ namespace BL.Retention
                 }
             }
 
+            if (request.PartnerSelfApproval is { } selfApproval && selfApproval != firm.PartnerSelfApproval)
+            {
+                before[nameof(firm.PartnerSelfApproval)] = firm.PartnerSelfApproval;
+                after[nameof(firm.PartnerSelfApproval)] = selfApproval;
+                firm.PartnerSelfApproval = selfApproval;
+            }
+
             if (after.Count == 0) return ToResponse(firm);
 
             // Tenant is not a tenant-owned row, so the automatic audit log does not see it: written here.
@@ -94,7 +101,7 @@ namespace BL.Retention
         }
 
         private static FirmSettingsResponse ToResponse(Tenant firm) =>
-            new(firm.Name, firm.ActivityRetentionDays, RetentionLimits.MinDays, RetentionLimits.MaxDays, firm.BrowserDomains);
+            new(firm.Name, firm.ActivityRetentionDays, RetentionLimits.MinDays, RetentionLimits.MaxDays, firm.BrowserDomains, firm.PartnerSelfApproval);
     }
 
     public sealed record RetentionResult(DateTime Cutoff, int Activities, int Suggestions, int SuggestionsUnlinked, int Memories = 0);

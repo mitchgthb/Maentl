@@ -25,6 +25,12 @@ namespace Maentl.SQL.Model
         public int ActivityRetentionDays { get; set; } = RetentionLimits.DefaultDays;
 
         /// <summary>
+        /// For a firm with one partner: that partner approves their own time, because nobody else can.
+        /// Counts only while there is no second active partner (see BL.Access.TimeScope).
+        /// </summary>
+        public bool PartnerSelfApproval { get; set; }
+
+        /// <summary>
         /// Business sites the browser extension records with their page title and address (a site
         /// and its subdomains). Every other site is recorded only as "Other browsing", without address.
         /// </summary>

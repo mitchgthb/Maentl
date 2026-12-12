@@ -14,6 +14,7 @@ using Maentl.SQL.Repository.Tenancy;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.AddHttpHardening();
 
 // The app connects as the restricted role (maentl_app): no DDL, subject to row-level security.
 // Connection strings come from user-secrets (local) or the environment (Docker, hosting),
@@ -140,8 +141,10 @@ else
     await OpenIddictSetup.RegisterClientsAsync(scope.ServiceProvider, app.Configuration);
 }
 
-// Order matters: errors, CORS, CSRF check, rate limits, authentication, ended sessions, authorization, endpoints.
+// Order matters: refused requests and headers, errors, the web app's files, CORS, CSRF check, rate limits, authentication, ended sessions, authorization, endpoints.
+app.UseHttpHardening();
 app.UseExceptionHandler();
+app.UseWebApp();
 app.UseCors();
 app.UseMiddleware<CsrfHeaderMiddleware>();
 app.UseRateLimiter();

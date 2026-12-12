@@ -255,12 +255,27 @@ namespace BL.Work
         public async Task ApproveAsync(IReadOnlyCollection<Guid> ids)
         {
             var now = DateTime.UtcNow;
-            foreach (var entry in await LoadForApproverAsync(ids))
+            var entries = await LoadForApproverAsync(ids);
+            foreach (var entry in entries)
             {
                 entry.Status = TimeEntryStatus.Approved;
                 entry.ApprovedByUserId = CurrentUser.Id(tenant);
                 entry.ApprovedAt = now;
             }
+            // The only partner, approving their own time: nobody checked it, and the audit log says so in as many words.
+            var own = entries.Where(e => e.UserId == CurrentUser.Id(tenant)).ToList();
+            if (own.Count > 0)
+                db.AuditEvents.Add(new AuditEvent
+                {
+                    TenantId = tenant.TenantId!.Value,
+                    ActorUserId = tenant.UserId,
+                    ActorEmail = tenant.UserEmail,
+                    IpAddress = tenant.IpAddress,
+                    Action = "Created",
+                    EntityType = SelfApprovalAuditType,
+                    EntityId = Guid.NewGuid().ToString(),
+                    After = System.Text.Json.JsonSerializer.Serialize(new { Entries = own.Count, Minutes = own.Sum(e => e.ActualMinutes) }),
+                });
             await db.SaveChangesAsync();
         }
 
@@ -280,6 +295,8 @@ namespace BL.Work
             await db.SaveChangesAsync();
         }
 
+        public const string SelfApprovalAuditType = "TimeSelfApproval";
+
         /// <summary>Entries that wait for a decision of the caller. Throws when one of them does not.</summary>
         private async Task<List<TimeEntry>> LoadForApproverAsync(IReadOnlyCollection<Guid> ids)
         {
@@ -290,7 +307,7 @@ namespace BL.Work
             if (entries.Count != wanted.Count) throw DomainException.NotFound("Time entry");
             foreach (var entry in entries)
             {
-                if (entry.UserId == me) throw DomainException.Forbidden("You cannot approve your own time.");
+                if (entry.UserId == me && !(await scopes.GetAsync()).MayApprove(me)) throw DomainException.Forbidden("You cannot approve your own time.");
                 var scope = await RequireVisibleAsync(entry);
                 if (!scope.MayApprove(entry.UserId))
                     throw DomainException.Forbidden("This time is approved by someone else: a team's lead approves its members, a partner approves leads and partners.");

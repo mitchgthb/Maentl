@@ -164,6 +164,7 @@ const Captured: React.FC<{ data: MyDataResponse }> = ({ data }) => {
 
 /** Who can see confirmed time, and what they did with it. */
 const WhoSawMyTime: React.FC<{ data: MyDataResponse }> = ({ data }) => {
+  const { user } = useAuth()
   const [period] = useState(() => {
     const to = isoDate(new Date())
     return { from: addDays(to, -30), to }
@@ -181,7 +182,9 @@ const WhoSawMyTime: React.FC<{ data: MyDataResponse }> = ({ data }) => {
       <dl className="mb-4 space-y-1 text-sm">
         <div className="flex flex-wrap gap-x-2">
           <dt className="font-medium">Approves it:</dt>
-          <dd>{names(true) || "nobody yet. A firm admin sets who leads your team."}</dd>
+          <dd>{names(true) || (can(user, "FirmTime")
+              ? "nobody yet. A partner's time needs a second partner, or the firm setting for a firm with one partner."
+              : "nobody yet. A firm admin sets who leads your team.")}</dd>
         </div>
         {names(false) && (
           <div className="flex flex-wrap gap-x-2">

@@ -92,6 +92,33 @@ const SitesEditor: React.FC<{ settings: FirmSettingsResponse }> = ({ settings })
   )
 }
 
+/** For a firm where nobody stands above the one partner. The API decides who that is, on every request. */
+const SelfApprovalEditor: React.FC<{ settings: FirmSettingsResponse }> = ({ settings }) => {
+  const queryClient = useQueryClient()
+  const update = useUpdateFirmSettings({
+    mutation: { onSuccess: () => queryClient.invalidateQueries({ queryKey: getGetFirmSettingsQueryKey() }) },
+  })
+  const change = (on: boolean) => {
+    if (on && !window.confirm("Let the only partner approve their own time? Nobody else checks it then. Each time is written in the audit log.")) return
+    update.mutate({ data: { partnerSelfApproval: on } })
+  }
+
+  return (
+    <div className="space-y-2">
+      <label className="flex items-center gap-2 text-sm">
+        <input
+          type="checkbox"
+          checked={settings.partnerSelfApproval}
+          disabled={update.isPending}
+          onChange={(e) => change(e.target.checked)}
+        />
+        The only partner may approve their own time
+      </label>
+      <ErrorText>{update.error ? errorMessage(update.error) : null}</ErrorText>
+    </div>
+  )
+}
+
 /** What the firm records and how long it is kept. Everyone can read it on their Devices page; only firm admins change it. */
 const FirmSettingsView: React.FC = () => {
   const settings = useGetFirmSettings()
@@ -125,6 +152,18 @@ const FirmSettingsView: React.FC = () => {
             </CardHeader>
             <CardContent>
               <SitesEditor key={data.browserDomains.join(",")} settings={data} />
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle>Approval in a firm with one partner</CardTitle>
+              <CardDescription>
+                A partner&apos;s time is approved by another partner. With only one partner nobody can, and their time is
+                never exported. Turn this on for that case. It has no effect while a second partner is active.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <SelfApprovalEditor settings={data} />
             </CardContent>
           </Card>
         </>

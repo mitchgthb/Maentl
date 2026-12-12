@@ -12,18 +12,20 @@ namespace BL.Access
     /// <summary>
     /// Whose confirmed time someone sees, and whose they may approve. Approval goes up a level and
     /// never to yourself: a lead approves the members of their teams; a partner approves leads, other
-    /// partners, and people nobody leads.
+    /// partners, and people nobody leads. One exception, when the firm turned it on: the only active
+    /// partner approves their own time, because nobody stands above them.
     /// </summary>
     /// <param name="WholeFirm">Sees everyone's confirmed time.</param>
     /// <param name="Visible">Who this person sees, when not the whole firm.</param>
-    /// <param name="Approvable">Whose time this person may approve. Never includes the person.</param>
+    /// <param name="Approvable">Whose time this person may approve. Includes the person only as the firm's only partner, with the firm's setting on.</param>
     public sealed record TimeScope(bool WholeFirm, IReadOnlySet<Guid> Visible, IReadOnlySet<Guid> Approvable)
     {
         public bool Sees(Guid userId) => WholeFirm || Visible.Contains(userId);
 
         public bool MayApprove(Guid userId) => Approvable.Contains(userId);
 
-        public static TimeScope Resolve(Guid me, IReadOnlyCollection<ScopePerson> people, IReadOnlyCollection<ScopeMembership> memberships)
+        public static TimeScope Resolve(Guid me, IReadOnlyCollection<ScopePerson> people, IReadOnlyCollection<ScopeMembership> memberships,
+            bool partnerSelfApproval = false)
         {
             var permissions = people.ToDictionary(p => p.Id, p => RolePermissions.For(p.Roles));
             var active = people.Where(p => p.IsActive).Select(p => p.Id).ToHashSet();
@@ -46,6 +48,8 @@ namespace BL.Access
                 .Where(id => id != me && Can(me, Permission.TimeApprove)
                              && (GoesUp(id) ? wholeFirm : mine.Contains(id) || (wholeFirm && !led.Contains(id))))
                 .ToHashSet();
+            if (partnerSelfApproval && wholeFirm && Can(me, Permission.TimeApprove) && !active.Any(id => id != me && Can(id, Permission.FirmTime)))
+                approvable.Add(me);
             return new TimeScope(wholeFirm, mine, approvable);
         }
     }
@@ -55,7 +59,7 @@ namespace BL.Access
         /// <summary>The signed-in user's scope, as teams and roles are in the database right now.</summary>
         Task<TimeScope> GetAsync();
 
-        /// <summary>Who sees the signed-in user's confirmed time, and whether they approve it.</summary>
+        /// <summary>Who sees the signed-in user's confirmed time, and whether they approve it. Themselves only when they approve it.</summary>
         Task<IReadOnlyDictionary<Guid, bool>> GetViewersAsync();
     }
 
@@ -71,8 +75,8 @@ namespace BL.Access
                 throw new InvalidOperationException("No signed-in user for this request.");
             if (_scope is not null && _loadedFor == me) return _scope;
 
-            var (people, memberships) = await LoadAsync(tenantId);
-            _scope = TimeScope.Resolve(me, people, memberships);
+            var (people, memberships, selfApproval) = await LoadAsync(tenantId);
+            _scope = TimeScope.Resolve(me, people, memberships, selfApproval);
             _loadedFor = me;
             return _scope;
         }
@@ -81,17 +85,18 @@ namespace BL.Access
         {
             if (tenant.UserId is not { } me || tenant.TenantId is not { } tenantId)
                 throw new InvalidOperationException("No signed-in user for this request.");
-            var (people, memberships) = await LoadAsync(tenantId);
-            return people.Where(p => p.Id != me && p.IsActive)
-                .Select(p => (p.Id, Scope: TimeScope.Resolve(p.Id, people, memberships)))
-                .Where(p => p.Scope.Sees(me))
+            var (people, memberships, selfApproval) = await LoadAsync(tenantId);
+            return people.Where(p => p.IsActive)
+                .Select(p => (p.Id, Scope: TimeScope.Resolve(p.Id, people, memberships, selfApproval)))
+                .Where(p => p.Id == me ? p.Scope.MayApprove(me) : p.Scope.Sees(me))
                 .ToDictionary(p => p.Id, p => p.Scope.MayApprove(me));
         }
 
-        private async Task<(List<ScopePerson>, List<ScopeMembership>)> LoadAsync(Guid tenantId) => (
+        private async Task<(List<ScopePerson>, List<ScopeMembership>, bool SelfApproval)> LoadAsync(Guid tenantId) => (
             await db.Users.AsNoTracking().Where(u => u.TenantId == tenantId)
                 .Select(u => new ScopePerson(u.Id, u.Roles, u.IsActive)).ToListAsync(),
             await db.TeamMembers.AsNoTracking()
-                .Select(m => new ScopeMembership(m.TeamId, m.UserId, m.IsLead)).ToListAsync());
+                .Select(m => new ScopeMembership(m.TeamId, m.UserId, m.IsLead)).ToListAsync(),
+            await db.Tenants.Where(t => t.Id == tenantId).Select(t => t.PartnerSelfApproval).SingleAsync());
     }
 }

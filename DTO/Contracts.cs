@@ -446,10 +446,17 @@ namespace DTO
         /// </summary>
         [MaxLength(Maentl.SQL.Model.BrowserDefaults.MaxDomains), EachMaxLength(300)]
         public List<string>? BrowserDomains { get; init; }
+
+        /// <summary>
+        /// The firm's only partner approves their own time. Has no effect while a second partner is active.
+        /// Omit to leave unchanged.
+        /// </summary>
+        public bool? PartnerSelfApproval { get; init; }
     }
 
     public sealed record FirmSettingsResponse(
-        string FirmName, int ActivityRetentionDays, int MinRetentionDays, int MaxRetentionDays, IReadOnlyList<string> BrowserDomains);
+        string FirmName, int ActivityRetentionDays, int MinRetentionDays, int MaxRetentionDays, IReadOnlyList<string> BrowserDomains,
+        bool PartnerSelfApproval);
 
     // ---------- Users ----------
 

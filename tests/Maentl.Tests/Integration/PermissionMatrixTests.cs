@@ -114,7 +114,7 @@ public sealed partial class PermissionMatrixTests(TestApp app) : IClassFixture<T
     private static async Task<HttpStatusCode> TryAsync(HttpClient client, Endpoint endpoint)
     {
         using var request = new HttpRequestMessage(new HttpMethod(endpoint.Method), endpoint.Path);
-        if (endpoint.Method is not "GET")
+        if (endpoint.Method is not ("GET" or "DELETE"))
             request.Content = endpoint.Key == "importClients"
                 ? new MultipartFormDataContent { { new StringContent("x"), "other" } }
                 : new StringContent("{}", Encoding.UTF8, "application/json");

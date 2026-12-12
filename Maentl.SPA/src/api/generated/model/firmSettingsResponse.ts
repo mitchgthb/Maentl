@@ -11,4 +11,5 @@ export interface FirmSettingsResponse {
   minRetentionDays: number;
   maxRetentionDays: number;
   browserDomains: string[];
+  partnerSelfApproval: boolean;
 }

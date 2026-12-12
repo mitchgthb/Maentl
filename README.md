@@ -167,6 +167,24 @@ Rules on what a device may send:
   replaced with `[bsn]` (the clients strip them first; the server is the second line).
 - Firm admins see and revoke every device of the firm; users see and revoke their own.
 
+### Security headers and request smuggling
+
+`Maentl/Infrastructure/HttpHardening.cs`; tests over raw sockets in `HttpHardeningTests.cs`.
+
+- **One server for page and API.** The container image contains the built web app and the API serves it
+  (`http://localhost:8080` locally). Both get the same headers, and there is no second server that could
+  read a request differently. `npm run dev` on port 5173 is for development only and has no CSP.
+- **Headers** on every response, errors included: a CSP without any inline or foreign code and with
+  Trusted Types, no framing, no-sniff, no referrer, `no-store` unless a file says otherwise, and HSTS
+  outside development. An inline script or style, or a call to another host, does not work: keep it that way.
+- **Ambiguous requests** get a 400 and the connection is closed: two body lengths, a `Content-Length` that
+  is not only digits, any `Transfer-Encoding` but `chunked`, lines ending in a bare LF, a body on GET or
+  DELETE, an upgrade anywhere but the live updates. Each is a warning in the log: our clients never do this.
+- **Required outside development:** `AllowedHosts` (the web app's host name, no wildcard).
+- **Behind a proxy or WAF:** set `Proxy:TrustedNetworks` (for example `10.1.2.0/28`) to that proxy only;
+  without it `X-Forwarded-*` is ignored. Choose one that refuses ambiguous requests itself, does not turn
+  HTTP/2 into HTTP/1.1 without checking lengths and header characters, and allows upgrades only on `/hubs`.
+
 ### Retention of raw activity
 
 Raw captured activity is deleted automatically once it is older than the firm's retention period:
@@ -183,6 +201,13 @@ that range.
   `system:retention`. Changing the period is audited too.
 - Ingest does not store activity that is already past the period (a device that was offline a long
   time); the batch result counts it as `expired`.
+
+### A firm with one partner
+
+A partner's time is approved by another partner. With only one active partner nobody can, so a firm admin
+can turn on **Firm settings → The only partner may approve their own time** (off by default, needs a fresh
+second factor). It works only while that partner is the only active one, in `TimeScope.cs` and in the
+database alike. Each use is in the audit log as "Partner approved their own time".
 
 ### My data and privacy
 

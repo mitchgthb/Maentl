@@ -939,6 +939,9 @@ namespace Maentl.SQL.Repository.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<bool>("PartnerSelfApproval")
+                        .HasColumnType("boolean");
+
                     b.HasKey("Id");
 
                     b.ToTable("Tenants", t =>
@@ -1054,8 +1057,6 @@ namespace Maentl.SQL.Repository.Migrations
 
                             t.HasCheckConstraint("CK_TimeEntries_Approved", "(\"Status\" IN (2, 3)) = (\"ApprovedByUserId\" IS NOT NULL) AND (\"Status\" IN (2, 3)) = (\"ApprovedAt\" IS NOT NULL)");
 
-                            t.HasCheckConstraint("CK_TimeEntries_ApprovedByOther", "\"ApprovedByUserId\" <> \"UserId\"");
-
                             t.HasCheckConstraint("CK_TimeEntries_ChargeBasis", "\"ChargeBasis\" IN (0, 1)");
 
                             t.HasCheckConstraint("CK_TimeEntries_ChargedAmount", "\"ChargedAmount\" BETWEEN 0 AND 9999999999.99 AND (\"IsBillable\" OR \"ChargedAmount\" IS NULL)");
@@ -1069,8 +1070,6 @@ namespace Maentl.SQL.Repository.Migrations
                             t.HasCheckConstraint("CK_TimeEntries_ReturnNote", "btrim(\"ReturnNote\") <> '' AND \"ReturnNote\" !~ '[\\u0001-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F]' AND \"ReturnNote\" !~ '[\\u200B-\\u200F\\u202A-\\u202E\\u2060-\\u2069\\uFEFF]'");
 
                             t.HasCheckConstraint("CK_TimeEntries_Returned", "num_nonnulls(\"ReturnNote\", \"ReturnedByUserId\", \"ReturnedAt\") = CASE WHEN \"ReturnedAt\" IS NULL THEN 0 ELSE 3 END AND (\"Status\" <> 4 OR \"ReturnedAt\" IS NOT NULL)");
-
-                            t.HasCheckConstraint("CK_TimeEntries_ReturnedByOther", "\"ReturnedByUserId\" <> \"UserId\"");
 
                             t.HasCheckConstraint("CK_TimeEntries_Status", "\"Status\" IN (0, 1, 2, 3, 4)");
 

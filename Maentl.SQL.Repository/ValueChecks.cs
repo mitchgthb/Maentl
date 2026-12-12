@@ -119,13 +119,12 @@ namespace Maentl.SQL.Repository
                 ("Status", Enum<Enums.TimeEntryStatus>("Status")),
                 ("ChargedAmount", "\"ChargedAmount\" BETWEEN 0 AND 9999999999.99 AND (\"IsBillable\" OR \"ChargedAmount\" IS NULL)"),
                 ("Description", Lines("Description")),
-                // The status and who did it belong together, and nobody approves their own time.
+                // The status and who did it belong together. Who may approve or return whose time, the owner's
+                // own included, is in the row policy time_update: it knows the roles, the teams and the firm's setting.
                 ("Confirmed", "(\"Status\" IN (0, 4)) = (\"ConfirmedAt\" IS NULL)"),
                 ("Approved", "(\"Status\" IN (2, 3)) = (\"ApprovedByUserId\" IS NOT NULL) AND (\"Status\" IN (2, 3)) = (\"ApprovedAt\" IS NOT NULL)"),
-                ("ApprovedByOther", "\"ApprovedByUserId\" <> \"UserId\""),
                 ("ReturnNote", $"btrim(\"ReturnNote\") <> '' AND {Lines("ReturnNote")}"),
                 ("Returned", "num_nonnulls(\"ReturnNote\", \"ReturnedByUserId\", \"ReturnedAt\") = CASE WHEN \"ReturnedAt\" IS NULL THEN 0 ELSE 3 END AND (\"Status\" <> 4 OR \"ReturnedAt\" IS NOT NULL)"),
-                ("ReturnedByOther", "\"ReturnedByUserId\" <> \"UserId\""),
                 ("Exported", "(\"Status\" = 3) = (\"ExportId\" IS NOT NULL)"));
 
             Table<Device>(

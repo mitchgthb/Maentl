@@ -8,6 +8,14 @@ USER $APP_UID
 WORKDIR /app
 EXPOSE 8080
 
+# The web app: the API serves it, so there is one server and one set of security headers.
+FROM node:22-alpine AS web
+WORKDIR /web
+COPY ["Maentl.SPA/package.json", "Maentl.SPA/package-lock.json", "./"]
+RUN npm ci --ignore-scripts
+COPY Maentl.SPA/ .
+RUN npm run build
+
 # Build stage
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 ARG BUILD_CONFIGURATION=Release
@@ -26,4 +34,5 @@ RUN dotnet publish "Maentl/Maentl.WebApi.csproj" -c $BUILD_CONFIGURATION -o /app
 FROM base AS final
 WORKDIR /app
 COPY --from=build /app/publish .
+COPY --from=web /web/dist ./wwwroot
 ENTRYPOINT ["dotnet", "Maentl.WebApi.dll"]
