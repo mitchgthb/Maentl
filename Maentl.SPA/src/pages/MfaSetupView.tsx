@@ -21,7 +21,6 @@ const MfaSetupView: React.FC = () => {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null)
-  const [copied, setCopied] = useState(false)
 
   const setup = useQuery({
     queryKey: ["mfa-setup"],
@@ -65,6 +64,8 @@ const MfaSetupView: React.FC = () => {
             </li>
           ))}
         </ul>
+        {/* One per line, ready to paste into a password manager. */}
+        <CopyButton text={recoveryCodes.join("\n")} label="Copy all codes" className="w-full" />
         <Button className="w-full" onClick={done}>
           I have saved them
         </Button>
@@ -103,18 +104,7 @@ const MfaSetupView: React.FC = () => {
                 <span className="block flex-1 break-all rounded bg-gray-100 p-2">
                   <CodeText value={setup.data.sharedKey} />
                 </span>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={async () => {
-                    await navigator.clipboard.writeText(setup.data.sharedKey)
-                    setCopied(true)
-                  }}
-                >
-                  {copied ? <Check /> : <Copy />}
-                  {copied ? "Copied" : "Copy"}
-                </Button>
+                <CopyButton text={setup.data.sharedKey} size="sm" />
               </span>
               <span className="mt-1 block text-xs text-muted-foreground">
                 The key has only letters A–Z and the digits 2–7 (shown in{" "}
@@ -143,6 +133,29 @@ const MfaSetupView: React.FC = () => {
         </form>
       )}
     </Page>
+  )
+}
+
+const CopyButton: React.FC<{ text: string; label?: string; size?: "sm"; className?: string }> = ({
+  text,
+  label = "Copy",
+  size,
+  className,
+}) => {
+  const [state, setState] = useState<"idle" | "copied" | "failed">("idle")
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(text)
+      setState("copied")
+    } catch {
+      setState("failed") // the browser refused access to the clipboard
+    }
+  }
+  return (
+    <Button type="button" variant="outline" size={size} className={className} onClick={copy}>
+      {state === "copied" ? <Check /> : <Copy />}
+      <span aria-live="polite">{state === "copied" ? "Copied" : state === "failed" ? "Select and copy by hand" : label}</span>
+    </Button>
   )
 }
 
