@@ -32,4 +32,5 @@ export interface TimeEntryResponse {
   confirmedAt: string | null;
   /** @nullable */
   approvedAt: string | null;
+  canApprove: boolean;
 }

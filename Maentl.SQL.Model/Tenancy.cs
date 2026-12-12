@@ -85,4 +85,27 @@ namespace Maentl.SQL.Model
 
         public bool IsActive { get; set; } = true;
     }
+
+    /// <summary>
+    /// A group of colleagues and who leads them. Leads see and approve the confirmed time of the
+    /// members (BL.Access.TimeScope). Someone can be in several teams.
+    /// </summary>
+    public class Team : TenantEntityBase<Guid>, IAuditLogged
+    {
+        [Required, MaxLength(100)]
+        public string Name { get; set; } = string.Empty;
+
+        public List<TeamMember> Members { get; set; } = [];
+    }
+
+    /// <summary>One person in one team, as a lead or as a member.</summary>
+    public class TeamMember : TenantEntityBase<Guid>, IAuditLogged
+    {
+        public Guid TeamId { get; set; }
+
+        public Guid UserId { get; set; }
+
+        /// <summary>Counts only while the person has a role that approves time.</summary>
+        public bool IsLead { get; set; }
+    }
 }

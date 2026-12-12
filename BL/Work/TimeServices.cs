@@ -118,7 +118,10 @@ namespace BL.Work
     public interface ITimeEntryService
     {
         Task<IReadOnlyList<TimeEntryResponse>> ListMineAsync(DateOnly from, DateOnly to);
+        /// <summary>Confirmed time of everyone in the caller's scope: their teams, or the firm for partners.</summary>
         Task<IReadOnlyList<TimeEntryResponse>> ListFirmAsync(DateOnly from, DateOnly to, Guid? userId);
+        /// <summary>The people whose time ListFirmAsync can return.</summary>
+        Task<IReadOnlyList<ColleagueResponse>> ListColleaguesAsync();
         /// <summary>The caller's own entry, or someone's confirmed time when the caller may see that.</summary>
         Task<TimeEntryResponse> GetAsync(Guid id);
         Task<TimeEntryResponse> CreateAsync(TimeEntryRequest request);
@@ -134,7 +137,7 @@ namespace BL.Work
     /// Time entries: actual minutes record the truth and freeze on confirmation; the charge is
     /// computed by the server from the service catalogue, never sent by the client.
     /// </summary>
-    public sealed class TimeEntryService(MaentlDbContext db, ITenantProvider tenant, IAccessService access) : ITimeEntryService
+    public sealed class TimeEntryService(MaentlDbContext db, ITenantProvider tenant, IAccessService access, ITimeScopeService scopes) : ITimeEntryService
     {
         private IQueryable<TimeEntry> Entries =>
             db.TimeEntries.Include(t => t.Dossier).ThenInclude(d => d!.Client)
@@ -147,27 +150,48 @@ namespace BL.Work
             return (await Entries.AsNoTracking()
                     .Where(t => t.UserId == userId && t.WorkDate >= from && t.WorkDate <= to)
                     .OrderBy(t => t.WorkDate).ToListAsync())
-                .Select(ToResponse).ToList();
+                .Select(t => ToResponse(t)).ToList();
         }
 
         /// <summary>Confirmed time only: a draft is its owner's business until they confirm it.</summary>
         public async Task<IReadOnlyList<TimeEntryResponse>> ListFirmAsync(DateOnly from, DateOnly to, Guid? userId)
         {
             await access.RequireAsync(Permission.TimeView);
+            var scope = await scopes.GetAsync();
+            var visible = scope.Visible.ToList();
             return (await Entries.AsNoTracking()
                     .Where(t => t.Status != TimeEntryStatus.Draft
+                                && (scope.WholeFirm || visible.Contains(t.UserId))
                                 && t.WorkDate >= from && t.WorkDate <= to && (userId == null || t.UserId == userId))
                     .OrderBy(t => t.WorkDate).Take(5000).ToListAsync())
-                .Select(ToResponse).ToList();
+                .Select(t => ToResponse(t, scope)).ToList();
+        }
+
+        public async Task<IReadOnlyList<ColleagueResponse>> ListColleaguesAsync()
+        {
+            await access.RequireAsync(Permission.TimeView);
+            var scope = await scopes.GetAsync();
+            var visible = scope.Visible.ToList();
+            return await db.Users.AsNoTracking()
+                .Where(u => u.TenantId == tenant.TenantId && (scope.WholeFirm || visible.Contains(u.Id)))
+                .OrderBy(u => u.DisplayName)
+                .Select(u => new ColleagueResponse(u.Id, u.DisplayName, u.IsActive)).ToListAsync();
         }
 
         public async Task<TimeEntryResponse> GetAsync(Guid id)
         {
             var entry = await LoadAsync(id);
-            if (entry.UserId != CurrentUser.Id(tenant)
-                && (entry.Status == TimeEntryStatus.Draft || !await access.CanAsync(Permission.TimeView)))
-                throw DomainException.NotFound("Time entry");
-            return ToResponse(entry);
+            if (entry.UserId == CurrentUser.Id(tenant)) return ToResponse(entry);
+            return ToResponse(entry, await RequireVisibleAsync(entry));
+        }
+
+        /// <summary>Someone else's entry: outside the caller's scope, or still a draft, it does not exist for them.</summary>
+        private async Task<TimeScope> RequireVisibleAsync(TimeEntry entry)
+        {
+            if (entry.Status != TimeEntryStatus.Draft && await access.CanAsync(Permission.TimeView)
+                && await scopes.GetAsync() is var scope && scope.Sees(entry.UserId))
+                return scope;
+            throw DomainException.NotFound("Time entry");
         }
 
         public Task<TimeEntryResponse> CreateAsync(TimeEntryRequest request) => CreateAsync(request, null, false);
@@ -213,7 +237,9 @@ namespace BL.Work
             var approver = CurrentUser.Id(tenant);
             var entry = await LoadAsync(id);
             if (entry.UserId == approver) throw DomainException.Forbidden("You cannot approve your own time.");
-            if (entry.Status == TimeEntryStatus.Draft) throw DomainException.NotFound("Time entry"); // not visible to others yet
+            var scope = await RequireVisibleAsync(entry);
+            if (!scope.MayApprove(entry.UserId))
+                throw DomainException.Forbidden("This time is approved by someone else: a team's lead approves its members, a partner approves leads and partners.");
             if (entry.Status != TimeEntryStatus.Confirmed) throw DomainException.Conflict("Only confirmed entries can be approved.");
             entry.Status = TimeEntryStatus.Approved;
             entry.ApprovedByUserId = approver;
@@ -273,10 +299,10 @@ namespace BL.Work
             entry.ChargedAmount = billable ? Charge.Suggest(r.ChargeBasis, r.ActualMinutes, serviceType) : null;
         }
 
-        private static TimeEntryResponse ToResponse(TimeEntry t) => new(
+        private static TimeEntryResponse ToResponse(TimeEntry t, TimeScope? scope = null) => new(
             t.Id, t.UserId, t.DossierId, t.Dossier is null ? null : DossierService.Title(t.Dossier), t.ServiceTypeId,
             t.ServiceType?.Name, t.ServiceType?.IsInternal == true, t.WorkDate, t.ActualMinutes, t.ChargeBasis, t.ChargedAmount, t.IsBillable, t.Status, t.Description,
-            t.ConfirmedAt, t.ApprovedAt);
+            t.ConfirmedAt, t.ApprovedAt, t.Status == TimeEntryStatus.Confirmed && scope?.MayApprove(t.UserId) == true);
     }
 
     /// <summary>
@@ -303,8 +329,8 @@ namespace BL.Work
     }
 
     /// <summary>
-    /// The log holds the full content of changed rows, people's time included. Who may not see time
-    /// (a firm admin without a work role) sees that an entry changed, by whom and when, not what is in it.
+    /// The log holds the full content of changed rows, people's time included. Who may not see
+    /// the whole firm's time (a firm admin who is not also a partner) sees that an entry changed, by whom and when, not what is in it.
     /// </summary>
     public sealed class AuditService(MaentlDbContext db, IAccessService access) : IAuditService
     {
@@ -313,7 +339,7 @@ namespace BL.Work
         public async Task<IReadOnlyList<AuditEventResponse>> ListAsync(string? entityType, string? entityId, int take)
         {
             await access.RequireAsync(Permission.AuditView);
-            var seesTime = await access.CanAsync(Permission.TimeView);
+            var seesTime = await access.CanAsync(Permission.TimeView) && await access.CanAsync(Permission.FirmTime);
             var query = db.AuditEvents.AsNoTracking();
             if (!string.IsNullOrWhiteSpace(entityType)) query = query.Where(a => a.EntityType == entityType);
             if (!string.IsNullOrWhiteSpace(entityId)) query = query.Where(a => a.EntityId == entityId);

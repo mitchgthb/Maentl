@@ -24,6 +24,7 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  ColleagueResponse,
   ListFirmTimeEntriesParams,
   ListMyTimeEntriesParams,
   TimeEntryRequest,
@@ -364,6 +365,111 @@ export function useListFirmTimeEntries<TData = Awaited<ReturnType<typeof listFir
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getListFirmTimeEntriesQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export type listTimeColleaguesResponse200 = {
+  data: ColleagueResponse[]
+  status: 200
+}
+
+export type listTimeColleaguesResponseSuccess = (listTimeColleaguesResponse200) & {
+  headers: Headers;
+};
+;
+
+export type listTimeColleaguesResponse = (listTimeColleaguesResponseSuccess)
+
+export const getListTimeColleaguesUrl = () => {
+
+
+
+
+  return `/api/time-entries/colleagues`
+}
+
+export const listTimeColleagues = async ( options?: Parameters<typeof apiFetch>[1]): Promise<listTimeColleaguesResponse> => {
+
+  return apiFetch<listTimeColleaguesResponse>(getListTimeColleaguesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListTimeColleaguesQueryKey = () => {
+    return [
+    `/api/time-entries/colleagues`
+    ] as const;
+    }
+
+
+export const getListTimeColleaguesQueryOptions = <TData = Awaited<ReturnType<typeof listTimeColleagues>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTimeColleagues>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListTimeColleaguesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listTimeColleagues>>> = ({ signal }) => listTimeColleagues({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listTimeColleagues>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListTimeColleaguesQueryResult = NonNullable<Awaited<ReturnType<typeof listTimeColleagues>>>
+export type ListTimeColleaguesQueryError = unknown
+
+
+export function useListTimeColleagues<TData = Awaited<ReturnType<typeof listTimeColleagues>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTimeColleagues>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listTimeColleagues>>,
+          TError,
+          Awaited<ReturnType<typeof listTimeColleagues>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListTimeColleagues<TData = Awaited<ReturnType<typeof listTimeColleagues>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTimeColleagues>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listTimeColleagues>>,
+          TError,
+          Awaited<ReturnType<typeof listTimeColleagues>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListTimeColleagues<TData = Awaited<ReturnType<typeof listTimeColleagues>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTimeColleagues>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListTimeColleagues<TData = Awaited<ReturnType<typeof listTimeColleagues>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTimeColleagues>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListTimeColleaguesQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

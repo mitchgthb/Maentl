@@ -92,6 +92,23 @@ namespace Maentl.Data
                 if (!result.Succeeded)
                     throw new InvalidOperationException($"Seeding {email} failed: {string.Join("; ", result.Errors.Select(e => e.Description))}");
             }
+
+            // Bob leads Alice. Sam is in no team on purpose: their time goes to the partners.
+            await using var teams = new MaentlDbContext(ownerOptions);
+            if (!await teams.Teams.IgnoreQueryFilters().AnyAsync(t => t.TenantId == FirmA))
+            {
+                var ids = await teams.Users.Where(u => u.TenantId == FirmA).ToDictionaryAsync(u => u.Email!, u => u.Id);
+                teams.Teams.Add(new Team
+                {
+                    TenantId = FirmA, Name = "Tax A", CreatedBy = "seed",
+                    Members =
+                    [
+                        new TeamMember { TenantId = FirmA, UserId = ids["bob@firm-a.example"], IsLead = true, CreatedBy = "seed" },
+                        new TeamMember { TenantId = FirmA, UserId = ids["alice@firm-a.example"], CreatedBy = "seed" },
+                    ],
+                });
+                await teams.SaveChangesAsync();
+            }
         }
 
         // Non-client time the firm wants to see in its reports. Never billed, never on a dossier.

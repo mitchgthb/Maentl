@@ -7,5 +7,6 @@ export * from './firm-settings/firm-settings.zod';
 export * from './ingest/ingest.zod';
 export * from './service-types/service-types.zod';
 export * from './suggestions/suggestions.zod';
+export * from './teams/teams.zod';
 export * from './time-entries/time-entries.zod';
 export * from './users/users.zod';

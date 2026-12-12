@@ -129,7 +129,8 @@ namespace Maentl.WebApi.Controllers
 
     /// <summary>
     /// Time entries: employees manage their own drafts and confirm them; managers and partners
-    /// read the firm's confirmed entries and approve other people's confirmed time (never their own).
+    /// read confirmed entries and approve other people's confirmed time (never their own). Managers
+    /// for the teams they lead, partners for the firm: BL.Access.TimeScope.
     /// </summary>
     [Route("api/time-entries")]
     [ApiController]
@@ -151,6 +152,11 @@ namespace Maentl.WebApi.Controllers
             BL.DateRange.Check(from, to);
             return Ok(await entries.ListFirmAsync(from, to, userId));
         }
+
+        /// <summary>The people whose confirmed time the caller sees, for the filter on that list.</summary>
+        [HttpGet("colleagues", Name = "listTimeColleagues")]
+        [RequirePermission(Permission.TimeView)]
+        public async Task<ActionResult<IReadOnlyList<ColleagueResponse>>> Colleagues() => Ok(await entries.ListColleaguesAsync());
 
         [HttpGet("{id:guid}", Name = "getTimeEntry")]
         [RequirePermission(Permission.OwnWork)]

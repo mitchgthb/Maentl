@@ -18,13 +18,13 @@ namespace Enums
         /// <summary>Change the service catalogue and its rates.</summary>
         ServicesEdit = 3,
 
-        /// <summary>See other people's confirmed time (never drafts, never captured activity).</summary>
+        /// <summary>See the confirmed time of the teams one leads (never drafts, never captured activity).</summary>
         TimeView = 4,
 
-        /// <summary>Approve other people's confirmed time (never one's own).</summary>
+        /// <summary>Approve confirmed time of the teams one leads (never one's own). See BL.Access.TimeScope.</summary>
         TimeApprove = 5,
 
-        /// <summary>Users and their roles.</summary>
+        /// <summary>Users, their roles and the teams.</summary>
         UsersManage = 6,
 
         /// <summary>Firm settings: retention and business sites.</summary>
@@ -35,5 +35,8 @@ namespace Enums
 
         /// <summary>Read the audit log.</summary>
         AuditView = 9,
+
+        /// <summary>Widens TimeView and TimeApprove from one's own teams to the whole firm.</summary>
+        FirmTime = 10,
     }
 }

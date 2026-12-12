@@ -52,6 +52,8 @@ builder.Services.AddAppAuth(builder.Environment, builder.Configuration);
 
 // Business logic
 builder.Services.AddScoped<IUserService, UserService>();
+builder.Services.AddScoped<ITeamService, TeamService>();
+builder.Services.AddScoped<BL.Access.ITimeScopeService, BL.Access.TimeScopeService>();
 builder.Services.AddScoped<IClientService, ClientService>();
 builder.Services.AddScoped<IClientImportService, ClientImportService>();
 builder.Services.AddScoped<IServiceTypeService, ServiceTypeService>();

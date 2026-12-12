@@ -33,7 +33,7 @@ public sealed class TestApp : IAsyncLifetime
     public static readonly Guid FirmB = Guid.Parse("b2222222-2222-2222-2222-222222222222");
 
     public const string AliceA = "alice@a.test";      // consultant, firm A, MFA on
-    public const string BobA = "bob@a.test";          // manager, firm A, MFA on
+    public const string BobA = "bob@a.test";          // manager, firm A, leads the team Alice is in, MFA on
     public const string SamA = "sam@a.test";          // assistant, firm A, MFA on
     public const string PaulaA = "paula@a.test";      // partner, firm A, MFA on
     public const string AdamA = "adam@a.test";        // admin only, firm A, MFA on
@@ -137,7 +137,31 @@ public sealed class TestApp : IAsyncLifetime
         await CreateUserAsync(users, LockA, UserRole.Consultant, FirmA, mfa: false);
         await CreateUserAsync(users, RecoverA, UserRole.Consultant, FirmA, mfa: true);
 
+        await using (var db = new MaentlDbContext(new DbContextOptionsBuilder<MaentlDbContext>().UseNpgsql(OwnerConnection).Options))
+        {
+            var ids = await db.Users.ToDictionaryAsync(u => u.Email!, u => u.Id);
+            db.Teams.Add(new Team
+            {
+                TenantId = FirmA, Name = "Team Bob", CreatedBy = "seed",
+                Members =
+                [
+                    new TeamMember { TenantId = FirmA, UserId = ids[BobA], IsLead = true, CreatedBy = "seed" },
+                    new TeamMember { TenantId = FirmA, UserId = ids[AliceA], CreatedBy = "seed" },
+                ],
+            });
+            await db.SaveChangesAsync();
+        }
+
         Available = true;
+    }
+
+    /// <summary>One more person in firm A with MFA on, for tests that need a bigger firm.</summary>
+    public async Task<Guid> AddUserAsync(string email, params UserRole[] roles)
+    {
+        using var scope = Factory.Services.CreateScope();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
+        await CreateUserAsync(users, email, [.. roles], FirmA, mfa: true);
+        return (await users.FindByEmailAsync(email))!.Id;
     }
 
     private static Task CreateUserAsync(UserManager<AppUser> users, string email, UserRole role, Guid tenant, bool mfa) =>

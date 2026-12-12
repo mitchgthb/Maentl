@@ -7,5 +7,6 @@ export * from './firm-settings/firm-settings';
 export * from './ingest/ingest';
 export * from './service-types/service-types';
 export * from './suggestions/suggestions';
+export * from './teams/teams';
 export * from './time-entries/time-entries';
 export * from './users/users';

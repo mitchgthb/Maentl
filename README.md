@@ -24,7 +24,7 @@ Demo users (created when `DEMO_USER_PASSWORD` is set in `.env`, all with that pa
 | User | Firm | Role |
 | --- | --- | --- |
 | alice@firm-a.example | Demo Firm A | Consultant |
-| bob@firm-a.example | Demo Firm A | Manager |
+| bob@firm-a.example | Demo Firm A | Manager, leads team "Tax A" with Alice in it |
 | sam@firm-a.example | Demo Firm A | Assistant |
 | paula@firm-a.example | Demo Firm A | Partner |
 | adam@firm-a.example | Demo Firm A | Firm admin |
@@ -62,12 +62,17 @@ dotnet run --project Maentl
 - **Authorization**: an endpoint without a rule of its own is closed. Code checks a permission, never
   a role; roles are bundles of permissions (`BL/Access/RolePermissions.cs`) and a person can hold
   several. Employees do their own work; assistants also edit clients and dossiers; managers also see
-  and approve confirmed time; partners also set services and rates. Firm admins manage users, devices
+  and approve the confirmed time of the teams they lead; partners also set services and rates and see
+  the whole firm's confirmed time. Firm admins manage users, devices
   and settings and read the audit log, but see nobody's time unless they also hold a work role (the
   audit log hides what is in a time entry from them). Permissions are read from the database on every
   request, so a role change or deactivation counts at once. Nobody changes their own roles.
   Activity, suggestions and drafts are visible only to their owner.
   `PermissionMatrixTests` tries every endpoint as every role; a new endpoint must be added there.
+- **Teams and approval** (`BL/Access/TimeScope.cs`): firm admins make teams and pick the leads
+  (`/api/teams`, no screen yet), but cannot change a team they are in themselves. Approval goes up a
+  level and never to yourself: a lead approves the members, a partner approves leads, other partners
+  and people nobody leads. A manager without a team sees nobody's time.
 - **Integrity**: amounts are always worked out on the server. Confirmed time cannot be changed or
   deleted, and `AuditEvents` is append-only. Both rules are enforced by database triggers, not only by
   the API.
@@ -90,7 +95,7 @@ dotnet run --project Maentl
 | Activity event | Raw signal from the desktop app, extension, mail or calendar (personal), with identifiers found on the device |
 | Device | A paired desktop app or browser extension of one user; revocable |
 | Suggestion | Proposed time and charge built from activity; the user accepts or rejects it, nothing is submitted automatically |
-| Time entry | Draft → Confirmed (final) → Approved by a manager → Exported |
+| Time entry | Draft → Confirmed (final) → Approved by a team lead or partner → Exported |
 | Audit event | Who changed what, with before and after values |
 
 ### Client import

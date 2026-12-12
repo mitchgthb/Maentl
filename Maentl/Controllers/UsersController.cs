@@ -48,4 +48,27 @@ namespace Maentl.WebApi.Controllers
             return await users.DeactivateAsync(email) ? NoContent() : NotFound();
         }
     }
+
+    /// <summary>Teams and who leads them. They decide whose time a lead sees, so firm admins only, and never their own team.</summary>
+    [Route("api/teams")]
+    [ApiController]
+    [RequirePermission(Permission.UsersManage)]
+    public sealed class TeamsController(BL.Services.ITeamService teams) : ControllerBase
+    {
+        [HttpGet(Name = "listTeams")]
+        public async Task<ActionResult<IReadOnlyList<TeamResponse>>> List() => Ok(await teams.ListAsync());
+
+        [HttpPost(Name = "createTeam")]
+        public async Task<ActionResult<TeamResponse>> Create(TeamRequest request) => Ok(await teams.CreateAsync(request));
+
+        [HttpPut("{id:guid}", Name = "updateTeam")]
+        public async Task<ActionResult<TeamResponse>> Update(Guid id, TeamRequest request) => Ok(await teams.UpdateAsync(id, request));
+
+        [HttpDelete("{id:guid}", Name = "deleteTeam")]
+        public async Task<IActionResult> Delete(Guid id)
+        {
+            await teams.DeleteAsync(id);
+            return NoContent();
+        }
+    }
 }

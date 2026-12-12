@@ -57,10 +57,11 @@ public sealed partial class PermissionMatrixTests(TestApp app) : IClassFixture<T
         ["createServiceType"] = Partners, ["updateServiceType"] = Partners,
 
         // Other people's time
-        ["listFirmTimeEntries"] = Leaders, ["approveTimeEntry"] = Leaders,
+        ["listFirmTimeEntries"] = Leaders, ["listTimeColleagues"] = Leaders, ["approveTimeEntry"] = Leaders, // whose: TeamTests
 
         // Configuration
         ["listUsers"] = Admins, ["saveUser"] = Admins, ["deactivateUser"] = Admins, ["updateFirmSettings"] = Admins,
+        ["listTeams"] = Admins, ["createTeam"] = Admins, ["updateTeam"] = Admins, ["deleteTeam"] = Admins,
         ["listFirmDevices"] = Admins, ["listAuditEvents"] = Admins,
         ["revokeDevice"] = Everyone, // own devices; every device of the firm for admins (DeviceTests)
     };
@@ -278,6 +279,8 @@ public sealed partial class PermissionMatrixTests(TestApp app) : IClassFixture<T
         Assert.DoesNotContain(Permission.OwnWork, admin);
         Assert.DoesNotContain(Permission.TimeView, admin);
         Assert.DoesNotContain(Permission.TimeApprove, admin);
+        Assert.DoesNotContain(Permission.FirmTime, admin);
+        Assert.DoesNotContain(Permission.FirmTime, RolePermissions.For([UserRole.Manager]));
         Assert.All(Enum.GetValues<UserRole>(), r => Assert.NotEmpty(RolePermissions.For([r])));
         Assert.Empty(RolePermissions.For([]));
     }

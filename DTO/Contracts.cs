@@ -281,6 +281,7 @@ namespace DTO
         public string? Description { get; init; }
     }
 
+    /// <param name="CanApprove">The reader may approve this entry now.</param>
     public sealed record TimeEntryResponse(
         Guid Id,
         Guid UserId,
@@ -297,7 +298,8 @@ namespace DTO
         TimeEntryStatus Status,
         string? Description,
         DateTime? ConfirmedAt,
-        DateTime? ApprovedAt);
+        DateTime? ApprovedAt,
+        bool CanApprove);
 
     // ---------- Devices ----------
 
@@ -380,9 +382,33 @@ namespace DTO
     /// <summary>A colleague's name, for pickers and lists. No address, roles or account details.</summary>
     public sealed record ColleagueResponse(Guid Id, string DisplayName, bool IsActive);
 
+    // ---------- Teams ----------
+
+    public sealed class TeamRequest
+    {
+        [Required, StringLength(100, MinimumLength = 1), RegularExpression(TextPatterns.Line), NoHiddenCharacters]
+        public required string Name { get; init; }
+
+        /// <summary>The complete list: who is not in it leaves the team.</summary>
+        [Required, MaxLength(200)]
+        public required List<TeamMemberRequest> Members { get; init; }
+    }
+
+    public sealed class TeamMemberRequest
+    {
+        public required Guid UserId { get; init; }
+
+        /// <summary>Leads see and approve the members' confirmed time. Needs the manager or partner role.</summary>
+        public bool IsLead { get; init; }
+    }
+
+    public sealed record TeamResponse(Guid Id, string Name, IReadOnlyList<TeamMemberResponse> Members);
+
+    public sealed record TeamMemberResponse(Guid UserId, string DisplayName, bool IsLead, bool IsActive);
+
     // ---------- Audit ----------
 
-    /// <param name="DetailsHidden">The row is about someone's time and the reader may not see time: Before and After are left out.</param>
+    /// <param name="DetailsHidden">The row is about someone's time and the reader may not see the whole firm's time: Before and After are left out.</param>
     public sealed record AuditEventResponse(
         long Id, DateTime At, string? ActorEmail, string Action, string EntityType, string EntityId, string? Before, string? After, string? IpAddress,
         bool DetailsHidden);

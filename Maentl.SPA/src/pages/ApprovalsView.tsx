@@ -5,21 +5,19 @@ import {
   getListFirmTimeEntriesQueryKey,
   useApproveTimeEntry,
   useListFirmTimeEntries,
+  useListTimeColleagues,
 } from "@/api/generated/endpoints/time-entries/time-entries"
-import { useListColleagues } from "@/api/generated/endpoints/users/users"
 import { TimeEntryStatus } from "@/api/generated/model"
 import { Button } from "@/components/ui/button"
 import { Combobox } from "@/components/ui/combobox"
 import { ErrorText, Field, PageHeader } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { useAuth } from "@/context/AuthContext"
 import { errorMessage, formatMinutes, formatMoney, isoDate } from "@/lib/forms"
 import { TimeStatusBadge } from "@/pages/timeStatus"
 
-/** Managers and partners approve confirmed time of their colleagues (never their own; the server checks). */
+/** Confirmed time of the teams you lead, or of the firm for partners. The server decides who you see and may approve. */
 const ApprovalsView: React.FC = () => {
-  const { user } = useAuth()
   const queryClient = useQueryClient()
   const [from, setFrom] = useState(() => {
     const d = new Date()
@@ -29,7 +27,7 @@ const ApprovalsView: React.FC = () => {
   const [userId, setUserId] = useState("")
   const [onlyOpen, setOnlyOpen] = useState(true)
 
-  const users = useListColleagues()
+  const users = useListTimeColleagues()
   const entries = useListFirmTimeEntries({ from, to, userId: userId || undefined })
   const approve = useApproveTimeEntry({
     mutation: { onSuccess: () => queryClient.invalidateQueries({ queryKey: getListFirmTimeEntriesQueryKey() }) },
@@ -40,7 +38,7 @@ const ApprovalsView: React.FC = () => {
 
   return (
     <div>
-      <PageHeader title="Approvals" description="Confirmed time from your colleagues, ready for approval." />
+      <PageHeader title="Approvals" description="Confirmed time of the people you lead. Partners see the whole firm." />
 
       <div className="mb-4 flex flex-wrap items-end gap-4">
         <Field label="From">
@@ -93,7 +91,7 @@ const ApprovalsView: React.FC = () => {
                 <TimeStatusBadge status={e.status} />
               </TableCell>
               <TableCell className="text-right">
-                {e.status === TimeEntryStatus.Confirmed && e.userId !== user?.id && (
+                {e.canApprove && (
                   <Button size="sm" variant="outline" disabled={approve.isPending} onClick={() => approve.mutate({ id: e.id })}>
                     <CheckCheck /> Approve
                   </Button>

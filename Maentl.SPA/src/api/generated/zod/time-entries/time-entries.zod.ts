@@ -28,7 +28,8 @@ export const ListMyTimeEntriesResponseItem = zod.object({
   "status": zod.enum(['Draft', 'Confirmed', 'Approved', 'Exported']),
   "description": zod.string().nullable(),
   "confirmedAt": zod.iso.datetime({"offset":true}).nullable(),
-  "approvedAt": zod.iso.datetime({"offset":true}).nullable()
+  "approvedAt": zod.iso.datetime({"offset":true}).nullable(),
+  "canApprove": zod.boolean()
 })
 export const ListMyTimeEntriesResponse = zod.array(ListMyTimeEntriesResponseItem)
 
@@ -68,7 +69,8 @@ export const CreateTimeEntryResponse = zod.object({
   "status": zod.enum(['Draft', 'Confirmed', 'Approved', 'Exported']),
   "description": zod.string().nullable(),
   "confirmedAt": zod.iso.datetime({"offset":true}).nullable(),
-  "approvedAt": zod.iso.datetime({"offset":true}).nullable()
+  "approvedAt": zod.iso.datetime({"offset":true}).nullable(),
+  "canApprove": zod.boolean()
 })
 
 export const ListFirmTimeEntriesQueryParams = zod.object({
@@ -93,9 +95,17 @@ export const ListFirmTimeEntriesResponseItem = zod.object({
   "status": zod.enum(['Draft', 'Confirmed', 'Approved', 'Exported']),
   "description": zod.string().nullable(),
   "confirmedAt": zod.iso.datetime({"offset":true}).nullable(),
-  "approvedAt": zod.iso.datetime({"offset":true}).nullable()
+  "approvedAt": zod.iso.datetime({"offset":true}).nullable(),
+  "canApprove": zod.boolean()
 })
 export const ListFirmTimeEntriesResponse = zod.array(ListFirmTimeEntriesResponseItem)
+
+export const ListTimeColleaguesResponseItem = zod.object({
+  "id": zod.uuid(),
+  "displayName": zod.string(),
+  "isActive": zod.boolean()
+})
+export const ListTimeColleaguesResponse = zod.array(ListTimeColleaguesResponseItem)
 
 export const GetTimeEntryParams = zod.object({
   "id": zod.uuid()
@@ -117,7 +127,8 @@ export const GetTimeEntryResponse = zod.object({
   "status": zod.enum(['Draft', 'Confirmed', 'Approved', 'Exported']),
   "description": zod.string().nullable(),
   "confirmedAt": zod.iso.datetime({"offset":true}).nullable(),
-  "approvedAt": zod.iso.datetime({"offset":true}).nullable()
+  "approvedAt": zod.iso.datetime({"offset":true}).nullable(),
+  "canApprove": zod.boolean()
 })
 
 export const UpdateTimeEntryParams = zod.object({
@@ -160,7 +171,8 @@ export const UpdateTimeEntryResponse = zod.object({
   "status": zod.enum(['Draft', 'Confirmed', 'Approved', 'Exported']),
   "description": zod.string().nullable(),
   "confirmedAt": zod.iso.datetime({"offset":true}).nullable(),
-  "approvedAt": zod.iso.datetime({"offset":true}).nullable()
+  "approvedAt": zod.iso.datetime({"offset":true}).nullable(),
+  "canApprove": zod.boolean()
 })
 
 export const DeleteTimeEntryParams = zod.object({
@@ -189,7 +201,8 @@ export const ConfirmTimeEntryResponse = zod.object({
   "status": zod.enum(['Draft', 'Confirmed', 'Approved', 'Exported']),
   "description": zod.string().nullable(),
   "confirmedAt": zod.iso.datetime({"offset":true}).nullable(),
-  "approvedAt": zod.iso.datetime({"offset":true}).nullable()
+  "approvedAt": zod.iso.datetime({"offset":true}).nullable(),
+  "canApprove": zod.boolean()
 })
 
 export const ApproveTimeEntryParams = zod.object({
@@ -212,6 +225,7 @@ export const ApproveTimeEntryResponse = zod.object({
   "status": zod.enum(['Draft', 'Confirmed', 'Approved', 'Exported']),
   "description": zod.string().nullable(),
   "confirmedAt": zod.iso.datetime({"offset":true}).nullable(),
-  "approvedAt": zod.iso.datetime({"offset":true}).nullable()
+  "approvedAt": zod.iso.datetime({"offset":true}).nullable(),
+  "canApprove": zod.boolean()
 })
 

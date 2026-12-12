@@ -21,7 +21,7 @@ namespace BL.Access
             [UserRole.Partner] =
             [
                 Permission.DirectoryRead, Permission.OwnWork, Permission.ClientsEdit, Permission.ServicesEdit,
-                Permission.TimeView, Permission.TimeApprove,
+                Permission.TimeView, Permission.TimeApprove, Permission.FirmTime,
             ],
             // Configuration only: no own work and nobody's time, unless the person also holds a work role.
             [UserRole.Admin] =

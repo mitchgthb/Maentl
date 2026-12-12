@@ -37,6 +37,8 @@ namespace Maentl.SQL.Repository
         public DbSet<TimeEntry> TimeEntries => Set<TimeEntry>();
         public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
         public DbSet<Device> Devices => Set<Device>();
+        public DbSet<Team> Teams => Set<Team>();
+        public DbSet<TeamMember> TeamMembers => Set<TeamMember>();
         public DbSet<DeviceEnrolmentCode> DeviceEnrolmentCodes => Set<DeviceEnrolmentCode>();
         public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
@@ -45,6 +47,7 @@ namespace Maentl.SQL.Repository
         [
             "Clients", "ClientContacts", "ServiceTypes", "Dossiers",
             "ActivityEvents", "Suggestions", "TimeEntries", "AuditEvents", "Devices", "AttributionMemories",
+            "Teams", "TeamMembers",
         ];
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -182,6 +185,25 @@ namespace Maentl.SQL.Repository
                 e.HasIndex(d => new { d.TenantId, d.UserId });
                 e.HasOne<AppUser>().WithMany()
                     .HasForeignKey(d => new { d.TenantId, d.UserId })
+                    .HasPrincipalKey(u => new { u.TenantId, u.Id })
+                    .OnDelete(DeleteBehavior.Cascade);
+            });
+
+            modelBuilder.Entity<Team>(e =>
+            {
+                e.HasAlternateKey(t => new { t.TenantId, t.Id });
+                e.HasIndex(t => new { t.TenantId, t.Name }).IsUnique();
+                e.HasMany(t => t.Members).WithOne()
+                    .HasForeignKey(m => new { m.TenantId, m.TeamId })
+                    .HasPrincipalKey(t => new { t.TenantId, t.Id })
+                    .OnDelete(DeleteBehavior.Cascade);
+            });
+
+            modelBuilder.Entity<TeamMember>(e =>
+            {
+                e.HasIndex(m => new { m.TenantId, m.TeamId, m.UserId }).IsUnique();
+                e.HasOne<AppUser>().WithMany()
+                    .HasForeignKey(m => new { m.TenantId, m.UserId })
                     .HasPrincipalKey(u => new { u.TenantId, u.Id })
                     .OnDelete(DeleteBehavior.Cascade);
             });

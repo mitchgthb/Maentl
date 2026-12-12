@@ -1,4 +1,5 @@
 ﻿using System.Text.Json;
+using BL.Access;
 using BL.Interfaces;
 using DTO;
 using Enums;
@@ -58,7 +59,15 @@ namespace BL.Services
 
                 var before = AuditState(existing);
                 existing.DisplayName = request.DisplayName.Trim();
-                if (changesRoles) existing.Roles = roles;
+                if (changesRoles)
+                {
+                    existing.Roles = roles;
+                    // Without an approving role they stay in their teams as a member. They do not get
+                    // the lead back by themselves when the role returns.
+                    if (!RolePermissions.For(roles).Contains(Permission.TimeApprove))
+                        foreach (var lead in await _db.TeamMembers.Where(m => m.UserId == existing.Id && m.IsLead).ToListAsync())
+                            lead.IsLead = false;
+                }
                 AddAudit("Updated", existing, before, AuditState(existing));
                 ThrowOnError(await _userManager.UpdateAsync(existing));
                 return ToResponse(existing);
