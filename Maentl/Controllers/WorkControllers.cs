@@ -197,8 +197,12 @@ namespace Maentl.WebApi.Controllers
     [Route("api/audit")]
     [ApiController]
     [RequirePermission(Permission.AuditView)]
-    public sealed class AuditController(IAuditService audit) : ControllerBase
+    public sealed class AuditController(IAuditService audit, BL.Audit.IAuditChainService chain) : ControllerBase
     {
+        /// <summary>Works out every hash of the log again and compares it with the last one kept outside the database.</summary>
+        [HttpGet("verification", Name = "verifyAuditLog")]
+        public async Task<ActionResult<AuditVerificationResponse>> Verify() => Ok(await chain.VerifyAsync());
+
         [HttpGet(Name = "listAuditEvents")]
         public async Task<ActionResult<IReadOnlyList<AuditEventResponse>>> List(
             [FromQuery, StringLength(100), RegularExpression("^[A-Za-z]+$")] string? entityType,

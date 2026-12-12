@@ -12,6 +12,7 @@ export * from './activityRequest';
 export * from './activityResponse';
 export * from './activitySource';
 export * from './auditEventResponse';
+export * from './auditVerificationResponse';
 export * from './buildMySuggestionsParams';
 export * from './chargeBasis';
 export * from './clientImportResult';

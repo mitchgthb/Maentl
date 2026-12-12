@@ -17,6 +17,7 @@ namespace Maentl.WebApi.Controllers
 
         [HttpPut(Name = "updateFirmSettings")]
         [RequirePermission(Permission.SettingsManage)]
+        [RequireStepUp]
         public async Task<ActionResult<FirmSettingsResponse>> Update(FirmSettingsRequest request) => Ok(await settings.UpdateAsync(request));
     }
 
@@ -35,11 +36,13 @@ namespace Maentl.WebApi.Controllers
         public async Task<ActionResult<IReadOnlyList<UserResponse>>> List() => Ok(await users.GetAllAsync());
 
         [HttpPost(Name = "saveUser")]
+        [RequireStepUp]
         [RequirePermission(Permission.UsersManage)]
         public async Task<ActionResult<UserResponse>> CreateOrUpdate(UserRequest request) =>
             Ok(await users.CreateOrUpdateAsync(request));
 
         [HttpPost("{email}/deactivate", Name = "deactivateUser")]
+        [RequireStepUp]
         [RequirePermission(Permission.UsersManage)]
         public async Task<IActionResult> Deactivate(string email)
         {
@@ -59,12 +62,15 @@ namespace Maentl.WebApi.Controllers
         public async Task<ActionResult<IReadOnlyList<TeamResponse>>> List() => Ok(await teams.ListAsync());
 
         [HttpPost(Name = "createTeam")]
+        [RequireStepUp]
         public async Task<ActionResult<TeamResponse>> Create(TeamRequest request) => Ok(await teams.CreateAsync(request));
 
         [HttpPut("{id:guid}", Name = "updateTeam")]
+        [RequireStepUp]
         public async Task<ActionResult<TeamResponse>> Update(Guid id, TeamRequest request) => Ok(await teams.UpdateAsync(id, request));
 
         [HttpDelete("{id:guid}", Name = "deleteTeam")]
+        [RequireStepUp]
         public async Task<IActionResult> Delete(Guid id)
         {
             await teams.DeleteAsync(id);

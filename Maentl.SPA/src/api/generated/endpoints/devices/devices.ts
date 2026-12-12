@@ -519,3 +519,82 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       > => {
       return useMutation(getRevokeDeviceMutationOptions(options), queryClient);
     }
+    export type revokeFirmDeviceResponse200 = {
+  data: void
+  status: 200
+}
+
+export type revokeFirmDeviceResponseSuccess = (revokeFirmDeviceResponse200) & {
+  headers: Headers;
+};
+;
+
+export type revokeFirmDeviceResponse = (revokeFirmDeviceResponseSuccess)
+
+export const getRevokeFirmDeviceUrl = (id: string,) => {
+
+
+
+
+  return `/api/devices/firm/${id}/revoke`
+}
+
+export const revokeFirmDevice = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<revokeFirmDeviceResponse> => {
+
+  return apiFetch<revokeFirmDeviceResponse>(getRevokeFirmDeviceUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getRevokeFirmDeviceMutationKey = () => ['revokeFirmDevice'] as const;
+
+export const getRevokeFirmDeviceMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revokeFirmDevice>>, TError,RevokeFirmDeviceMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof revokeFirmDevice>>, TError,RevokeFirmDeviceMutationVariables, TContext> => {
+
+const mutationKey = getRevokeFirmDeviceMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof revokeFirmDevice>>, RevokeFirmDeviceMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  revokeFirmDevice(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RevokeFirmDeviceMutationResult = NonNullable<Awaited<ReturnType<typeof revokeFirmDevice>>>
+
+    export type RevokeFirmDeviceMutationError = unknown
+    export type RevokeFirmDeviceMutationVariables = {id: string}
+
+    export const useRevokeFirmDevice = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revokeFirmDevice>>, TError,RevokeFirmDeviceMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof revokeFirmDevice>>,
+        TError,
+        RevokeFirmDeviceMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRevokeFirmDeviceMutationOptions(options), queryClient);
+    }

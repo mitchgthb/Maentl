@@ -30,7 +30,7 @@ namespace Maentl.Hubs
             }
 
             // Register first, then check once more: a session ended in between is caught either way.
-            live.Add(user.GetUserId(), Context);
+            live.Add(user.GetUserId(), user.GetSessionId(), Context);
             if (!await guard.IsCurrentAsync(user))
             {
                 Context.Abort();
@@ -52,15 +52,21 @@ namespace Maentl.Hubs
     /// <summary>The open hub connections per person, so that ending someone's sessions closes them too. Per API instance.</summary>
     public sealed class LiveSessions : BL.Access.ILiveSessions
     {
-        private readonly ConcurrentDictionary<string, (Guid UserId, HubCallerContext Connection)> _open = new();
+        private readonly ConcurrentDictionary<string, (Guid UserId, Guid? SessionId, HubCallerContext Connection)> _open = new();
 
-        public void Add(Guid userId, HubCallerContext connection) => _open[connection.ConnectionId] = (userId, connection);
+        public void Add(Guid userId, Guid? sessionId, HubCallerContext connection) => _open[connection.ConnectionId] = (userId, sessionId, connection);
 
         public void Remove(HubCallerContext connection) => _open.TryRemove(connection.ConnectionId, out _);
 
         public void End(Guid userId)
         {
-            foreach (var (_, connection) in _open.Values.Where(o => o.UserId == userId)) connection.Abort();
+            foreach (var open in _open.Values.Where(o => o.UserId == userId)) open.Connection.Abort();
+        }
+
+        /// <summary>Signing out of one browser closes what that browser had open, nothing else.</summary>
+        public void EndSession(Guid sessionId)
+        {
+            foreach (var open in _open.Values.Where(o => o.SessionId == sessionId)) open.Connection.Abort();
         }
     }
 

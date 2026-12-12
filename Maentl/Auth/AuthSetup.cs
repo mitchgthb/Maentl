@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using OpenIddict.Validation.AspNetCore;
 using static OpenIddict.Abstractions.OpenIddictConstants;
@@ -21,6 +22,12 @@ namespace Maentl.Auth
         public const string DisplayName = "display_name";
         public const string AuthMethod = "amr";
         public const string Mfa = "mfa";
+
+        /// <summary>The UserSession row this cookie or user token belongs to.</summary>
+        public const string SessionId = "sid";
+
+        /// <summary>When the second factor was last given, in Unix seconds (see StepUp).</summary>
+        public const string SecondFactorAt = "mfa_at";
 
         /// <summary>Set only in device tokens (desktop app, extension).</summary>
         public const string DeviceId = "device_id";
@@ -67,6 +74,9 @@ namespace Maentl.Auth
 
         public static bool HasMfa(this ClaimsPrincipal user) =>
             user.HasClaim(AppClaims.AuthMethod, AppClaims.Mfa);
+
+        public static Guid? GetSessionId(this ClaimsPrincipal user) =>
+            Guid.TryParse(user.FindFirstValue(AppClaims.SessionId), out var id) ? id : null;
 
         public static Guid? GetDeviceId(this ClaimsPrincipal user) =>
             Guid.TryParse(user.FindFirstValue(AppClaims.DeviceId), out var id) ? id : null;
@@ -165,6 +175,7 @@ namespace Maentl.Auth
         public static IServiceCollection AddAppAuth(this IServiceCollection services, IWebHostEnvironment env, IConfiguration config)
         {
             services.AddHttpContextAccessor();
+            services.TryAddSingleton(TimeProvider.System);
             services.AddScoped<RequestTenantProvider>();
             services.AddScoped<ITenantProvider>(sp => sp.GetRequiredService<RequestTenantProvider>());
             services.AddScoped<ITenantOverride>(sp => sp.GetRequiredService<RequestTenantProvider>());
@@ -213,23 +224,20 @@ namespace Maentl.Auth
                 o.Events.OnRedirectToLogin = ctx => { ctx.Response.StatusCode = StatusCodes.Status401Unauthorized; return Task.CompletedTask; };
                 o.Events.OnRedirectToAccessDenied = ctx => { ctx.Response.StatusCode = StatusCodes.Status403Forbidden; return Task.CompletedTask; };
 
-                // Absolute lifetime of 12 hours, however active the session is.
-                o.Events.OnSigningIn = ctx =>
+                // A new sign-in opens a session in the database, with an absolute end. Renewing the
+                // cookie of a session that has one (step-up) keeps it.
+                o.Events.OnSigningIn = async ctx =>
                 {
-                    ctx.Properties.Items.TryAdd(".absolute_expiry", DateTimeOffset.UtcNow.AddHours(12).ToString("O"));
-                    return Task.CompletedTask;
+                    if (ctx.Principal?.Identity is not ClaimsIdentity identity || ctx.Principal.GetSessionId() is not null) return;
+                    if (ctx.Principal.GetTenantId() is not { } tenantId) throw new InvalidOperationException("A session needs a firm.");
+                    var session = await ctx.HttpContext.RequestServices.GetRequiredService<SessionGuard>().OpenAsync(tenantId, ctx.Principal.GetUserId());
+                    identity.AddClaim(new Claim(AppClaims.SessionId, session.Id.ToString()));
+                    // A new session with MFA means the second factor was given just now.
+                    if (ctx.Principal.HasMfa()) identity.AddClaim(StepUp.Now(ctx.HttpContext.RequestServices.GetRequiredService<TimeProvider>()));
                 };
                 var validateStamp = o.Events.OnValidatePrincipal;
                 o.Events.OnValidatePrincipal = async ctx =>
                 {
-                    if (!ctx.Properties.Items.TryGetValue(".absolute_expiry", out var value)
-                        || !DateTimeOffset.TryParse(value, out var expiry)
-                        || expiry < DateTimeOffset.UtcNow)
-                    {
-                        ctx.RejectPrincipal();
-                        await ctx.HttpContext.SignOutAsync(IdentityConstants.ApplicationScheme);
-                        return;
-                    }
                     // On every request, so nobody keeps a session that was ended a moment ago.
                     if (ctx.Principal is null || !await ctx.HttpContext.RequestServices.GetRequiredService<SessionGuard>().IsCurrentAsync(ctx.Principal))
                     {
@@ -258,12 +266,27 @@ namespace Maentl.Auth
                 o.ValidationInterval = TimeSpan.FromMinutes(5);
                 o.OnRefreshingPrincipal = ctx =>
                 {
-                    // Keep "signed in with MFA" when the principal is rebuilt.
-                    var amr = ctx.CurrentPrincipal?.FindFirst(AppClaims.AuthMethod);
-                    if (amr is not null && ctx.NewPrincipal?.Identity is ClaimsIdentity identity && !identity.HasClaim(c => c.Type == AppClaims.AuthMethod))
-                        identity.AddClaim(new Claim(AppClaims.AuthMethod, amr.Value));
+                    // Keep what belongs to the session and not to the user when the principal is rebuilt.
+                    foreach (var type in new[] { AppClaims.AuthMethod, AppClaims.SessionId, AppClaims.SecondFactorAt })
+                        if (ctx.CurrentPrincipal?.FindFirst(type) is { } claim && ctx.NewPrincipal?.Identity is ClaimsIdentity identity && !identity.HasClaim(c => c.Type == type))
+                            identity.AddClaim(new Claim(type, claim.Value));
                     return Task.CompletedTask;
                 };
+            });
+
+            // Passkeys: only for this site, only from its own pages, and always with the device's own
+            // check (fingerprint, face or PIN), which makes one a complete sign-in of two factors.
+            var passkeyDomain = config["Passkeys:ServerDomain"];
+            if (string.IsNullOrWhiteSpace(passkeyDomain))
+                passkeyDomain = OpenIddictSetup.IsLocal(env) ? "localhost" : throw new InvalidOperationException("Passkeys:ServerDomain is not set (the host name of the web app).");
+            var passkeyOrigins = config.GetSection("Passkeys:Origins").Get<string[]>() is { Length: > 0 } origins ? origins : [$"https://{passkeyDomain}"];
+            services.Configure<IdentityPasskeyOptions>(o =>
+            {
+                o.ServerDomain = passkeyDomain;
+                o.UserVerificationRequirement = "required";
+                o.ResidentKeyRequirement = "required"; // signs in without typing an e-mail address
+                o.AuthenticatorTimeout = TimeSpan.FromMinutes(2);
+                o.ValidateOrigin = ctx => ValueTask.FromResult(!ctx.CrossOrigin && passkeyOrigins.Contains(ctx.Origin, StringComparer.Ordinal));
             });
 
             // Cookie keys survive restarts and are shared between instances.
@@ -307,6 +330,8 @@ namespace Maentl.Auth
             services.AddScoped<SessionGuard>();
             services.AddScoped<BL.Access.IAccessService, BL.Access.AccessService>();
             services.AddScoped<IAuthorizationHandler, PermissionHandler>();
+            services.AddSingleton<IAuthorizationHandler, StepUpHandler>();
+            services.AddSingleton<IAuthorizationMiddlewareResultHandler, StepUpResultHandler>();
             services.AddScoped<IAuthorizationHandler, IngestRequirementHandler>();
 
             // Brute-force protection on sign-in and token endpoints, per client IP.

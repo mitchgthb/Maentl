@@ -70,6 +70,17 @@ builder.Services.AddScoped<BL.Retention.IActivityRetentionService, BL.Retention.
 builder.Services.AddSingleton<RetentionWorker>();
 if (!generatingOpenApi) builder.Services.AddHostedService(sp => sp.GetRequiredService<RetentionWorker>());
 
+// The audit log is checked once a day, and how far it has come is written down outside the database.
+var anchorFile = builder.Configuration["Audit:AnchorFile"];
+if (string.IsNullOrWhiteSpace(anchorFile))
+    anchorFile = OpenIddictSetup.IsLocal(builder.Environment)
+        ? Path.Combine(Path.GetTempPath(), "taxflow-audit-anchors.jsonl")
+        : throw new InvalidOperationException("Audit:AnchorFile is not set (a file outside the database server, on storage that only allows adding).");
+builder.Services.AddSingleton<BL.Audit.IAuditAnchorStore>(new FileAuditAnchorStore(anchorFile));
+builder.Services.AddScoped<BL.Audit.IAuditChainService, BL.Audit.AuditChainService>();
+builder.Services.AddSingleton<AuditAnchorWorker>();
+if (!generatingOpenApi) builder.Services.AddHostedService(sp => sp.GetRequiredService<AuditAnchorWorker>());
+
 // Effort estimation: one service, one strategy per capture source
 builder.Services.AddSingleton<IEffortStrategy, MeasuredEffortStrategy>();
 builder.Services.AddSingleton<IEffortStrategy, CalendarEffortStrategy>();

@@ -49,6 +49,17 @@ public sealed class TestApp : IAsyncLifetime
     private string? _ownerAdmin;
     private WebApplicationFactory<Program>? _factory;
 
+    /// <summary>The API's clock: the real time, plus what a test added.</summary>
+    public sealed class ShiftedClock : TimeProvider
+    {
+        public TimeSpan Ahead { get; set; }
+        public override DateTimeOffset GetUtcNow() => base.GetUtcNow() + Ahead;
+    }
+
+    public ShiftedClock Clock { get; } = new();
+
+    public string AnchorFile { get; } = Path.Combine(Path.GetTempPath(), $"taxflow-test-anchors-{Guid.NewGuid():N}.jsonl");
+
     public bool Available { get; private set; }
     public string OwnerConnection { get; private set; } = "";
     public string AppConnection { get; private set; } = "";
@@ -123,6 +134,8 @@ public sealed class TestApp : IAsyncLifetime
             b.UseEnvironment("Testing");
             b.UseSetting("ConnectionStrings:DefaultConnection", AppConnection);
             b.UseSetting("RateLimits:AuthPerMinute", "10000");
+            b.UseSetting("Audit:AnchorFile", AnchorFile);
+            b.ConfigureServices(s => s.AddSingleton<TimeProvider>(Clock));
         });
 
         using var scope = _factory.Services.CreateScope();
@@ -184,6 +197,7 @@ public sealed class TestApp : IAsyncLifetime
     public async ValueTask DisposeAsync()
     {
         if (_factory is not null) await _factory.DisposeAsync();
+        File.Delete(AnchorFile);
         if (_database is not null && _ownerAdmin is not null)
         {
             NpgsqlConnection.ClearAllPools();

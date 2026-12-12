@@ -40,11 +40,22 @@ namespace Maentl.WebApi.Controllers
         [RequirePermission(Permission.DevicesManage)]
         public async Task<ActionResult<IReadOnlyList<DeviceResponse>>> ListFirm() => Ok(await devices.ListFirmAsync());
 
+        /// <summary>One of your own. Needs no fresh code: a lost laptop should be off at once.</summary>
         [HttpPost("{id:guid}/revoke", Name = "revokeDevice")]
-        [RequirePermission(Permission.OwnWork, Permission.DevicesManage)]
+        [RequirePermission(Permission.OwnWork)]
         public async Task<IActionResult> Revoke(Guid id)
         {
-            await devices.RevokeAsync(id);
+            await devices.RevokeMineAsync(id);
+            return NoContent();
+        }
+
+        /// <summary>Any device of the firm.</summary>
+        [HttpPost("firm/{id:guid}/revoke", Name = "revokeFirmDevice")]
+        [RequirePermission(Permission.DevicesManage)]
+        [RequireStepUp]
+        public async Task<IActionResult> RevokeInFirm(Guid id)
+        {
+            await devices.RevokeInFirmAsync(id);
             return NoContent();
         }
     }

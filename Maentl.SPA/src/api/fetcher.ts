@@ -2,6 +2,8 @@
 // Same origin only, the session cookie is sent by the browser, every request carries the
 // CSRF header, and errors become ApiError with the server's safe message.
 
+import { fetchWithStepUp } from "@/lib/stepUp"
+
 export class ApiError extends Error {
   readonly status: number
   /** Field errors from ASP.NET Core validation, keyed by field name. */
@@ -25,7 +27,7 @@ export const apiFetch = async <T>(url: string, init: RequestInit = {}): Promise<
 
   const headers = new Headers(init.headers)
   headers.set("X-CSRF", "1")
-  const response = await fetch(url, { ...init, headers, credentials: "same-origin" })
+  const response = await fetchWithStepUp(() => fetch(url, { ...init, headers, credentials: "same-origin" }))
 
   const type = response.headers.get("content-type") ?? ""
   const body: unknown =

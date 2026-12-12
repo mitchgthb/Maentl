@@ -412,4 +412,9 @@ namespace DTO
     public sealed record AuditEventResponse(
         long Id, DateTime At, string? ActorEmail, string Action, string EntityType, string EntityId, string? Before, string? After, string? IpAddress,
         bool DetailsHidden);
+
+    /// <summary>Whether the firm's audit log is complete and unchanged.</summary>
+    /// <param name="FirstBroken">Number of the first event that is missing, added or changed.</param>
+    /// <param name="AnchoredEvents">How many events the last copy of the hash outside the database covers.</param>
+    public sealed record AuditVerificationResponse(bool Valid, long Events, long? FirstBroken, long? AnchoredEvents, DateTime? AnchoredAt);
 }

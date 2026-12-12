@@ -1,6 +1,6 @@
 import type React from "react"
 import { NavLink } from "react-router"
-import { BookOpen, Briefcase, CheckCheck, Clock, Inbox, Laptop, Users } from "lucide-react"
+import { BookOpen, Briefcase, CheckCheck, Clock, Inbox, Laptop, ShieldCheck, Users } from "lucide-react"
 import { useAuth } from "@/context/AuthContext"
 import { can, type Permission } from "@/lib/roles"
 
@@ -12,6 +12,7 @@ const navItems: { path: string; label: string; icon: typeof Inbox; needs?: Permi
   { path: "/services", label: "Services", icon: BookOpen },
   { path: "/approvals", label: "Approvals", icon: CheckCheck, needs: "TimeApprove" },
   { path: "/devices", label: "Devices", icon: Laptop },
+  { path: "/security", label: "Security", icon: ShieldCheck },
 ]
 
 const Sidebar: React.FC = () => {

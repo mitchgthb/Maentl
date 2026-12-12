@@ -9,6 +9,8 @@ import ServiceTypesView from "@/pages/ServiceTypesView"
 import ApprovalsView from "@/pages/ApprovalsView"
 import DevicesView from "@/pages/DevicesView"
 import LoginView from "@/pages/LoginView"
+import SecurityView from "@/pages/SecurityView"
+import StepUpDialog from "@/components/StepUpDialog"
 import MfaSetupView from "@/pages/MfaSetupView"
 import Sidebar from "@/components/Sidebar"
 import Header from "@/components/Header"
@@ -42,6 +44,7 @@ const ProtectedLayout: React.FC = () => {
           <Outlet />
         </main>
       </div>
+      <StepUpDialog />
     </div>
   )
 }
@@ -78,6 +81,7 @@ const AppRoutes: React.FC = () => (
       <Route path="/clients" element={<ClientsView />} />
       <Route path="/services" element={<ServiceTypesView />} />
       <Route path="/devices" element={<DevicesView />} />
+      <Route path="/security" element={<SecurityView />} />
     </Route>
 
     <Route path="*" element={<Navigate to="/" replace />} />

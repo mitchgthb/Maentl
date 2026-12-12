@@ -136,6 +136,171 @@
         }
       }
     },
+    "/bff/login/passkey/options": {
+      "post": {
+        "tags": [
+          "Bff"
+        ],
+        "operationId": "bffPasskeyLoginOptions",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/bff/login/passkey": {
+      "post": {
+        "tags": [
+          "Bff"
+        ],
+        "operationId": "bffPasskeyLogin",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasskeyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/bff/step-up": {
+      "post": {
+        "tags": [
+          "Bff"
+        ],
+        "operationId": "bffStepUp",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CodeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/bff/step-up/passkey/options": {
+      "post": {
+        "tags": [
+          "Bff"
+        ],
+        "operationId": "bffStepUpPasskeyOptions",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/bff/step-up/passkey": {
+      "post": {
+        "tags": [
+          "Bff"
+        ],
+        "operationId": "bffStepUpPasskey",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasskeyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/bff/passkeys": {
+      "get": {
+        "tags": [
+          "Bff"
+        ],
+        "operationId": "bffPasskeys",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Bff"
+        ],
+        "operationId": "bffPasskeyAdd",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewPasskeyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/bff/passkeys/options": {
+      "post": {
+        "tags": [
+          "Bff"
+        ],
+        "operationId": "bffPasskeyOptions",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/bff/passkeys/{id}": {
+      "delete": {
+        "tags": [
+          "Bff"
+        ],
+        "operationId": "bffPasskeyRemove",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/clients": {
       "get": {
         "tags": [
@@ -470,6 +635,30 @@
           "Devices"
         ],
         "operationId": "revokeDevice",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/devices/firm/{id}/revoke": {
+      "post": {
+        "tags": [
+          "Devices"
+        ],
+        "operationId": "revokeFirmDevice",
         "parameters": [
           {
             "name": "id",
@@ -1777,6 +1966,26 @@
         }
       }
     },
+    "/api/audit/verification": {
+      "get": {
+        "tags": [
+          "Audit"
+        ],
+        "operationId": "verifyAuditLog",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditVerificationResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/audit": {
       "get": {
         "tags": [
@@ -2110,6 +2319,46 @@
           },
           "detailsHidden": {
             "type": "boolean"
+          }
+        }
+      },
+      "AuditVerificationResponse": {
+        "required": [
+          "valid",
+          "events",
+          "firstBroken",
+          "anchoredEvents",
+          "anchoredAt"
+        ],
+        "type": "object",
+        "properties": {
+          "valid": {
+            "type": "boolean"
+          },
+          "events": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "firstBroken": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "anchoredEvents": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "anchoredAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           }
         }
       },
@@ -2777,6 +3026,7 @@
           "Error"
         ]
       },
+      "JsonElement": { },
       "LoginRequest": {
         "required": [
           "email",
@@ -2789,6 +3039,32 @@
           },
           "password": {
             "type": "string"
+          }
+        }
+      },
+      "NewPasskeyRequest": {
+        "required": [
+          "name",
+          "credential"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "credential": {
+            "$ref": "#/components/schemas/JsonElement"
+          }
+        }
+      },
+      "PasskeyRequest": {
+        "required": [
+          "credential"
+        ],
+        "type": "object",
+        "properties": {
+          "credential": {
+            "$ref": "#/components/schemas/JsonElement"
           }
         }
       },

@@ -44,8 +44,12 @@ services:
       # Development only: owner role, used to apply migrations and seed demo data at startup.
       ConnectionStrings__MigrationConnection: "Host=db;Port=5432;Database=${POSTGRES_DB:-maentl};Username=${POSTGRES_USER:-maentl};Password=${POSTGRES_PASSWORD}"
       Seed__DemoPassword: ${DEMO_USER_PASSWORD:-}
+      # Hashes of the audit log, kept apart from the database.
+      Audit__AnchorFile: /data/audit-anchors.jsonl
     ports:
       - "127.0.0.1:8080:8080"
+    volumes:
+      - anchors:/data
     read_only: true
     tmpfs:
       - /tmp
@@ -55,4 +59,5 @@ services:
       - no-new-privileges:true
 
 volumes:
+  anchors:
   pgdata:

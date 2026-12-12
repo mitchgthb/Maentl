@@ -7,6 +7,14 @@
 import * as zod from 'zod';
 
 
+export const VerifyAuditLogResponse = zod.object({
+  "valid": zod.boolean(),
+  "events": zod.int(),
+  "firstBroken": zod.int().nullable(),
+  "anchoredEvents": zod.int().nullable(),
+  "anchoredAt": zod.iso.datetime({"offset":true}).nullable()
+})
+
 export const listAuditEventsQueryEntityTypeMin = 0;
 export const listAuditEventsQueryEntityTypeMax = 100;
 

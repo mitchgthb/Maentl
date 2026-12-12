@@ -5,12 +5,14 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Alert, AlertDescription } from "@/components/ui/alert"
-import { Loader2, Shield } from "lucide-react"
+import { KeyRound, Loader2, Shield } from "lucide-react"
 import { useAuth } from "../context/AuthContext"
 import { constrain, rules } from "@/lib/inputRules"
+import { passkeysSupported } from "@/lib/passkeys"
 import {
   login,
   loginWithMfaCode,
+  loginWithPasskey,
   loginWithRecoveryCode,
   safeReturnUrl,
   type LoginStatus,
@@ -63,6 +65,18 @@ const LoginView: React.FC = () => {
     } finally {
       setPassword("")
       setCode("")
+      setBusy(false)
+    }
+  }
+
+  const withPasskey = async () => {
+    setBusy(true)
+    setError(null)
+    try {
+      await finish(await loginWithPasskey())
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Sign-in failed.")
+    } finally {
       setBusy(false)
     }
   }
@@ -129,6 +143,12 @@ const LoginView: React.FC = () => {
               {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               {step === "password" ? "Continue" : "Verify"}
             </Button>
+
+            {step === "password" && passkeysSupported() && (
+              <Button type="button" variant="outline" size="lg" className="w-full" disabled={busy} onClick={withPasskey}>
+                <KeyRound /> Sign in with a passkey
+              </Button>
+            )}
 
             {step === "code" && (
               <button type="button" className="w-full text-sm text-muted-foreground underline" onClick={() => setStep("recovery")}>

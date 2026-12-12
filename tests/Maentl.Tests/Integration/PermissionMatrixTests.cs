@@ -47,7 +47,7 @@ public sealed partial class PermissionMatrixTests(TestApp app) : IClassFixture<T
         ["splitSuggestion"] = Workers, ["rejectSuggestion"] = Workers,
         ["listMyTimeEntries"] = Workers, ["getTimeEntry"] = Workers, ["createTimeEntry"] = Workers,
         ["updateTimeEntry"] = Workers, ["confirmTimeEntry"] = Workers, ["deleteTimeEntry"] = Workers,
-        ["createEnrolmentCode"] = Workers, ["listMyDevices"] = Workers, ["setDossierStatus"] = Workers,
+        ["createEnrolmentCode"] = Workers, ["listMyDevices"] = Workers, ["revokeDevice"] = Workers, ["setDossierStatus"] = Workers,
         ["ingestActivities"] = Workers, ["getDeviceSession"] = Workers,
         ["/hubs/work"] = Workers, ["/hubs/work/negotiate"] = Workers,
 
@@ -62,13 +62,23 @@ public sealed partial class PermissionMatrixTests(TestApp app) : IClassFixture<T
         // Configuration
         ["listUsers"] = Admins, ["saveUser"] = Admins, ["deactivateUser"] = Admins, ["updateFirmSettings"] = Admins,
         ["listTeams"] = Admins, ["createTeam"] = Admins, ["updateTeam"] = Admins, ["deleteTeam"] = Admins,
-        ["listFirmDevices"] = Admins, ["listAuditEvents"] = Admins,
-        ["revokeDevice"] = Everyone, // own devices; every device of the firm for admins (DeviceTests)
+        ["listFirmDevices"] = Admins, ["revokeFirmDevice"] = Admins, ["listAuditEvents"] = Admins, ["verifyAuditLog"] = Admins,
+
+        // Your own sign-in
+        ["bffStepUp"] = Everyone, ["bffStepUpPasskeyOptions"] = Everyone, ["bffStepUpPasskey"] = Everyone,
+        ["bffPasskeys"] = Everyone, ["bffPasskeyOptions"] = Everyone, ["bffPasskeyAdd"] = Everyone, ["bffPasskeyRemove"] = Everyone,
     };
+
+    /// <summary>Need a second factor from the last five minutes on top (StepUpTests tries it on one of them).</summary>
+    private static readonly string[] StepUp =
+    [
+        "saveUser", "deactivateUser", "updateFirmSettings", "createTeam", "updateTeam", "deleteTeam", "revokeFirmDevice",
+        "bffPasskeyOptions", "bffPasskeyAdd", "bffPasskeyRemove",
+    ];
 
     /// <summary>Reachable without signing in.</summary>
     private static readonly string[] Public =
-        ["bffLogin", "bffLoginMfa", "bffLoginRecovery", "bffUser", "enrolDevice", "/connect/authorize", "/connect/token"];
+        ["bffLogin", "bffLoginMfa", "bffLoginRecovery", "bffPasskeyLoginOptions", "bffPasskeyLogin", "bffUser", "enrolDevice", "/connect/authorize", "/connect/token"];
 
     /// <summary>Reachable after the password, before MFA is set up.</summary>
     private static readonly string[] PasswordOnly = ["bffLogout", "bffMfaSetup", "bffMfaEnable"];
@@ -114,6 +124,20 @@ public sealed partial class PermissionMatrixTests(TestApp app) : IClassFixture<T
         Assert.Equal(
             Matrix.Keys.Concat(Public).Concat(PasswordOnly).Order(StringComparer.Ordinal),
             Endpoints().Select(e => e.Key).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task Exactly_these_endpoints_want_a_fresh_second_factor()
+    {
+        app.SkipIfUnavailable();
+        // Everything an admin or employee may do, tried again when their code is six minutes old.
+        var clients = new[] { (Admin, await app.SignInAsync(TestApp.AdamA)), (Partner, await app.SignInAsync(TestApp.PaulaA)) };
+        app.Clock.Ahead += TimeSpan.FromMinutes(6);
+        var asked = new SortedSet<string>(StringComparer.Ordinal);
+        foreach (var (role, client) in clients)
+            foreach (var endpoint in Endpoints().Where(e => Matrix.GetValueOrDefault(e.Key)?.Contains(role) == true))
+                if (await TryAsync(client, endpoint) == HttpStatusCode.Forbidden) asked.Add(endpoint.Key);
+        Assert.Equal(StepUp.Order(StringComparer.Ordinal), asked);
     }
 
     [Theory]

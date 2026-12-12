@@ -20,7 +20,8 @@ namespace BL.Devices
         Task<IReadOnlyList<DeviceResponse>> ListMineAsync();
         Task<IReadOnlyList<DeviceResponse>> ListFirmAsync();
         /// <summary>The caller's own device, or any device of the firm for who manages devices.</summary>
-        Task RevokeAsync(Guid id);
+        Task RevokeMineAsync(Guid id);
+        Task RevokeInFirmAsync(Guid id);
         Task<AuthenticatedDevice?> AuthenticateAsync(Guid tenantId, Guid deviceId, string secret);
         Task<bool> IsActiveAsync(Guid deviceId);
         Task<DeviceSessionResponse> GetSessionAsync(Guid deviceId);
@@ -96,10 +97,21 @@ namespace BL.Devices
 
         public Task<IReadOnlyList<DeviceResponse>> ListFirmAsync() => ToResponsesAsync(db.Devices);
 
-        public async Task RevokeAsync(Guid id)
+        public async Task RevokeMineAsync(Guid id)
         {
-            var device = await db.Devices.FirstOrDefaultAsync(d => d.Id == id) ?? throw DomainException.NotFound("Device");
-            if (device.UserId != CurrentUser.Id(tenant) && !await access.CanAsync(Enums.Permission.DevicesManage)) throw DomainException.NotFound("Device");
+            var me = CurrentUser.Id(tenant);
+            await RevokeAsync(await db.Devices.FirstOrDefaultAsync(d => d.Id == id && d.UserId == me));
+        }
+
+        public async Task RevokeInFirmAsync(Guid id)
+        {
+            await access.RequireAsync(Enums.Permission.DevicesManage);
+            await RevokeAsync(await db.Devices.FirstOrDefaultAsync(d => d.Id == id));
+        }
+
+        private async Task RevokeAsync(Device? device)
+        {
+            if (device is null) throw DomainException.NotFound("Device");
             if (device.RevokedAt is not null) return;
             device.RevokedAt = DateTime.UtcNow;
             device.RevokedBy = tenant.UserEmail;

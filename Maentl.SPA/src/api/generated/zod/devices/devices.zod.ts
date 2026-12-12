@@ -77,3 +77,9 @@ export const RevokeDeviceParams = zod.object({
 
 export const RevokeDeviceResponse = zod.unknown()
 
+export const RevokeFirmDeviceParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const RevokeFirmDeviceResponse = zod.unknown()
+

@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
+using Microsoft.EntityFrameworkCore.Metadata;
 
 namespace Maentl.SQL.Repository
 {
@@ -43,6 +44,7 @@ namespace Maentl.SQL.Repository
         public DbSet<Team> Teams => Set<Team>();
         public DbSet<TeamMember> TeamMembers => Set<TeamMember>();
         public DbSet<DeviceEnrolmentCode> DeviceEnrolmentCodes => Set<DeviceEnrolmentCode>();
+        public DbSet<UserSession> UserSessions => Set<UserSession>();
         public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
         /// <summary>
@@ -230,8 +232,32 @@ namespace Maentl.SQL.Repository
                     .OnDelete(DeleteBehavior.Cascade);
             });
 
+            // Passkeys, mapped as Identity's schema version 3 does. Done here and not with the version
+            // setting, which only a context inside the API sees: migrations and tests need the same model.
+            modelBuilder.Entity<IdentityUserPasskey<Guid>>(e =>
+            {
+                e.ToTable("AspNetUserPasskeys");
+                e.HasKey(p => p.CredentialId);
+                e.Property(p => p.CredentialId).HasMaxLength(1024);
+                e.OwnsOne(p => p.Data).ToJson();
+                e.HasOne<AppUser>().WithMany().HasForeignKey(p => p.UserId).OnDelete(DeleteBehavior.Cascade);
+            });
+
+            modelBuilder.Entity<UserSession>(e =>
+            {
+                e.HasIndex(s => s.ExpiresAt);
+                e.HasOne<AppUser>().WithMany()
+                    .HasForeignKey(s => new { s.TenantId, s.UserId })
+                    .HasPrincipalKey(u => new { u.TenantId, u.Id })
+                    .OnDelete(DeleteBehavior.Cascade);
+            });
+
             modelBuilder.Entity<AuditEvent>(e =>
             {
+                // Filled in by the audit_events_chain trigger; the defaults only tell EF Core to leave them out.
+                e.Property(a => a.Seq).HasDefaultValueSql("0").Metadata.SetBeforeSaveBehavior(PropertySaveBehavior.Ignore);
+                e.Property(a => a.Hash).HasDefaultValueSql("''").Metadata.SetBeforeSaveBehavior(PropertySaveBehavior.Ignore);
+                e.HasIndex(a => new { a.TenantId, a.Seq }).IsUnique();
                 e.Property(a => a.Before).HasColumnType("jsonb");
                 e.Property(a => a.After).HasColumnType("jsonb");
                 e.HasIndex(a => new { a.TenantId, a.At });

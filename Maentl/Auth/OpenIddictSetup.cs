@@ -166,12 +166,13 @@ namespace Maentl.Auth
             if (user is null || !await signIn.CanSignInAsync(user))
                 return Forbid(Errors.AccessDenied, "The user cannot sign in.");
 
-            var principal = await CreateTokenPrincipalAsync(signIn, user, request.GetScopes());
+            var principal = await CreateTokenPrincipalAsync(signIn, user, session.Principal.GetSessionId(), request.GetScopes());
             return Results.SignIn(principal, authenticationScheme: OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
         }
 
         // Code and refresh-token exchanges: re-check the user every time, so deactivation or a
-        // password change (new security stamp) stops refresh tokens from working.
+        // password change (new security stamp) stops refresh tokens from working. So does the end of the
+        // session they came from.
         private static async Task<IResult> TokenAsync(HttpContext http, UserManager<AppUser> users, SignInManager<AppUser> signIn)
         {
             var request = http.GetOpenIddictServerRequest() ?? throw new InvalidOperationException("Not an OpenID Connect request.");
@@ -183,12 +184,12 @@ namespace Maentl.Auth
             var result = await http.AuthenticateAsync(OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
             var user = result.Principal is null ? null : await users.FindByIdAsync(result.Principal.GetClaim(Claims.Subject) ?? "");
             if (user is null || !await signIn.CanSignInAsync(user)
-                || result.Principal!.GetClaim("AspNet.Identity.SecurityStamp") != await users.GetSecurityStampAsync(user))
+                || !await http.RequestServices.GetRequiredService<SessionGuard>().IsCurrentAsync(result.Principal!))
             {
                 return Forbid(Errors.InvalidGrant, "The token is no longer valid.");
             }
 
-            var principal = await CreateTokenPrincipalAsync(signIn, user, result.Principal!.GetScopes());
+            var principal = await CreateTokenPrincipalAsync(signIn, user, result.Principal!.GetSessionId(), result.Principal!.GetScopes());
             return Results.SignIn(principal, authenticationScheme: OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
         }
 
@@ -221,20 +222,21 @@ namespace Maentl.Auth
         }
 
         private static async Task<ClaimsPrincipal> CreateTokenPrincipalAsync(
-            SignInManager<AppUser> signIn, AppUser user, ImmutableArray<string> requestedScopes)
+            SignInManager<AppUser> signIn, AppUser user, Guid? sessionId, ImmutableArray<string> requestedScopes)
         {
             var principal = await signIn.CreateUserPrincipalAsync(user);
             var identity = (ClaimsIdentity)principal.Identity!;
 
             // Tokens are only issued after a password + MFA sign-in.
             identity.SetClaim(AppClaims.AuthMethod, AppClaims.Mfa);
+            identity.SetClaim(AppClaims.SessionId, (sessionId ?? throw new InvalidOperationException("No session.")).ToString());
             identity.SetClaim(AppClaims.SessionHash, SessionGuard.Hash(user.SecurityStamp!));
             identity.SetScopes(requestedScopes.Intersect([ApiScope, Scopes.OfflineAccess]));
             identity.SetDestinations(claim => claim.Type switch
             {
                 "AspNet.Identity.SecurityStamp" => [], // kept inside the refresh token only
                 Claims.Subject or Claims.Name or Claims.Email
-                    or AppClaims.TenantId or AppClaims.DisplayName or AppClaims.AuthMethod or AppClaims.SessionHash => [Destinations.AccessToken],
+                    or AppClaims.TenantId or AppClaims.DisplayName or AppClaims.AuthMethod or AppClaims.SessionId or AppClaims.SessionHash => [Destinations.AccessToken],
                 _ => [],
             });
             return principal;

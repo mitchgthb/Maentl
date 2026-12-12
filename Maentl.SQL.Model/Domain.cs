@@ -182,6 +182,25 @@ namespace Maentl.SQL.Model
         public DateTime ExpiresAt { get; set; }
     }
 
+    /// <summary>
+    /// A browser session that is open. The cookie names this row and counts only while it exists, so
+    /// signing out ends the session itself, also for a copy of the cookie. Not row-level secured: it is
+    /// looked up to find out who is asking. It holds only ids and times.
+    /// </summary>
+    public class UserSession
+    {
+        public Guid Id { get; set; }
+
+        public Guid TenantId { get; set; }
+
+        public Guid UserId { get; set; }
+
+        public DateTime CreatedAt { get; set; }
+
+        /// <summary>The end at the latest, however active the session is.</summary>
+        public DateTime ExpiresAt { get; set; }
+    }
+
     /// <summary>A proposed time entry built from activities, shown with confidence and the reason.</summary>
     public class Suggestion : TenantEntityBase<Guid>
     {
@@ -286,6 +305,17 @@ namespace Maentl.SQL.Model
 
         public Guid TenantId { get; set; }
 
+        /// <summary>1, 2, 3 … within the firm, without gaps. Set by the database.</summary>
+        public long Seq { get; private set; }
+
+        /// <summary>
+        /// SHA-256 over this row and the hash of the row before it, set by the database. Changing or
+        /// removing a row breaks every hash after it (see BL.Audit).
+        /// </summary>
+        [MaxLength(64)]
+        public string Hash { get; private set; } = string.Empty;
+
+        /// <summary>The database's own clock when the row was written; a value sent by the API is replaced.</summary>
         public DateTime At { get; set; } = DateTime.UtcNow;
 
         public Guid? ActorUserId { get; set; }

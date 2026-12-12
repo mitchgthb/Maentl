@@ -21,6 +21,7 @@ import type {
 
 import type {
   AuditEventResponse,
+  AuditVerificationResponse,
   ListAuditEventsParams
 } from '../../model';
 
@@ -45,6 +46,111 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export type verifyAuditLogResponse200 = {
+  data: AuditVerificationResponse
+  status: 200
+}
+
+export type verifyAuditLogResponseSuccess = (verifyAuditLogResponse200) & {
+  headers: Headers;
+};
+;
+
+export type verifyAuditLogResponse = (verifyAuditLogResponseSuccess)
+
+export const getVerifyAuditLogUrl = () => {
+
+
+
+
+  return `/api/audit/verification`
+}
+
+export const verifyAuditLog = async ( options?: Parameters<typeof apiFetch>[1]): Promise<verifyAuditLogResponse> => {
+
+  return apiFetch<verifyAuditLogResponse>(getVerifyAuditLogUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getVerifyAuditLogQueryKey = () => {
+    return [
+    `/api/audit/verification`
+    ] as const;
+    }
+
+
+export const getVerifyAuditLogQueryOptions = <TData = Awaited<ReturnType<typeof verifyAuditLog>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof verifyAuditLog>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getVerifyAuditLogQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof verifyAuditLog>>> = ({ signal }) => verifyAuditLog({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof verifyAuditLog>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type VerifyAuditLogQueryResult = NonNullable<Awaited<ReturnType<typeof verifyAuditLog>>>
+export type VerifyAuditLogQueryError = unknown
+
+
+export function useVerifyAuditLog<TData = Awaited<ReturnType<typeof verifyAuditLog>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof verifyAuditLog>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof verifyAuditLog>>,
+          TError,
+          Awaited<ReturnType<typeof verifyAuditLog>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useVerifyAuditLog<TData = Awaited<ReturnType<typeof verifyAuditLog>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof verifyAuditLog>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof verifyAuditLog>>,
+          TError,
+          Awaited<ReturnType<typeof verifyAuditLog>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useVerifyAuditLog<TData = Awaited<ReturnType<typeof verifyAuditLog>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof verifyAuditLog>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useVerifyAuditLog<TData = Awaited<ReturnType<typeof verifyAuditLog>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof verifyAuditLog>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getVerifyAuditLogQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
 
 export type listAuditEventsResponse200 = {
   data: AuditEventResponse[]

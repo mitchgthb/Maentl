@@ -8,6 +8,7 @@ import {
   useListFirmDevices,
   useListMyDevices,
   useRevokeDevice,
+  useRevokeFirmDevice,
 } from "@/api/generated/endpoints/devices/devices"
 import {
   getGetFirmSettingsQueryKey,
@@ -258,19 +259,17 @@ const DevicesView: React.FC = () => {
   const mine = useListMyDevices({ query: { enabled: works } })
   const firm = useListFirmDevices({ query: { enabled: managesDevices } })
   const createCode = useCreateEnrolmentCode()
-  const revoke = useRevokeDevice({
-    mutation: {
-      onSuccess: async () => {
-        await queryClient.invalidateQueries({ queryKey: getListMyDevicesQueryKey() })
-        await queryClient.invalidateQueries({ queryKey: getListFirmDevicesQueryKey() })
-      },
-    },
-  })
+  const onSuccess = async () => {
+    await queryClient.invalidateQueries({ queryKey: getListMyDevicesQueryKey() })
+    await queryClient.invalidateQueries({ queryKey: getListFirmDevicesQueryKey() })
+  }
+  const revoke = useRevokeDevice({ mutation: { onSuccess } })
+  const revokeInFirm = useRevokeFirmDevice({ mutation: { onSuccess } }) // asks for a fresh code first
 
   const pair = async () => setCode((await createCode.mutateAsync()).data)
-  const confirmRevoke = (d: DeviceResponse) => {
+  const confirmRevoke = (d: DeviceResponse, by: typeof revoke | typeof revokeInFirm) => {
     if (window.confirm(`Revoke "${d.name}"? It stops sending activity at once and must be paired again.`)) {
-      revoke.mutate({ id: d.id })
+      by.mutate({ id: d.id })
     }
   }
 
@@ -286,20 +285,20 @@ const DevicesView: React.FC = () => {
 
       {code && <PairingCode code={code} onClose={() => setCode(null)} />}
       <ErrorText>
-        {createCode.error ? errorMessage(createCode.error) : revoke.error ? errorMessage(revoke.error) : mine.error ? errorMessage(mine.error) : null}
+        {createCode.error ? errorMessage(createCode.error) : revoke.error ? errorMessage(revoke.error) : revokeInFirm.error ? errorMessage(revokeInFirm.error) : mine.error ? errorMessage(mine.error) : null}
       </ErrorText>
 
       {works && (
         <>
           <h2 className="mb-2 mt-4 text-lg font-semibold">My devices</h2>
-          <DeviceTable devices={mine.data?.data ?? []} onRevoke={confirmRevoke} busy={revoke.isPending} />
+          <DeviceTable devices={mine.data?.data ?? []} onRevoke={(d) => confirmRevoke(d, revoke)} busy={revoke.isPending} />
         </>
       )}
 
       {managesDevices && (
         <>
           <h2 className="mb-2 mt-8 text-lg font-semibold">All devices in the firm</h2>
-          <DeviceTable devices={firm.data?.data ?? []} showOwner onRevoke={confirmRevoke} busy={revoke.isPending} />
+          <DeviceTable devices={firm.data?.data ?? []} showOwner onRevoke={(d) => confirmRevoke(d, revokeInFirm)} busy={revokeInFirm.isPending} />
         </>
       )}
 

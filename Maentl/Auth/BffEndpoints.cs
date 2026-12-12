@@ -1,6 +1,8 @@
 using System.Security.Claims;
 using System.Text.Encodings.Web;
+using Maentl.Hubs;
 using Maentl.SQL.Model;
+using Maentl.SQL.Repository;
 using Microsoft.AspNetCore.Identity;
 
 namespace Maentl.Auth
@@ -15,12 +17,12 @@ namespace Maentl.Auth
         public sealed record CodeRequest(string Code);
         public sealed record LoginResponse(string Status);
         public sealed record SessionUser(
-            Guid Id, string Name, string Email, string[] Roles, string[] Permissions, Guid? TenantId, bool Mfa, bool MfaEnrolled);
+            Guid Id, string Name, string Email, string[] Roles, string[] Permissions, Guid? TenantId, bool Mfa, bool MfaEnrolled, bool HasPasskey);
         public sealed record MfaSetupResponse(string SharedKey, string AuthenticatorUri);
         public sealed record MfaEnabledResponse(string[] RecoveryCodes);
 
         // Same answer for every failure, so the response does not reveal whether an account exists or is locked.
-        private static IResult SignInFailed() => Results.Problem(
+        internal static IResult SignInFailed() => Results.Problem(
             title: "Sign-in failed. Check your details or try again later.",
             statusCode: StatusCodes.Status401Unauthorized);
 
@@ -39,7 +41,25 @@ namespace Maentl.Auth
             var mfa = bff.MapGroup("/mfa").RequireAuthorization(Policies.Session).RequireRateLimiting(RateLimits.Auth);
             mfa.MapGet("/setup", MfaSetupAsync).WithName("bffMfaSetup");
             mfa.MapPost("/enable", MfaEnableAsync).WithName("bffMfaEnable");
+
+            bff.MapPasskeyEndpoints();
         }
+
+        internal static Claim MfaClaim() => new(AppClaims.AuthMethod, AppClaims.Mfa);
+
+        // The Identity tables are not tenant-owned rows, so the automatic audit log does not see them.
+        internal static AuditEvent Audit(HttpContext http, AppUser user, string action, string entityType, string? before, string? after) => new()
+        {
+            TenantId = user.TenantId,
+            ActorUserId = user.Id,
+            ActorEmail = user.Email,
+            IpAddress = http.Connection.RemoteIpAddress?.ToString(),
+            Action = action,
+            EntityType = entityType,
+            EntityId = user.Id.ToString(),
+            Before = before,
+            After = after,
+        };
 
         private static async Task<IResult> LoginAsync(LoginRequest body, UserManager<AppUser> users, SignInManager<AppUser> signIn)
         {
@@ -85,11 +105,18 @@ namespace Maentl.Auth
                 current.Permissions.Order().Select(p => p.ToString()).ToArray(), // what the web app shows; the API checks again
                 http.User.GetTenantId(),
                 Mfa: http.User.HasMfa(),
-                MfaEnrolled: user.TwoFactorEnabled));
+                MfaEnrolled: user.TwoFactorEnabled,
+                HasPasskey: (await users.GetPasskeysAsync(user)).Count > 0));
         }
 
-        private static async Task<IResult> LogoutAsync(SignInManager<AppUser> signIn)
+        // Closes the session itself, not only this browser's cookie: a copy of it stops working too.
+        private static async Task<IResult> LogoutAsync(HttpContext http, SignInManager<AppUser> signIn, SessionGuard guard, LiveSessions live)
         {
+            if (http.User.GetSessionId() is { } session)
+            {
+                await guard.CloseAsync(session);
+                live.EndSession(session);
+            }
             await signIn.SignOutAsync();
             return Results.NoContent();
         }
@@ -118,7 +145,7 @@ namespace Maentl.Auth
         }
 
         private static async Task<IResult> MfaEnableAsync(
-            CodeRequest body, HttpContext http, UserManager<AppUser> users, SignInManager<AppUser> signIn)
+            CodeRequest body, HttpContext http, UserManager<AppUser> users, SignInManager<AppUser> signIn, MaentlDbContext db)
         {
             var user = await users.GetUserAsync(http.User);
             if (user is null) return Results.Unauthorized();
@@ -131,11 +158,12 @@ namespace Maentl.Auth
                 return Results.Problem(title: "The code is not valid. Check the time on your phone and try again.",
                     statusCode: StatusCodes.Status400BadRequest);
 
+            db.AuditEvents.Add(Audit(http, user, "Updated", "User", "{\"TwoFactorEnabled\":false}", "{\"TwoFactorEnabled\":true}"));
             await users.SetTwoFactorEnabledAsync(user, true);
             var codes = await users.GenerateNewTwoFactorRecoveryCodesAsync(user, 10);
 
             // New session that counts as MFA (also rotates the cookie after the privilege change).
-            await signIn.SignInWithClaimsAsync(user, isPersistent: false, [new Claim(AppClaims.AuthMethod, AppClaims.Mfa)]);
+            await signIn.SignInWithClaimsAsync(user, isPersistent: false, [MfaClaim()]);
             return Results.Ok(new MfaEnabledResponse(codes?.ToArray() ?? []));
         }
 
@@ -146,7 +174,7 @@ namespace Maentl.Auth
         private const int MaxCodeLength = 32;
 
         // Authenticator codes: digits only, spaces and dashes the user typed are dropped.
-        private static string Clean(string? code) =>
+        internal static string Clean(string? code) =>
             code is null || code.Length > MaxCodeLength ? string.Empty : code.Replace(" ", string.Empty).Replace("-", string.Empty);
 
         // Recovery codes are stored as "XXXXX-XXXXX": keep the dash, accept lowercase, spaces or a missing dash.

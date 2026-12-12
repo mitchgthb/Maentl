@@ -31,4 +31,7 @@ ALTER DEFAULT PRIVILEGES FOR ROLE :"owner" IN SCHEMA public
 -- And those that already exist.
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO maentl_app;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO maentl_app;
+-- The audit log: add and read only (the migration SessionsPasskeysAuditChain does the same).
+SELECT 'REVOKE ALL ON "AuditEvents" FROM maentl_app; GRANT SELECT, INSERT ON "AuditEvents" TO maentl_app;'
+WHERE to_regclass('public."AuditEvents"') IS NOT NULL \gexec
 SQL

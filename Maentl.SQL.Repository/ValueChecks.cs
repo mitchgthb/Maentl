@@ -128,7 +128,14 @@ namespace Maentl.SQL.Repository
 
             Table<DeviceEnrolmentCode>(("CodeHash", Like("CodeHash", Sha256)));
             Table<Team>(("Name", Name("Name")));
-            Table<AuditEvent>(("Action", "\"Action\" IN ('Created', 'Updated', 'Deleted')"));
+            Table<UserSession>(("ExpiresAt", "\"ExpiresAt\" > \"CreatedAt\" AND \"ExpiresAt\" <= \"CreatedAt\" + INTERVAL '12 hours 1 minute'"));
+            Table<Microsoft.AspNetCore.Identity.IdentityUserPasskey<Guid>>(
+                ("CredentialId", "octet_length(\"CredentialId\") BETWEEN 1 AND 1023"),
+                ("Name", "char_length(\"Data\" ->> 'Name') BETWEEN 1 AND 100"));
+            Table<AuditEvent>(
+                ("Action", "\"Action\" IN ('Created', 'Updated', 'Deleted')"),
+                ("Seq", "\"Seq\" >= 1"),
+                ("Hash", Like("Hash", Sha256)));
         }
     }
 }

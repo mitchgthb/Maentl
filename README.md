@@ -49,8 +49,18 @@ dotnet run --project Maentl
 
 - **Sign-in**: ASP.NET Core Identity (PBKDF2 password hashing, lockout after 5 failures, rate limits)
   with mandatory TOTP MFA. A password-only session can only reach the MFA setup endpoints.
+  On the **Security** page people can add passkeys (WebAuthn, built into ASP.NET Core Identity) and then
+  sign in without password or code. Passkeys work only on the configured site and always with the
+  device's own check (fingerprint, face or PIN). The authenticator app stays on as the way back in.
+- **Step-up**: changing users, teams or firm settings, revoking a colleague's device and adding or
+  removing a passkey need a second factor from the last 5 minutes (`[RequireStepUp]`,
+  `Maentl/Auth/StepUp.cs`). Signing in counts. Otherwise the API answers 403 with code
+  `step_up_required`, and the web app asks for a code or passkey and sends the request again. The time is in
+  the cookie, so a copy of the cookie taken earlier does not get it. Your own device you revoke at once.
 - **Web session**: one `__Host-maentl` cookie, HttpOnly, Secure, SameSite=Strict, 30 min idle,
   12 h absolute. No tokens in the browser. State-changing requests must send `X-CSRF: 1`.
+  Each session is a row in `UserSessions`; signing out deletes it, which also ends a copied cookie,
+  tokens that came from the session and its live connections.
 - **Desktop app / extension**: paired with a one-time code (see Devices below). Each device has its
   own secret, stored only as a hash, and exchanges it for 15-minute access tokens that can only send
   activity. Revoking a device or deactivating its user stops it at its next request.
@@ -84,7 +94,12 @@ dotnet run --project Maentl
   and people nobody leads. A manager without a team sees nobody's time.
 - **Integrity**: amounts are always worked out on the server. Confirmed time cannot be changed or
   deleted, and `AuditEvents` is append-only. Both rules are enforced by database triggers, not only by
-  the API.
+  the API. The API's database role may only read and add audit events, in the name of the signed-in user.
+- **Audit chain**: the database numbers each audit event per firm and stores a SHA-256 over the event and
+  the hash before it, so a changed or removed event breaks the chain. Once a day `AuditAnchorWorker`
+  checks every firm and writes the last number and hash to a file outside the database
+  (`Audit:AnchorFile`); a log that was shortened or rewritten as a whole no longer fits it. A broken log
+  is logged as critical. Firm admins can check their own log: `GET /api/audit/verification`.
 - **Input at the door**: every field accepts only its expected shape, enforced on the API's request
   types and query parameters (`DTO/Validation.cs`). Examples: a tax year is 2000–2100, a KvK number
   is 8 digits, money has at most 2 decimals, enum values travel as names only, and date ranges are in
@@ -330,5 +345,10 @@ dotnet ef migrations add <Name> --project Maentl.SQL.Repository --startup-projec
 New tenant tables: implement `ITenantOwned` (inherit `TenantEntityBase`) and add the table name to
 `MaentlDbContext.TenantTables` plus a row-level security policy in the migration.
 A table with someone's personal data also goes in `PersonalTables`, with an `owner_only` policy.
+
+Outside Development the API also needs `Passkeys:ServerDomain` (host name of the web app) and
+`Audit:AnchorFile` (on storage that only allows adding, not managed by whoever manages the database); it
+does not start without them. After wiping a local database, delete the anchor file too
+(`docker compose down -v` does both), or the check reports the new log as changed.
 
 In Development the API applies migrations on startup. Other environments run them as a separate deployment step.
