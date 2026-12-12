@@ -34,7 +34,10 @@ public sealed class TestApp : IAsyncLifetime
 
     public const string AliceA = "alice@a.test";      // consultant, firm A, MFA on
     public const string BobA = "bob@a.test";          // manager, firm A, MFA on
-    public const string CarolB = "carol@b.test";      // admin, firm B, MFA on
+    public const string SamA = "sam@a.test";          // assistant, firm A, MFA on
+    public const string PaulaA = "paula@a.test";      // partner, firm A, MFA on
+    public const string AdamA = "adam@a.test";        // admin only, firm A, MFA on
+    public const string CarolB = "carol@b.test";      // partner and admin, firm B, MFA on
     public const string DaveA = "dave@a.test";        // consultant, firm A, no MFA yet
     public const string LockA = "lock@a.test";        // for the lockout test
     public const string RecoverA = "recover@a.test";  // consultant, firm A, MFA on, for the recovery-code test
@@ -126,7 +129,10 @@ public sealed class TestApp : IAsyncLifetime
         var users = scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
         await CreateUserAsync(users, AliceA, UserRole.Consultant, FirmA, mfa: true);
         await CreateUserAsync(users, BobA, UserRole.Manager, FirmA, mfa: true);
-        await CreateUserAsync(users, CarolB, UserRole.Admin, FirmB, mfa: true);
+        await CreateUserAsync(users, SamA, UserRole.Assistant, FirmA, mfa: true);
+        await CreateUserAsync(users, PaulaA, UserRole.Partner, FirmA, mfa: true);
+        await CreateUserAsync(users, AdamA, UserRole.Admin, FirmA, mfa: true);
+        await CreateUserAsync(users, CarolB, [UserRole.Partner, UserRole.Admin], FirmB, mfa: true);
         await CreateUserAsync(users, DaveA, UserRole.Consultant, FirmA, mfa: false);
         await CreateUserAsync(users, LockA, UserRole.Consultant, FirmA, mfa: false);
         await CreateUserAsync(users, RecoverA, UserRole.Consultant, FirmA, mfa: true);
@@ -134,9 +140,12 @@ public sealed class TestApp : IAsyncLifetime
         Available = true;
     }
 
-    private static async Task CreateUserAsync(UserManager<AppUser> users, string email, UserRole role, Guid tenant, bool mfa)
+    private static Task CreateUserAsync(UserManager<AppUser> users, string email, UserRole role, Guid tenant, bool mfa) =>
+        CreateUserAsync(users, email, [role], tenant, mfa);
+
+    private static async Task CreateUserAsync(UserManager<AppUser> users, string email, List<UserRole> roles, Guid tenant, bool mfa)
     {
-        var user = new AppUser { UserName = email, Email = email, EmailConfirmed = true, DisplayName = email, Role = role, TenantId = tenant };
+        var user = new AppUser { UserName = email, Email = email, EmailConfirmed = true, DisplayName = email, Roles = roles, TenantId = tenant };
         var result = await users.CreateAsync(user, Password);
         Assert.True(result.Succeeded, string.Join("; ", result.Errors.Select(e => e.Description)));
         if (mfa)

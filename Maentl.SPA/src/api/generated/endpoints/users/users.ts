@@ -24,6 +24,7 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  ColleagueResponse,
   UserRequest,
   UserResponse
 } from '../../model';
@@ -69,6 +70,111 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export type listColleaguesResponse200 = {
+  data: ColleagueResponse[]
+  status: 200
+}
+
+export type listColleaguesResponseSuccess = (listColleaguesResponse200) & {
+  headers: Headers;
+};
+;
+
+export type listColleaguesResponse = (listColleaguesResponseSuccess)
+
+export const getListColleaguesUrl = () => {
+
+
+
+
+  return `/api/users/colleagues`
+}
+
+export const listColleagues = async ( options?: Parameters<typeof apiFetch>[1]): Promise<listColleaguesResponse> => {
+
+  return apiFetch<listColleaguesResponse>(getListColleaguesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListColleaguesQueryKey = () => {
+    return [
+    `/api/users/colleagues`
+    ] as const;
+    }
+
+
+export const getListColleaguesQueryOptions = <TData = Awaited<ReturnType<typeof listColleagues>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listColleagues>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListColleaguesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listColleagues>>> = ({ signal }) => listColleagues({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listColleagues>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListColleaguesQueryResult = NonNullable<Awaited<ReturnType<typeof listColleagues>>>
+export type ListColleaguesQueryError = unknown
+
+
+export function useListColleagues<TData = Awaited<ReturnType<typeof listColleagues>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listColleagues>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listColleagues>>,
+          TError,
+          Awaited<ReturnType<typeof listColleagues>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListColleagues<TData = Awaited<ReturnType<typeof listColleagues>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listColleagues>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listColleagues>>,
+          TError,
+          Awaited<ReturnType<typeof listColleagues>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListColleagues<TData = Awaited<ReturnType<typeof listColleagues>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listColleagues>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListColleagues<TData = Awaited<ReturnType<typeof listColleagues>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listColleagues>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListColleaguesQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
 
 export type listUsersResponse200 = {
   data: UserResponse[]

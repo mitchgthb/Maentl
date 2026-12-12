@@ -146,8 +146,9 @@ namespace Maentl.SQL.Repository.Migrations
                     b.Property<bool>("PhoneNumberConfirmed")
                         .HasColumnType("boolean");
 
-                    b.Property<int>("Role")
-                        .HasColumnType("integer");
+                    b.PrimitiveCollection<int[]>("Roles")
+                        .IsRequired()
+                        .HasColumnType("integer[]");
 
                     b.Property<string>("SecurityStamp")
                         .HasColumnType("text");
@@ -173,7 +174,10 @@ namespace Maentl.SQL.Repository.Migrations
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("AspNetUsers", (string)null);
+                    b.ToTable("AspNetUsers", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_AspNetUsers_Roles", "cardinality(\"Roles\") BETWEEN 1 AND 5");
+                        });
                 });
 
             modelBuilder.Entity("Maentl.SQL.Model.AttributionMemory", b =>

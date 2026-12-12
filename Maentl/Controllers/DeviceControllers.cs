@@ -23,6 +23,7 @@ namespace Maentl.WebApi.Controllers
     {
         /// <summary>A one-time code (valid 10 minutes) to type into the desktop app or extension.</summary>
         [HttpPost("enrolment-codes", Name = "createEnrolmentCode")]
+        [RequirePermission(Permission.OwnWork)]
         public async Task<ActionResult<EnrolmentCodeResponse>> CreateCode() => Ok(await devices.CreateEnrolmentCodeAsync());
 
         /// <summary>Called by the device itself with the code; returns its credential once.</summary>
@@ -32,16 +33,18 @@ namespace Maentl.WebApi.Controllers
         public async Task<ActionResult<DeviceEnrolResponse>> Enrol(DeviceEnrolRequest request) => Ok(await devices.EnrolAsync(request));
 
         [HttpGet(Name = "listMyDevices")]
+        [RequirePermission(Permission.OwnWork)]
         public async Task<ActionResult<IReadOnlyList<DeviceResponse>>> ListMine() => Ok(await devices.ListMineAsync());
 
         [HttpGet("firm", Name = "listFirmDevices")]
-        [Authorize(Policy = Policies.FirmAdmin)]
+        [RequirePermission(Permission.DevicesManage)]
         public async Task<ActionResult<IReadOnlyList<DeviceResponse>>> ListFirm() => Ok(await devices.ListFirmAsync());
 
         [HttpPost("{id:guid}/revoke", Name = "revokeDevice")]
+        [RequirePermission(Permission.OwnWork, Permission.DevicesManage)]
         public async Task<IActionResult> Revoke(Guid id)
         {
-            await devices.RevokeAsync(id, asFirmAdmin: User.IsInRole(nameof(UserRole.Admin)));
+            await devices.RevokeAsync(id);
             return NoContent();
         }
     }

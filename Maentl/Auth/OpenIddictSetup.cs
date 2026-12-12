@@ -212,7 +212,6 @@ namespace Maentl.Auth
             identity.SetClaim(Claims.Subject, match.User.Id.ToString())
                     .SetClaim(Claims.Email, match.User.Email)
                     .SetClaim(Claims.Name, match.User.DisplayName)
-                    .SetClaim(Claims.Role, match.User.Role.ToString())
                     .SetClaim(AppClaims.TenantId, tenantId.ToString())
                     .SetClaim(AppClaims.DeviceId, match.Device.Id.ToString())
                     .SetClaim(AppClaims.DeviceKind, match.Device.Kind.ToString());
@@ -233,7 +232,7 @@ namespace Maentl.Auth
             identity.SetDestinations(claim => claim.Type switch
             {
                 "AspNet.Identity.SecurityStamp" => [], // kept inside the refresh token only
-                Claims.Subject or Claims.Name or Claims.Email or Claims.Role
+                Claims.Subject or Claims.Name or Claims.Email
                     or AppClaims.TenantId or AppClaims.DisplayName or AppClaims.AuthMethod => [Destinations.AccessToken],
                 _ => [],
             });

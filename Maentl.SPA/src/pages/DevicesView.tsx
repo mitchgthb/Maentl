@@ -24,7 +24,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useAuth } from "@/context/AuthContext"
 import { errorMessage } from "@/lib/forms"
 import { constrain, rules } from "@/lib/inputRules"
-import { isAdmin } from "@/lib/roles"
+import { can } from "@/lib/roles"
 
 const formatTime = (value: string | null) =>
   value ? new Intl.DateTimeFormat("nl-NL", { dateStyle: "short", timeStyle: "short" }).format(new Date(value)) : "—"
@@ -249,12 +249,14 @@ const RetentionCard: React.FC<{ admin: boolean }> = ({ admin }) => {
  */
 const DevicesView: React.FC = () => {
   const { user } = useAuth()
-  const admin = isAdmin(user)
+  const works = can(user, "OwnWork") // who only configures has no devices of their own
+  const managesDevices = can(user, "DevicesManage")
+  const managesSettings = can(user, "SettingsManage")
   const queryClient = useQueryClient()
   const [code, setCode] = useState<EnrolmentCodeResponse | null>(null)
 
-  const mine = useListMyDevices()
-  const firm = useListFirmDevices({ query: { enabled: admin } })
+  const mine = useListMyDevices({ query: { enabled: works } })
+  const firm = useListFirmDevices({ query: { enabled: managesDevices } })
   const createCode = useCreateEnrolmentCode()
   const revoke = useRevokeDevice({
     mutation: {
@@ -275,9 +277,11 @@ const DevicesView: React.FC = () => {
   return (
     <div>
       <PageHeader title="Devices" description="The desktop app and browser extension that capture your work.">
-        <Button onClick={pair} disabled={createCode.isPending}>
-          <Plus /> Pair a device
-        </Button>
+        {works && (
+          <Button onClick={pair} disabled={createCode.isPending}>
+            <Plus /> Pair a device
+          </Button>
+        )}
       </PageHeader>
 
       {code && <PairingCode code={code} onClose={() => setCode(null)} />}
@@ -285,18 +289,22 @@ const DevicesView: React.FC = () => {
         {createCode.error ? errorMessage(createCode.error) : revoke.error ? errorMessage(revoke.error) : mine.error ? errorMessage(mine.error) : null}
       </ErrorText>
 
-      <h2 className="mb-2 mt-4 text-lg font-semibold">My devices</h2>
-      <DeviceTable devices={mine.data?.data ?? []} onRevoke={confirmRevoke} busy={revoke.isPending} />
+      {works && (
+        <>
+          <h2 className="mb-2 mt-4 text-lg font-semibold">My devices</h2>
+          <DeviceTable devices={mine.data?.data ?? []} onRevoke={confirmRevoke} busy={revoke.isPending} />
+        </>
+      )}
 
-      {admin && (
+      {managesDevices && (
         <>
           <h2 className="mb-2 mt-8 text-lg font-semibold">All devices in the firm</h2>
           <DeviceTable devices={firm.data?.data ?? []} showOwner onRevoke={confirmRevoke} busy={revoke.isPending} />
         </>
       )}
 
-      <SitesCard admin={admin} />
-      <RetentionCard admin={admin} />
+      <SitesCard admin={managesSettings} />
+      <RetentionCard admin={managesSettings} />
     </div>
   )
 }

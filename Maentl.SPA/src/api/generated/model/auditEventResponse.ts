@@ -19,4 +19,5 @@ export interface AuditEventResponse {
   after: string | null;
   /** @nullable */
   ipAddress: string | null;
+  detailsHidden: boolean;
 }

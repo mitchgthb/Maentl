@@ -370,13 +370,20 @@ namespace DTO
         [Required, StringLength(100, MinimumLength = 1), RegularExpression(TextPatterns.Line), NoHiddenCharacters]
         public required string DisplayName { get; init; }
 
-        public UserRole Role { get; init; }
+        /// <summary>One or more; a person has the permissions of all their roles together.</summary>
+        [Required, MinLength(1), MaxLength(5)]
+        public required List<UserRole> Roles { get; init; }
     }
 
-    public sealed record UserResponse(Guid Id, string Email, string DisplayName, UserRole Role, bool IsActive, bool MfaEnabled);
+    public sealed record UserResponse(Guid Id, string Email, string DisplayName, IReadOnlyList<UserRole> Roles, bool IsActive, bool MfaEnabled);
+
+    /// <summary>A colleague's name, for pickers and lists. No address, roles or account details.</summary>
+    public sealed record ColleagueResponse(Guid Id, string DisplayName, bool IsActive);
 
     // ---------- Audit ----------
 
+    /// <param name="DetailsHidden">The row is about someone's time and the reader may not see time: Before and After are left out.</param>
     public sealed record AuditEventResponse(
-        long Id, DateTime At, string? ActorEmail, string Action, string EntityType, string EntityId, string? Before, string? After, string? IpAddress);
+        long Id, DateTime At, string? ActorEmail, string Action, string EntityType, string EntityId, string? Before, string? After, string? IpAddress,
+        bool DetailsHidden);
 }

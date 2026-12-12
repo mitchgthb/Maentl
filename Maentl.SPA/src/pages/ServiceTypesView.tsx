@@ -18,7 +18,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useAuth } from "@/context/AuthContext"
 import { errorMessage, formatMinutes, formatMoney, payloadResolver, toNumberOrNull } from "@/lib/forms"
 import { constrain, rules } from "@/lib/inputRules"
-import { isManager } from "@/lib/roles"
+import { can } from "@/lib/roles"
 
 interface ServiceTypeForm {
   name: string
@@ -120,15 +120,15 @@ const ServiceTypeEditor: React.FC<{ serviceType?: ServiceTypeResponse; onDone: (
 
 const ServiceTypesView: React.FC = () => {
   const { user } = useAuth()
-  const manager = isManager(user)
+  const canEdit = can(user, "ServicesEdit")
   const [editing, setEditing] = useState<ServiceTypeResponse | "new" | null>(null)
-  const list = useListServiceTypes({ includeInactive: manager })
+  const list = useListServiceTypes({ includeInactive: canEdit })
   const rows = list.data?.data ?? []
 
   return (
     <div>
       <PageHeader title="Services" description="The firm's services with standard time and price.">
-        {manager && (
+        {canEdit && (
           <Button onClick={() => setEditing("new")}>
             <Plus /> New service
           </Button>
@@ -152,7 +152,7 @@ const ServiceTypesView: React.FC = () => {
             <TableHead>Standard time</TableHead>
             <TableHead>Hourly rate</TableHead>
             <TableHead>Fixed fee</TableHead>
-            {manager && <TableHead />}
+            {canEdit && <TableHead />}
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -171,7 +171,7 @@ const ServiceTypesView: React.FC = () => {
               <TableCell>{formatMinutes(s.standardMinutes)}</TableCell>
               <TableCell>{formatMoney(s.hourlyRate)}</TableCell>
               <TableCell>{formatMoney(s.fixedFee)}</TableCell>
-              {manager && (
+              {canEdit && (
                 <TableCell className="text-right">
                   <Button variant="ghost" size="sm" onClick={() => setEditing(s)}>
                     Edit

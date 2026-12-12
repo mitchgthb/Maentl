@@ -100,7 +100,7 @@ public sealed class DomainTests(TestApp app) : IClassFixture<TestApp>
         var bob = await app.SignInAsync(TestApp.BobA);
 
         var aliceEntry = await CreateEntryAsync(alice, minutes: 20);
-        Assert.Equal(HttpStatusCode.Conflict, (await bob.PostAsync($"/api/time-entries/{aliceEntry.Id}/approve", null, Ct)).StatusCode); // still draft
+        Assert.Equal(HttpStatusCode.NotFound, (await bob.PostAsync($"/api/time-entries/{aliceEntry.Id}/approve", null, Ct)).StatusCode); // a draft is not visible to others
         await alice.PostAsync($"/api/time-entries/{aliceEntry.Id}/confirm", null, Ct);
         Assert.Equal(HttpStatusCode.Forbidden, (await alice.PostAsync($"/api/time-entries/{aliceEntry.Id}/approve", null, Ct)).StatusCode); // consultant
         Assert.Equal(HttpStatusCode.OK, (await bob.PostAsync($"/api/time-entries/{aliceEntry.Id}/approve", null, Ct)).StatusCode);

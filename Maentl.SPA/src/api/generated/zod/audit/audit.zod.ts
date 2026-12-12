@@ -38,7 +38,8 @@ export const ListAuditEventsResponseItem = zod.object({
   "entityId": zod.string(),
   "before": zod.string().nullable(),
   "after": zod.string().nullable(),
-  "ipAddress": zod.string().nullable()
+  "ipAddress": zod.string().nullable(),
+  "detailsHidden": zod.boolean()
 })
 export const ListAuditEventsResponse = zod.array(ListAuditEventsResponseItem)
 

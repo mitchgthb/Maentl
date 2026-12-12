@@ -15,7 +15,7 @@ namespace Maentl.Auth
         public sealed record CodeRequest(string Code);
         public sealed record LoginResponse(string Status);
         public sealed record SessionUser(
-            Guid Id, string Name, string Email, string[] Roles, Guid? TenantId, bool Mfa, bool MfaEnrolled);
+            Guid Id, string Name, string Email, string[] Roles, string[] Permissions, Guid? TenantId, bool Mfa, bool MfaEnrolled);
         public sealed record MfaSetupResponse(string SharedKey, string AuthenticatorUri);
         public sealed record MfaEnabledResponse(string[] RecoveryCodes);
 
@@ -69,18 +69,20 @@ namespace Maentl.Auth
             return result.Succeeded ? Results.Ok(new LoginResponse("signed_in")) : SignInFailed();
         }
 
-        private static async Task<IResult> GetUserAsync(HttpContext http, UserManager<AppUser> users)
+        private static async Task<IResult> GetUserAsync(HttpContext http, UserManager<AppUser> users, BL.Access.IAccessService access)
         {
             if (http.User.Identity?.IsAuthenticated != true) return Results.Unauthorized();
 
             var user = await users.GetUserAsync(http.User);
-            if (user is null) return Results.Unauthorized();
+            // Null for a deactivated user or firm: the session counts as signed out.
+            if (user is null || await access.GetAsync() is not { } current) return Results.Unauthorized();
 
             return Results.Ok(new SessionUser(
                 user.Id,
                 user.DisplayName,
                 user.Email ?? string.Empty,
-                http.User.FindAll(OpenIddict.Abstractions.OpenIddictConstants.Claims.Role).Select(c => c.Value).ToArray(),
+                current.Roles.Select(r => r.ToString()).ToArray(),
+                current.Permissions.Order().Select(p => p.ToString()).ToArray(), // what the web app shows; the API checks again
                 http.User.GetTenantId(),
                 Mfa: http.User.HasMfa(),
                 MfaEnrolled: user.TwoFactorEnabled));

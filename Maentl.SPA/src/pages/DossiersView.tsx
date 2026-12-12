@@ -20,7 +20,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useAuth } from "@/context/AuthContext"
 import { blankToNull, errorMessage, payloadResolver } from "@/lib/forms"
 import { constrain, rules } from "@/lib/inputRules"
-import { isManager } from "@/lib/roles"
+import { can } from "@/lib/roles"
 import { useClientChoices } from "@/lib/workChoices"
 
 const statusLabels: Record<DossierStatus, string> = {
@@ -146,7 +146,7 @@ const DossierEditor: React.FC<{ onDone: () => void }> = ({ onDone }) => {
 
 const DossiersView: React.FC = () => {
   const { user } = useAuth()
-  const manager = isManager(user)
+  const canEdit = can(user, "ClientsEdit")
   const queryClient = useQueryClient()
   const [creating, setCreating] = useState(false)
   const [clientId, setClientId] = useState("")
@@ -167,7 +167,7 @@ const DossiersView: React.FC = () => {
   return (
     <div>
       <PageHeader title="Dossiers" description="One dossier per client, service and tax year.">
-        {manager && (
+        {canEdit && (
           <Button onClick={() => setCreating(true)}>
             <Plus /> New dossier
           </Button>
@@ -230,7 +230,7 @@ const DossiersView: React.FC = () => {
                 <Select
                   className="h-8 w-48"
                   value={d.status}
-                  disabled={setDossierStatus.isPending}
+                  disabled={setDossierStatus.isPending || !can(user, "OwnWork")}
                   aria-label={`Status of ${d.title}`}
                   onChange={(e) => setDossierStatus.mutate({ id: d.id, data: { status: e.target.value as DossierStatus } })}
                 >

@@ -1,8 +1,20 @@
 import type { SessionUser } from "@/services/authService"
 
-// Mirrors the server's "Manager" policy (Manager, Partner, Admin). UI only: the API decides.
-const managerRoles = new Set(["Manager", "Partner", "Admin"])
+/** The server's permissions (Enums/Permission.cs) that the web app asks about. */
+export type Permission =
+  | "OwnWork"
+  | "ClientsEdit"
+  | "ServicesEdit"
+  | "TimeView"
+  | "TimeApprove"
+  | "UsersManage"
+  | "SettingsManage"
+  | "DevicesManage"
+  | "AuditView"
 
-export const isManager = (user: SessionUser | null): boolean => user?.roles.some((r) => managerRoles.has(r)) ?? false
+/** Decides what to show, nothing more: the API checks the permission itself on every request. */
+export const can = (user: SessionUser | null, permission: Permission): boolean =>
+  user?.permissions.includes(permission) ?? false
 
-export const isAdmin = (user: SessionUser | null): boolean => user?.roles.includes("Admin") ?? false
+/** The first page this person can use: the inbox, or Devices for someone who only configures. */
+export const homePath = (user: SessionUser | null): string => (can(user, "OwnWork") ? "/inbox" : "/devices")

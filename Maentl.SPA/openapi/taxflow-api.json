@@ -606,6 +606,29 @@
         }
       }
     },
+    "/api/users/colleagues": {
+      "get": {
+        "tags": [
+          "Users"
+        ],
+        "operationId": "listColleagues",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ColleagueResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/users": {
       "get": {
         "tags": [
@@ -1882,7 +1905,8 @@
           "entityId",
           "before",
           "after",
-          "ipAddress"
+          "ipAddress",
+          "detailsHidden"
         ],
         "type": "object",
         "properties": {
@@ -1926,6 +1950,9 @@
               "null",
               "string"
             ]
+          },
+          "detailsHidden": {
+            "type": "boolean"
           }
         }
       },
@@ -2099,6 +2126,26 @@
         "properties": {
           "code": {
             "type": "string"
+          }
+        }
+      },
+      "ColleagueResponse": {
+        "required": [
+          "id",
+          "displayName",
+          "isActive"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "isActive": {
+            "type": "boolean"
           }
         }
       },
@@ -3034,7 +3081,8 @@
       "UserRequest": {
         "required": [
           "email",
-          "displayName"
+          "displayName",
+          "roles"
         ],
         "type": "object",
         "properties": {
@@ -3050,8 +3098,13 @@
             "pattern": "^[^\\x00-\\x1F\\x7F]*$",
             "type": "string"
           },
-          "role": {
-            "$ref": "#/components/schemas/UserRole"
+          "roles": {
+            "maxItems": 5,
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UserRole"
+            }
           }
         }
       },
@@ -3060,7 +3113,7 @@
           "id",
           "email",
           "displayName",
-          "role",
+          "roles",
           "isActive",
           "mfaEnabled"
         ],
@@ -3076,8 +3129,11 @@
           "displayName": {
             "type": "string"
           },
-          "role": {
-            "$ref": "#/components/schemas/UserRole"
+          "roles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UserRole"
+            }
           },
           "isActive": {
             "type": "boolean"

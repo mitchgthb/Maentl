@@ -7,11 +7,18 @@
 import * as zod from 'zod';
 
 
+export const ListColleaguesResponseItem = zod.object({
+  "id": zod.uuid(),
+  "displayName": zod.string(),
+  "isActive": zod.boolean()
+})
+export const ListColleaguesResponse = zod.array(ListColleaguesResponseItem)
+
 export const ListUsersResponseItem = zod.object({
   "id": zod.uuid(),
   "email": zod.string(),
   "displayName": zod.string(),
-  "role": zod.enum(['Consultant', 'Manager', 'Partner', 'Assistant', 'Admin']),
+  "roles": zod.array(zod.enum(['Consultant', 'Manager', 'Partner', 'Assistant', 'Admin'])),
   "isActive": zod.boolean(),
   "mfaEnabled": zod.boolean()
 })
@@ -27,19 +34,22 @@ export const saveUserBodyDisplayNameMax = 100;
 
 
 export const saveUserBodyDisplayNameRegExp = new RegExp('^[^\\x00-\\x1F\\x7F]*$');
+export const saveUserBodyRolesMin = 1;
+export const saveUserBodyRolesMax = 5;
+
 
 
 export const SaveUserBody = zod.object({
   "email": zod.string().min(saveUserBodyEmailMin).max(saveUserBodyEmailMax).regex(saveUserBodyEmailRegExp),
   "displayName": zod.string().min(saveUserBodyDisplayNameMin).max(saveUserBodyDisplayNameMax).regex(saveUserBodyDisplayNameRegExp),
-  "role": zod.enum(['Consultant', 'Manager', 'Partner', 'Assistant', 'Admin']).optional()
+  "roles": zod.array(zod.enum(['Consultant', 'Manager', 'Partner', 'Assistant', 'Admin'])).min(saveUserBodyRolesMin).max(saveUserBodyRolesMax)
 })
 
 export const SaveUserResponse = zod.object({
   "id": zod.uuid(),
   "email": zod.string(),
   "displayName": zod.string(),
-  "role": zod.enum(['Consultant', 'Manager', 'Partner', 'Assistant', 'Admin']),
+  "roles": zod.array(zod.enum(['Consultant', 'Manager', 'Partner', 'Assistant', 'Admin'])),
   "isActive": zod.boolean(),
   "mfaEnabled": zod.boolean()
 })

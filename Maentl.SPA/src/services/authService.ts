@@ -8,6 +8,8 @@ export interface SessionUser {
   name: string
   email: string
   roles: string[]
+  /** What this person may do, as the server has it now. Decides what is shown; the API checks every request. */
+  permissions: string[]
   tenantId: string | null
   /** This session was completed with a second factor. */
   mfa: boolean
@@ -76,4 +78,4 @@ export const getSessionUser = async (): Promise<SessionUser | null> => {
  * so the login page cannot be used as an open redirect.
  */
 export const safeReturnUrl = (value: string | null): string =>
-  value && value.startsWith("/") && !value.startsWith("//") && !value.startsWith("/\\") ? value : "/inbox"
+  value && value.startsWith("/") && !value.startsWith("//") && !value.startsWith("/\\") ? value : "/"

@@ -73,17 +73,21 @@ namespace Maentl.Data
             }
 
             var users = scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
-            (string Email, string Name, UserRole Role, Guid Tenant)[] demo =
+            (string Email, string Name, UserRole[] Roles, Guid Tenant)[] demo =
             [
-                ("alice@firm-a.example", "Alice (Firm A)", UserRole.Consultant, FirmA),
-                ("bob@firm-a.example", "Bob (Firm A)", UserRole.Manager, FirmA),
-                ("carol@firm-b.example", "Carol (Firm B)", UserRole.Admin, FirmB),
+                ("alice@firm-a.example", "Alice (Firm A)", [UserRole.Consultant], FirmA),
+                ("bob@firm-a.example", "Bob (Firm A)", [UserRole.Manager], FirmA),
+                ("sam@firm-a.example", "Sam (Firm A)", [UserRole.Assistant], FirmA),
+                ("paula@firm-a.example", "Paula (Firm A)", [UserRole.Partner], FirmA),
+                ("adam@firm-a.example", "Adam (Firm A)", [UserRole.Admin], FirmA),
+                ("petra@firm-a.example", "Petra (Firm A)", [UserRole.Partner, UserRole.Admin], FirmA),
+                ("carol@firm-b.example", "Carol (Firm B)", [UserRole.Admin], FirmB),
             ];
-            foreach (var (email, name, role, tenant) in demo)
+            foreach (var (email, name, roles, tenant) in demo)
             {
                 if (await users.FindByEmailAsync(email) is not null) continue;
                 var result = await users.CreateAsync(
-                    new AppUser { UserName = email, Email = email, EmailConfirmed = true, DisplayName = name, Role = role, TenantId = tenant },
+                    new AppUser { UserName = email, Email = email, EmailConfirmed = true, DisplayName = name, Roles = [.. roles], TenantId = tenant },
                     password);
                 if (!result.Succeeded)
                     throw new InvalidOperationException($"Seeding {email} failed: {string.Join("; ", result.Errors.Select(e => e.Description))}");

@@ -19,7 +19,8 @@ namespace BL.Devices
         Task<DeviceEnrolResponse> EnrolAsync(DeviceEnrolRequest request);
         Task<IReadOnlyList<DeviceResponse>> ListMineAsync();
         Task<IReadOnlyList<DeviceResponse>> ListFirmAsync();
-        Task RevokeAsync(Guid id, bool asFirmAdmin);
+        /// <summary>The caller's own device, or any device of the firm for who manages devices.</summary>
+        Task RevokeAsync(Guid id);
         Task<AuthenticatedDevice?> AuthenticateAsync(Guid tenantId, Guid deviceId, string secret);
         Task<bool> IsActiveAsync(Guid deviceId);
         Task<DeviceSessionResponse> GetSessionAsync(Guid deviceId);
@@ -30,7 +31,7 @@ namespace BL.Devices
     /// web app (signed in with MFA); the device redeems it once for its own long secret. Only hashes
     /// of codes and secrets are stored. A revoked device stops at its next request.
     /// </summary>
-    public sealed class DeviceService(MaentlDbContext db, ITenantProvider tenant, ITenantOverride tenantOverride) : IDeviceService
+    public sealed class DeviceService(MaentlDbContext db, ITenantProvider tenant, ITenantOverride tenantOverride, BL.Access.IAccessService access) : IDeviceService
     {
         // No 0/O or 1/I: people read these codes off one screen and type them into another.
         private const string CodeAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -95,10 +96,10 @@ namespace BL.Devices
 
         public Task<IReadOnlyList<DeviceResponse>> ListFirmAsync() => ToResponsesAsync(db.Devices);
 
-        public async Task RevokeAsync(Guid id, bool asFirmAdmin)
+        public async Task RevokeAsync(Guid id)
         {
             var device = await db.Devices.FirstOrDefaultAsync(d => d.Id == id) ?? throw DomainException.NotFound("Device");
-            if (!asFirmAdmin && device.UserId != CurrentUser.Id(tenant)) throw DomainException.NotFound("Device");
+            if (device.UserId != CurrentUser.Id(tenant) && !await access.CanAsync(Enums.Permission.DevicesManage)) throw DomainException.NotFound("Device");
             if (device.RevokedAt is not null) return;
             device.RevokedAt = DateTime.UtcNow;
             device.RevokedBy = tenant.UserEmail;

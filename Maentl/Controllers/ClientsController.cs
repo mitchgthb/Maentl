@@ -3,15 +3,16 @@ using System.Text;
 using BL.Clients;
 using BL.Import;
 using DTO;
+using Enums;
 using Maentl.Auth;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Maentl.WebApi.Controllers
 {
-    /// <summary>The firm's clients: everyone reads, managers change and import.</summary>
+    /// <summary>The firm's clients: everyone reads; assistants, managers and partners change and import.</summary>
     [Route("api/clients")]
     [ApiController]
+    [RequirePermission(Permission.DirectoryRead)]
     public sealed class ClientsController(IClientService clients, IClientImportService import) : ControllerBase
     {
         private const long MaxImportBytes = 5 * 1024 * 1024;
@@ -24,7 +25,7 @@ namespace Maentl.WebApi.Controllers
         public async Task<ActionResult<ClientResponse>> Get(Guid id) => Ok(await clients.GetAsync(id));
 
         [HttpPost(Name = "createClient")]
-        [Authorize(Policy = Policies.Manager)]
+        [RequirePermission(Permission.ClientsEdit)]
         public async Task<ActionResult<ClientResponse>> Create(ClientRequest request)
         {
             var created = await clients.CreateAsync(request);
@@ -32,7 +33,7 @@ namespace Maentl.WebApi.Controllers
         }
 
         [HttpPut("{id:guid}", Name = "updateClient")]
-        [Authorize(Policy = Policies.Manager)]
+        [RequirePermission(Permission.ClientsEdit)]
         public async Task<ActionResult<ClientResponse>> Update(Guid id, ClientRequest request) =>
             Ok(await clients.UpdateAsync(id, request));
 
@@ -41,7 +42,7 @@ namespace Maentl.WebApi.Controllers
         /// saved and the result shows what would happen, row by row.
         /// </summary>
         [HttpPost("import", Name = "importClients")]
-        [Authorize(Policy = Policies.Manager)]
+        [RequirePermission(Permission.ClientsEdit)]
         [RequestSizeLimit(MaxImportBytes + 64 * 1024)]
         [RequestFormLimits(MultipartBodyLengthLimit = MaxImportBytes + 64 * 1024)]
         public async Task<ActionResult<ClientImportResult>> Import(IFormFile file, [FromQuery] bool dryRun = true)
@@ -57,6 +58,7 @@ namespace Maentl.WebApi.Controllers
 
         /// <summary>An empty CSV with the recognised column names.</summary>
         [HttpGet("import/template", Name = "clientImportTemplate")]
+        [RequirePermission(Permission.ClientsEdit)]
         [Produces("text/csv")]
         public FileContentResult Template() =>
             File(Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(

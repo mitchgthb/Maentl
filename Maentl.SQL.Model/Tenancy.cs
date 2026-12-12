@@ -80,7 +80,8 @@ namespace Maentl.SQL.Model
         [MaxLength(100)]
         public string DisplayName { get; set; } = string.Empty;
 
-        public UserRole Role { get; set; } = UserRole.Consultant;
+        /// <summary>At least one. What each role may do is in BL.Access.RolePermissions.</summary>
+        public List<UserRole> Roles { get; set; } = [UserRole.Consultant];
 
         public bool IsActive { get; set; } = true;
     }

@@ -6,7 +6,7 @@ import {
   useApproveTimeEntry,
   useListFirmTimeEntries,
 } from "@/api/generated/endpoints/time-entries/time-entries"
-import { useListUsers } from "@/api/generated/endpoints/users/users"
+import { useListColleagues } from "@/api/generated/endpoints/users/users"
 import { TimeEntryStatus } from "@/api/generated/model"
 import { Button } from "@/components/ui/button"
 import { Combobox } from "@/components/ui/combobox"
@@ -17,7 +17,7 @@ import { useAuth } from "@/context/AuthContext"
 import { errorMessage, formatMinutes, formatMoney, isoDate } from "@/lib/forms"
 import { TimeStatusBadge } from "@/pages/timeStatus"
 
-/** Managers approve confirmed time of their colleagues (never their own; the server checks). */
+/** Managers and partners approve confirmed time of their colleagues (never their own; the server checks). */
 const ApprovalsView: React.FC = () => {
   const { user } = useAuth()
   const queryClient = useQueryClient()
@@ -29,7 +29,7 @@ const ApprovalsView: React.FC = () => {
   const [userId, setUserId] = useState("")
   const [onlyOpen, setOnlyOpen] = useState(true)
 
-  const users = useListUsers()
+  const users = useListColleagues()
   const entries = useListFirmTimeEntries({ from, to, userId: userId || undefined })
   const approve = useApproveTimeEntry({
     mutation: { onSuccess: () => queryClient.invalidateQueries({ queryKey: getListFirmTimeEntriesQueryKey() }) },

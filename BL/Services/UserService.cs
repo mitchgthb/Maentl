@@ -1,5 +1,7 @@
-﻿using BL.Interfaces;
+﻿using System.Text.Json;
+using BL.Interfaces;
 using DTO;
+using Enums;
 using Maentl.SQL.Model;
 using Maentl.SQL.Repository;
 using Maentl.SQL.Repository.Tenancy;
@@ -32,6 +34,10 @@ namespace BL.Services
         public async Task<IReadOnlyList<UserResponse>> GetAllAsync() =>
             (await TenantUsers.OrderBy(u => u.DisplayName).ToListAsync()).Select(ToResponse).ToList();
 
+        public async Task<IReadOnlyList<ColleagueResponse>> GetColleaguesAsync() =>
+            await TenantUsers.AsNoTracking().OrderBy(u => u.DisplayName)
+                .Select(u => new ColleagueResponse(u.Id, u.DisplayName, u.IsActive)).ToListAsync();
+
         public async Task<UserResponse?> GetByEmailAsync(string email)
         {
             var user = await FindInTenantAsync(email);
@@ -40,11 +46,20 @@ namespace BL.Services
 
         public async Task<UserResponse> CreateOrUpdateAsync(UserRequest request)
         {
+            var roles = request.Roles.Distinct().Order().ToList();
             var existing = await FindInTenantAsync(request.Email);
             if (existing is not null)
             {
+                var changesRoles = !existing.Roles.Order().SequenceEqual(roles);
+                // Nobody gives themselves a role. It also means the admin doing this stays an admin,
+                // so a firm cannot lose its last one here.
+                if (changesRoles && existing.Id == _tenant.UserId)
+                    throw DomainException.Forbidden("You cannot change your own roles.");
+
+                var before = AuditState(existing);
                 existing.DisplayName = request.DisplayName.Trim();
-                existing.Role = request.Role;
+                if (changesRoles) existing.Roles = roles;
+                AddAudit("Updated", existing, before, AuditState(existing));
                 ThrowOnError(await _userManager.UpdateAsync(existing));
                 return ToResponse(existing);
             }
@@ -56,12 +71,14 @@ namespace BL.Services
             // No password: the user sets one through the invite flow (next step on the roadmap).
             var user = new AppUser
             {
+                Id = Guid.NewGuid(),
                 TenantId = TenantId,
                 UserName = request.Email,
                 Email = request.Email,
                 DisplayName = request.DisplayName.Trim(),
-                Role = request.Role,
+                Roles = roles,
             };
+            AddAudit("Created", user, null, AuditState(user));
             ThrowOnError(await _userManager.CreateAsync(user));
             return ToResponse(user);
         }
@@ -71,7 +88,9 @@ namespace BL.Services
             var user = await FindInTenantAsync(email);
             if (user is null) return false;
 
+            var before = AuditState(user);
             user.IsActive = false;
+            AddAudit("Updated", user, before, AuditState(user));
             ThrowOnError(await _userManager.UpdateAsync(user));
 
             // Their desktop apps and extensions stop at their next request.
@@ -82,9 +101,31 @@ namespace BL.Services
                 device.RevokedBy = _tenant.UserEmail;
             }
             await _db.SaveChangesAsync();
-            // Invalidates existing sessions at the next security stamp check.
+            // Every request checks IsActive, so access stops at once; a new stamp also ends the sessions themselves.
             ThrowOnError(await _userManager.UpdateSecurityStampAsync(user));
             return true;
+        }
+
+        private static string AuditState(AppUser u) =>
+            JsonSerializer.Serialize(new { u.Email, u.DisplayName, Roles = u.Roles.Select(r => r.ToString()), u.IsActive });
+
+        // Users are not tenant-owned rows, so the automatic audit log does not see them. Saved
+        // together with the change itself.
+        private void AddAudit(string action, AppUser user, string? before, string after)
+        {
+            if (before == after) return;
+            _db.AuditEvents.Add(new AuditEvent
+            {
+                TenantId = TenantId,
+                ActorUserId = _tenant.UserId,
+                ActorEmail = _tenant.UserEmail,
+                IpAddress = _tenant.IpAddress,
+                Action = action,
+                EntityType = "User",
+                EntityId = user.Id.ToString(),
+                Before = before,
+                After = after,
+            });
         }
 
         private Task<AppUser?> FindInTenantAsync(string email)
@@ -100,6 +141,6 @@ namespace BL.Services
         }
 
         private static UserResponse ToResponse(AppUser u) =>
-            new(u.Id, u.Email ?? string.Empty, u.DisplayName, u.Role, u.IsActive, u.TwoFactorEnabled);
+            new(u.Id, u.Email ?? string.Empty, u.DisplayName, u.Roles, u.IsActive, u.TwoFactorEnabled);
     }
 }

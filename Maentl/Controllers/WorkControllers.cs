@@ -4,14 +4,14 @@ using BL.Work;
 using DTO;
 using Enums;
 using Maentl.Auth;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Maentl.WebApi.Controllers
 {
-    /// <summary>The service catalogue: everyone reads, managers change.</summary>
+    /// <summary>The service catalogue: everyone reads, partners change.</summary>
     [Route("api/service-types")]
     [ApiController]
+    [RequirePermission(Permission.DirectoryRead)]
     public sealed class ServiceTypesController(IServiceTypeService serviceTypes) : ControllerBase
     {
         [HttpGet(Name = "listServiceTypes")]
@@ -19,19 +19,20 @@ namespace Maentl.WebApi.Controllers
             Ok(await serviceTypes.ListAsync(includeInactive));
 
         [HttpPost(Name = "createServiceType")]
-        [Authorize(Policy = Policies.Manager)]
+        [RequirePermission(Permission.ServicesEdit)]
         public async Task<ActionResult<ServiceTypeResponse>> Create(ServiceTypeRequest request) =>
             StatusCode(StatusCodes.Status201Created, await serviceTypes.CreateAsync(request));
 
         [HttpPut("{id:guid}", Name = "updateServiceType")]
-        [Authorize(Policy = Policies.Manager)]
+        [RequirePermission(Permission.ServicesEdit)]
         public async Task<ActionResult<ServiceTypeResponse>> Update(Guid id, ServiceTypeRequest request) =>
             Ok(await serviceTypes.UpdateAsync(id, request));
     }
 
-    /// <summary>Dossiers: everyone reads and moves the status along; managers create and change them.</summary>
+    /// <summary>Dossiers: everyone reads and moves the status along; assistants, managers and partners create and change them.</summary>
     [Route("api/dossiers")]
     [ApiController]
+    [RequirePermission(Permission.DirectoryRead)]
     public sealed class DossiersController(IDossierService dossiers) : ControllerBase
     {
         [HttpGet(Name = "listDossiers")]
@@ -44,7 +45,7 @@ namespace Maentl.WebApi.Controllers
         public async Task<ActionResult<DossierResponse>> Get(Guid id) => Ok(await dossiers.GetAsync(id));
 
         [HttpPost(Name = "createDossier")]
-        [Authorize(Policy = Policies.Manager)]
+        [RequirePermission(Permission.ClientsEdit)]
         public async Task<ActionResult<DossierResponse>> Create(DossierRequest request)
         {
             var created = await dossiers.CreateAsync(request);
@@ -52,11 +53,12 @@ namespace Maentl.WebApi.Controllers
         }
 
         [HttpPut("{id:guid}", Name = "updateDossier")]
-        [Authorize(Policy = Policies.Manager)]
+        [RequirePermission(Permission.ClientsEdit)]
         public async Task<ActionResult<DossierResponse>> Update(Guid id, DossierRequest request) =>
             Ok(await dossiers.UpdateAsync(id, request));
 
         [HttpPatch("{id:guid}/status", Name = "setDossierStatus")]
+        [RequirePermission(Permission.OwnWork)]
         public async Task<ActionResult<DossierResponse>> SetStatus(Guid id, DossierStatusRequest request) =>
             Ok(await dossiers.SetStatusAsync(id, request.Status));
     }
@@ -67,6 +69,7 @@ namespace Maentl.WebApi.Controllers
     /// </summary>
     [Route("api/activities")]
     [ApiController]
+    [RequirePermission(Permission.OwnWork)]
     public sealed class ActivitiesController(IActivityService activities) : ControllerBase
     {
         [HttpGet(Name = "listMyActivities")]
@@ -90,16 +93,23 @@ namespace Maentl.WebApi.Controllers
     /// </summary>
     [Route("api/suggestions")]
     [ApiController]
+    [RequirePermission(Permission.OwnWork)]
     public sealed class SuggestionsController(ISuggestionService suggestions) : ControllerBase
     {
         /// <param name="day">A day in the firm's time (Europe/Amsterdam); all days when left out.</param>
         [HttpGet(Name = "listMySuggestions")]
-        public async Task<ActionResult<IReadOnlyList<SuggestionResponse>>> ListMine([FromQuery] DateOnly? day, [FromQuery] SuggestionStatus? status) =>
-            Ok(await suggestions.ListMineAsync(day, status));
+        public async Task<ActionResult<IReadOnlyList<SuggestionResponse>>> ListMine([FromQuery] DateOnly? day, [FromQuery] SuggestionStatus? status)
+        {
+            if (day is { } d) BL.DateRange.Check(d, d);
+            return Ok(await suggestions.ListMineAsync(day, status));
+        }
 
         [HttpPost("build", Name = "buildMySuggestions")]
-        public async Task<ActionResult<SuggestionBuildResult>> Build([FromQuery] DateOnly day) =>
-            Ok(await suggestions.BuildMineAsync(day));
+        public async Task<ActionResult<SuggestionBuildResult>> Build([FromQuery] DateOnly day)
+        {
+            BL.DateRange.Check(day, day); // also refuses a missing day
+            return Ok(await suggestions.BuildMineAsync(day));
+        }
 
         [HttpPost("{id:guid}/accept", Name = "acceptSuggestion")]
         public async Task<ActionResult<TimeEntryResponse>> Accept(Guid id, AcceptSuggestionRequest request) =>
@@ -118,14 +128,15 @@ namespace Maentl.WebApi.Controllers
     }
 
     /// <summary>
-    /// Time entries: employees manage their own drafts and confirm them; managers read the
-    /// firm's entries and approve other people's confirmed time (never their own).
+    /// Time entries: employees manage their own drafts and confirm them; managers and partners
+    /// read the firm's confirmed entries and approve other people's confirmed time (never their own).
     /// </summary>
     [Route("api/time-entries")]
     [ApiController]
     public sealed class TimeEntriesController(ITimeEntryService entries) : ControllerBase
     {
         [HttpGet(Name = "listMyTimeEntries")]
+        [RequirePermission(Permission.OwnWork)]
         public async Task<ActionResult<IReadOnlyList<TimeEntryResponse>>> ListMine([FromQuery] DateOnly from, [FromQuery] DateOnly to)
         {
             BL.DateRange.Check(from, to);
@@ -133,7 +144,7 @@ namespace Maentl.WebApi.Controllers
         }
 
         [HttpGet("firm", Name = "listFirmTimeEntries")]
-        [Authorize(Policy = Policies.Manager)]
+        [RequirePermission(Permission.TimeView)]
         public async Task<ActionResult<IReadOnlyList<TimeEntryResponse>>> ListFirm(
             [FromQuery] DateOnly from, [FromQuery] DateOnly to, [FromQuery] Guid? userId)
         {
@@ -142,10 +153,12 @@ namespace Maentl.WebApi.Controllers
         }
 
         [HttpGet("{id:guid}", Name = "getTimeEntry")]
+        [RequirePermission(Permission.OwnWork)]
         public async Task<ActionResult<TimeEntryResponse>> Get(Guid id) =>
-            Ok(await entries.GetAsync(id, canSeeFirm: User.IsManagerOrAbove()));
+            Ok(await entries.GetAsync(id));
 
         [HttpPost(Name = "createTimeEntry")]
+        [RequirePermission(Permission.OwnWork)]
         public async Task<ActionResult<TimeEntryResponse>> Create(TimeEntryRequest request)
         {
             var created = await entries.CreateAsync(request);
@@ -153,17 +166,20 @@ namespace Maentl.WebApi.Controllers
         }
 
         [HttpPut("{id:guid}", Name = "updateTimeEntry")]
+        [RequirePermission(Permission.OwnWork)]
         public async Task<ActionResult<TimeEntryResponse>> Update(Guid id, TimeEntryRequest request) =>
             Ok(await entries.UpdateAsync(id, request));
 
         [HttpPost("{id:guid}/confirm", Name = "confirmTimeEntry")]
+        [RequirePermission(Permission.OwnWork)]
         public async Task<ActionResult<TimeEntryResponse>> Confirm(Guid id) => Ok(await entries.ConfirmAsync(id));
 
         [HttpPost("{id:guid}/approve", Name = "approveTimeEntry")]
-        [Authorize(Policy = Policies.Manager)]
+        [RequirePermission(Permission.TimeApprove)]
         public async Task<ActionResult<TimeEntryResponse>> Approve(Guid id) => Ok(await entries.ApproveAsync(id));
 
         [HttpDelete("{id:guid}", Name = "deleteTimeEntry")]
+        [RequirePermission(Permission.OwnWork)]
         public async Task<IActionResult> Delete(Guid id)
         {
             await entries.DeleteAsync(id);
@@ -174,7 +190,7 @@ namespace Maentl.WebApi.Controllers
     /// <summary>The append-only change log, for firm admins.</summary>
     [Route("api/audit")]
     [ApiController]
-    [Authorize(Policy = Policies.FirmAdmin)]
+    [RequirePermission(Permission.AuditView)]
     public sealed class AuditController(IAuditService audit) : ControllerBase
     {
         [HttpGet(Name = "listAuditEvents")]

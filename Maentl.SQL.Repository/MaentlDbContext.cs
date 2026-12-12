@@ -56,6 +56,7 @@ namespace Maentl.SQL.Repository
             {
                 user.HasOne(u => u.Tenant).WithMany().HasForeignKey(u => u.TenantId).OnDelete(DeleteBehavior.Restrict);
                 user.HasIndex(u => u.TenantId);
+                user.ToTable(t => t.HasCheckConstraint("CK_AspNetUsers_Roles", "cardinality(\"Roles\") BETWEEN 1 AND 5"));
                 user.HasAlternateKey(u => new { u.TenantId, u.Id });
             });
 

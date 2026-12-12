@@ -2,28 +2,27 @@ import type React from "react"
 import { NavLink } from "react-router"
 import { BookOpen, Briefcase, CheckCheck, Clock, Inbox, Laptop, Users } from "lucide-react"
 import { useAuth } from "@/context/AuthContext"
-import { isManager } from "@/lib/roles"
+import { can, type Permission } from "@/lib/roles"
 
-const navItems = [
-  { path: "/inbox", label: "Inbox", icon: Inbox },
-  { path: "/time", label: "My time", icon: Clock },
+const navItems: { path: string; label: string; icon: typeof Inbox; needs?: Permission }[] = [
+  { path: "/inbox", label: "Inbox", icon: Inbox, needs: "OwnWork" },
+  { path: "/time", label: "My time", icon: Clock, needs: "OwnWork" },
   { path: "/dossiers", label: "Dossiers", icon: Briefcase },
   { path: "/clients", label: "Clients", icon: Users },
   { path: "/services", label: "Services", icon: BookOpen },
-  { path: "/approvals", label: "Approvals", icon: CheckCheck, managerOnly: true },
+  { path: "/approvals", label: "Approvals", icon: CheckCheck, needs: "TimeApprove" },
   { path: "/devices", label: "Devices", icon: Laptop },
 ]
 
 const Sidebar: React.FC = () => {
   const { user } = useAuth()
-  const manager = isManager(user)
 
   return (
     <aside className="flex h-screen w-64 flex-col border-r border-gray-200 bg-white p-4 shadow-sm">
       <div className="mb-8 text-2xl font-bold">TaxFlow</div>
       <nav className="flex flex-col gap-1">
         {navItems
-          .filter((item) => !item.managerOnly || manager)
+          .filter((item) => !item.needs || can(user, item.needs))
           .map(({ path, label, icon: Icon }) => (
             <NavLink
               key={path}

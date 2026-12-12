@@ -19,5 +19,9 @@ export interface UserRequest {
      * @pattern ^[^\x00-\x1F\x7F]*$
      */
   displayName: string;
-  role?: UserRole;
+  /**
+     * @minItems 1
+     * @maxItems 5
+     */
+  roles: UserRole[];
 }

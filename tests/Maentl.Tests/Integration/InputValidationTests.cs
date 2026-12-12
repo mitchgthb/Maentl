@@ -51,10 +51,11 @@ public sealed class InputValidationTests(TestApp app) : IClassFixture<TestApp>
     {
         app.SkipIfUnavailable();
         var bob = await app.SignInAsync(TestApp.BobA);
+        var paula = await app.SignInAsync(TestApp.PaulaA); // rates are the partners' business
 
-        Assert.Equal(HttpStatusCode.BadRequest, await PostAsync(bob, "/api/service-types",
+        Assert.Equal(HttpStatusCode.BadRequest, await PostAsync(paula, "/api/service-types",
             new { name = "Fraction", standardMinutes = 60, chargeBasis = "Hourly", hourlyRate = 12.345m }));
-        Assert.Equal(HttpStatusCode.BadRequest, await PostAsync(bob, "/api/service-types",
+        Assert.Equal(HttpStatusCode.BadRequest, await PostAsync(paula, "/api/service-types",
             new { name = "Numeric enum", standardMinutes = 60, chargeBasis = 1, hourlyRate = 100m })); // "Hourly", never 1
 
         object Dossier(int year, string? deadline = null, string? notes = null) => new

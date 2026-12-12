@@ -134,11 +134,16 @@ public sealed class SecurityTests(TestApp app) : IClassFixture<TestApp>
     public async Task User_list_contains_only_own_firm()
     {
         app.SkipIfUnavailable();
-        var bob = await app.SignInAsync(TestApp.BobA);
+        var adam = await app.SignInAsync(TestApp.AdamA);
+        var alice = await app.SignInAsync(TestApp.AliceA);
 
-        var body = await bob.GetStringAsync("/api/users", Ct);
-        Assert.Contains(TestApp.AliceA, body);
-        Assert.DoesNotContain(TestApp.CarolB, body);
+        foreach (var body in new[] { await adam.GetStringAsync("/api/users", Ct), await alice.GetStringAsync("/api/users/colleagues", Ct) })
+        {
+            Assert.Contains(TestApp.AliceA, body);
+            Assert.DoesNotContain(TestApp.CarolB, body);
+        }
+        // Colleagues get names only.
+        Assert.DoesNotContain("roles", await alice.GetStringAsync("/api/users/colleagues", Ct));
     }
 
     [Fact]

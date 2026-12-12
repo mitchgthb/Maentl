@@ -10,7 +10,7 @@ export interface UserResponse {
   id: string;
   email: string;
   displayName: string;
-  role: UserRole;
+  roles: UserRole[];
   isActive: boolean;
   mfaEnabled: boolean;
 }

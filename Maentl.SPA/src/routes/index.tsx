@@ -13,6 +13,7 @@ import MfaSetupView from "@/pages/MfaSetupView"
 import Sidebar from "@/components/Sidebar"
 import Header from "@/components/Header"
 import { useAuth } from "@/context/AuthContext"
+import { can, homePath, type Permission } from "@/lib/roles"
 
 // Signed-in pages. This guard is UX only: the API rejects every request without a
 // valid, MFA-verified session regardless of what the browser shows.
@@ -45,23 +46,41 @@ const ProtectedLayout: React.FC = () => {
   )
 }
 
+/** A page opened by address without the permission for it: says so, instead of a page full of errors. */
+const Needs: React.FC<{ permission: Permission }> = ({ permission }) => {
+  const { user } = useAuth()
+  if (can(user, permission)) return <Outlet />
+  return (
+    <div>
+      <h1 className="mb-2 text-2xl font-bold">No access</h1>
+      <p className="text-muted-foreground">Your role does not include this page. Ask your firm's admin if you need it.</p>
+    </div>
+  )
+}
+
+const Home: React.FC = () => <Navigate to={homePath(useAuth().user)} replace />
+
 const AppRoutes: React.FC = () => (
   <Routes>
     <Route path="/login" element={<LoginView />} />
     <Route path="/mfa-setup" element={<MfaSetupView />} />
 
     <Route element={<ProtectedLayout />}>
-      <Route path="/" element={<Navigate to="/inbox" replace />} />
-      <Route path="/inbox" element={<InboxView />} />
-      <Route path="/time" element={<TimeView />} />
+      <Route path="/" element={<Home />} />
+      <Route element={<Needs permission="OwnWork" />}>
+        <Route path="/inbox" element={<InboxView />} />
+        <Route path="/time" element={<TimeView />} />
+      </Route>
+      <Route element={<Needs permission="TimeApprove" />}>
+        <Route path="/approvals" element={<ApprovalsView />} />
+      </Route>
       <Route path="/dossiers" element={<DossiersView />} />
       <Route path="/clients" element={<ClientsView />} />
       <Route path="/services" element={<ServiceTypesView />} />
-      <Route path="/approvals" element={<ApprovalsView />} />
       <Route path="/devices" element={<DevicesView />} />
     </Route>
 
-    <Route path="*" element={<Navigate to="/inbox" replace />} />
+    <Route path="*" element={<Navigate to="/" replace />} />
   </Routes>
 )
 

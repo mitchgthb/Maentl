@@ -1,4 +1,5 @@
-﻿using Maentl.Auth;
+﻿using Enums;
+using Maentl.Auth;
 using Microsoft.AspNetCore.SignalR;
 
 namespace Maentl.Hubs
@@ -7,8 +8,9 @@ namespace Maentl.Hubs
     /// Live updates for the web app. Server to browser only: it has no methods a client can call.
     /// Each connection joins its own firm's group and its own user's group, so notifications never
     /// cross firms, and personal ones (your activity changed) reach only that user.
-    /// Requires a signed-in, MFA-verified user (fallback policy); device tokens are refused.
+    /// Requires a signed-in, MFA-verified user who does work; device tokens are refused.
     /// </summary>
+    [RequirePermission(Permission.OwnWork)]
     public class WorkObserverHub : Hub
     {
         public static string TenantGroup(Guid tenantId) => $"tenant:{tenantId}";

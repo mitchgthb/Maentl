@@ -19,7 +19,7 @@ import ClientImport from "@/pages/ClientImport"
 import { useAuth } from "@/context/AuthContext"
 import { blankToNull, errorMessage, payloadResolver, splitList, splitNames } from "@/lib/forms"
 import { constrain, rules } from "@/lib/inputRules"
-import { isManager } from "@/lib/roles"
+import { can } from "@/lib/roles"
 
 interface ClientForm {
   clientNumber: string
@@ -115,7 +115,7 @@ const ClientEditor: React.FC<{ client?: ClientResponse; onDone: () => void }> = 
 
 const ClientsView: React.FC = () => {
   const { user } = useAuth()
-  const manager = isManager(user)
+  const canEdit = can(user, "ClientsEdit")
   const [search, setSearch] = useState("")
   const [includeInactive, setIncludeInactive] = useState(false)
   const [editing, setEditing] = useState<ClientResponse | "new" | null>(null)
@@ -127,7 +127,7 @@ const ClientsView: React.FC = () => {
   return (
     <div>
       <PageHeader title="Clients" description="Client numbers, mail domains and contacts used to link work to clients.">
-        {manager && (
+        {canEdit && (
           <>
             <Button variant="outline" onClick={() => setImporting((v) => !v)}>
               <Upload /> Import
@@ -171,7 +171,7 @@ const ClientsView: React.FC = () => {
             <TableHead>VAT</TableHead>
             <TableHead>Mail domains</TableHead>
             <TableHead>Contacts</TableHead>
-            {manager && <TableHead />}
+            {canEdit && <TableHead />}
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -185,7 +185,7 @@ const ClientsView: React.FC = () => {
               <TableCell>{c.vatNumber ?? "—"}</TableCell>
               <TableCell>{c.emailDomains.join(", ") || "—"}</TableCell>
               <TableCell title={c.contacts.map((x) => x.email ?? x.name).join("\n")}>{c.contacts.length}</TableCell>
-              {manager && (
+              {canEdit && (
                 <TableCell className="text-right">
                   <Button variant="ghost" size="sm" onClick={() => setEditing(c)}>
                     Edit

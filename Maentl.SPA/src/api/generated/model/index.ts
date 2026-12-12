@@ -17,6 +17,7 @@ export * from './chargeBasis';
 export * from './clientImportResult';
 export * from './clientRequest';
 export * from './clientResponse';
+export * from './colleagueResponse';
 export * from './contactRequest';
 export * from './contactResponse';
 export * from './deviceEnrolRequest';

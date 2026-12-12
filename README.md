@@ -25,6 +25,10 @@ Demo users (created when `DEMO_USER_PASSWORD` is set in `.env`, all with that pa
 | --- | --- | --- |
 | alice@firm-a.example | Demo Firm A | Consultant |
 | bob@firm-a.example | Demo Firm A | Manager |
+| sam@firm-a.example | Demo Firm A | Assistant |
+| paula@firm-a.example | Demo Firm A | Partner |
+| adam@firm-a.example | Demo Firm A | Firm admin |
+| petra@firm-a.example | Demo Firm A | Partner and firm admin |
 | carol@firm-b.example | Demo Firm B | Firm admin |
 
 The first sign-in asks you to set up an authenticator app; MFA is mandatory.
@@ -55,9 +59,15 @@ dotnet run --project Maentl
   restricted role `maentl_app`, which cannot bypass RLS or change the schema.
 - **Cross-firm links**: foreign keys include `TenantId` (`(TenantId, Id)`), so even the database owner
   cannot attach firm A's time to firm B's dossier.
-- **Authorization**: deny by default (signed in + MFA + tenant). Managers (Manager, Partner, Admin)
-  manage clients, services and dossiers and approve time; firm admins manage users and read the audit
-  log. Activity, suggestions and own time are visible only to their owner.
+- **Authorization**: an endpoint without a rule of its own is closed. Code checks a permission, never
+  a role; roles are bundles of permissions (`BL/Access/RolePermissions.cs`) and a person can hold
+  several. Employees do their own work; assistants also edit clients and dossiers; managers also see
+  and approve confirmed time; partners also set services and rates. Firm admins manage users, devices
+  and settings and read the audit log, but see nobody's time unless they also hold a work role (the
+  audit log hides what is in a time entry from them). Permissions are read from the database on every
+  request, so a role change or deactivation counts at once. Nobody changes their own roles.
+  Activity, suggestions and drafts are visible only to their owner.
+  `PermissionMatrixTests` tries every endpoint as every role; a new endpoint must be added there.
 - **Integrity**: amounts are always worked out on the server. Confirmed time cannot be changed or
   deleted, and `AuditEvents` is append-only. Both rules are enforced by database triggers, not only by
   the API.
@@ -85,7 +95,7 @@ dotnet run --project Maentl
 
 ### Client import
 
-Managers can import clients from CSV (`;` or `,`, UTF-8 or Latin-1) or Excel `.xlsx` on the
+Assistants, managers and partners can import clients from CSV (`;` or `,`, UTF-8 or Latin-1) or Excel `.xlsx` on the
 Clients page. The template is at `/api/clients/import/template`. One row per contact; rows with
 the same client number are merged. The file is always checked first (dry run) and the result is shown
 per row before anything is saved. The import adds and updates; it never deletes. BSN columns are ignored,
