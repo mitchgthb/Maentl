@@ -90,7 +90,7 @@ const Captured: React.FC<{ data: MyDataResponse }> = ({ data }) => {
     <section className="mt-8">
       <h2 className="text-lg font-semibold">What was captured</h2>
       <p className="mb-4 text-sm text-muted-foreground">
-        Only you can see this: not your team lead, a partner, your firm&apos;s admin or TaxFlow. It is deleted by itself after{" "}
+        Only you can see this: not your team lead, a partner, your firm&apos;s admin or Midiora. It is deleted by itself after{" "}
         {data.retentionDays} days.{" "}
         {data.oldest ? `Kept now: ${data.activities} blocks, the oldest from ${formatDay(data.oldest)}.` : "Nothing is kept right now."}
       </p>
@@ -224,7 +224,7 @@ const WhoSawMyTime: React.FC<{ data: MyDataResponse }> = ({ data }) => {
         </TableBody>
       </Table>
       <p className="mt-2 text-sm text-muted-foreground">
-        TaxFlow records decisions and exports, not who only looked. Per entry you find them in{" "}
+        Midiora records decisions and exports, not who only looked. Per entry you find them in{" "}
         <Link className="underline" to="/time">
           My time
         </Link>
@@ -242,7 +242,7 @@ const MyDataView: React.FC = () => {
 
   return (
     <div className="max-w-5xl">
-      <PageHeader title="My data and privacy" description="What TaxFlow keeps about you, who sees it, and how to stop or delete it." />
+      <PageHeader title="My data and privacy" description="What Midiora keeps about you, who sees it, and how to stop or delete it." />
       <ErrorText>{query.error ? errorMessage(query.error) : null}</ErrorText>
       {data && works && (
         <>
@@ -253,7 +253,7 @@ const MyDataView: React.FC = () => {
       )}
       {data && !works && (
         <p className="max-w-2xl text-sm">
-          You manage the firm and keep no time in TaxFlow, so nothing of your work is captured. Your changes to people, teams and
+          You manage the firm and keep no time in Midiora, so nothing of your work is captured. Your changes to people, teams and
           settings are in the audit log, with your name. How you sign in is on the{" "}
           <Link className="underline" to="/security">
             Security

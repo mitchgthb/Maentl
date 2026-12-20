@@ -13,7 +13,7 @@ namespace BL.Privacy
 {
     public interface IMyDataService
     {
-        /// <summary>What TaxFlow keeps about the signed-in user, for how long, and who sees their confirmed time.</summary>
+        /// <summary>What Midiora keeps about the signed-in user, for how long, and who sees their confirmed time.</summary>
         Task<MyDataResponse> GetAsync();
 
         /// <summary>What others did with the signed-in user's time: approved, returned and exported, per person and day.</summary>

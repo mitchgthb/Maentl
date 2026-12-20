@@ -1,7 +1,7 @@
 import type { QueryClient } from "@tanstack/react-query"
 import { useGetMyData } from "@/api/generated/endpoints/my-data/my-data"
 
-/** What TaxFlow keeps about me. Asks again the moment a pause runs out, so the page never shows a pause that is over. */
+/** What Midiora keeps about me. Asks again the moment a pause runs out, so the page never shows a pause that is over. */
 export const useMyData = (enabled = true) =>
   useGetMyData({
     query: {

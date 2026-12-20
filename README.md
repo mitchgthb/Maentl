@@ -1,4 +1,4 @@
-# TaxFlow (Maentl)
+# Midiora (Maentl)
 
 Automated time capture and billing suggestions for Dutch tax firms.
 ASP.NET Core 10 API + PostgreSQL, React 19 SPA.
@@ -153,7 +153,7 @@ and rows that contain a BSN are refused.
    `deviceId` and `deviceSecret` once. It keeps them in protected storage (Windows DPAPI, extension
    storage).
 3. It gets access tokens from `POST /connect/token` with
-   `grant_type=urn:taxflow:params:oauth:grant-type:device_credential`, `client_id` (`maentl-desktop`
+   `grant_type=urn:midiora:params:oauth:grant-type:device_credential`, `client_id` (`maentl-desktop`
    or `maentl-extension`) and the three values. A token has only the `ingest` scope.
 4. With the token it calls `POST /api/ingest/activities` and `GET /api/ingest/session`. Every other
    endpoint refuses device tokens.
@@ -272,14 +272,14 @@ one time entry (unique index), and changes to one user's inbox are serialised wi
 
 | Project | What it is |
 | --- | --- |
-| `TaxFlow.Desktop.Core` | Segmenting, redaction, signal extraction, document reading, API client, encrypted queue. No Windows code; tested on any OS. |
-| `TaxFlow.Desktop` | The tray app (.NET 10, WinForms): foreground window and idle time, DPAPI storage, menu, pairing and "See my data". |
-| `TaxFlow.Desktop.Tests` | Unit tests for the core. |
+| `Midiora.Desktop.Core` | Segmenting, redaction, signal extraction, document reading, API client, encrypted queue. No Windows code; tested on any OS. |
+| `Midiora.Desktop` | The tray app (.NET 10, WinForms): foreground window and idle time, DPAPI storage, menu, pairing and "See my data". |
+| `Midiora.Desktop.Tests` | Unit tests for the core. |
 
 Run it against the local stack:
 
 ```powershell
-dotnet run --project clients/desktop/TaxFlow.Desktop
+dotnet run --project clients/desktop/Midiora.Desktop
 ```
 
 The tray icon asks for a pairing code: in the web app open **Devices → Pair a device** and type the
@@ -296,7 +296,7 @@ What it never does: record keystrokes, screenshots or document text; record titl
 windows; send BSNs (replaced with `[bsn]` before anything is stored); run while paused, locked or unpaired.
 Excluded apps (`Capture:ExcludedApps`) are not recorded at all.
 
-Local data lives in `%LOCALAPPDATA%\TaxFlow`, encrypted with DPAPI for the Windows user: the device
+Local data lives in `%LOCALAPPDATA%\Midiora`, encrypted with DPAPI for the Windows user: the device
 credential and activity waiting to be sent (kept while offline). "See my data" shows today's blocks
 exactly as sent, and lets the user remove blocks before they are sent. Unpairing, or the firm revoking
 the device, removes everything.
@@ -316,7 +316,7 @@ Load it for testing:
 - **Firefox:** `about:debugging` → This Firefox → **Load Temporary Add-on** →
   `clients/extension/dist/firefox/manifest.json` (removed again when Firefox closes).
 
-Click the TaxFlow icon, type the address (`http://localhost:8080` locally) and a code from
+Click the Midiora icon, type the address (`http://localhost:8080` locally) and a code from
 **Devices → Pair a device**. The browser asks to allow that one address; the extension has no other
 host access.
 
@@ -329,7 +329,7 @@ What it records, only while a browser window has focus and the user is active (2
   screenshots, cookies, form data, history. There are no content scripts.
 
 Permissions: `tabs` (title and address of the tab in front), `idle`, `storage`, `alarms`, and the one
-TaxFlow host chosen when pairing. The popup shows the status, pause, and today's blocks; blocks not
+Midiora host chosen when pairing. The popup shows the status, pause, and today's blocks; blocks not
 yet sent can be removed there. Unpairing, or the firm revoking the browser, deletes everything stored.
 
 Publishing (Phase 2): Chrome Web Store, Edge Add-ons and Firefox Add-ons (set the Gecko ID in

@@ -24,7 +24,7 @@ const ExportView: React.FC = () => {
   const download = useExportTimeEntries({
     mutation: {
       onSuccess: (response, { data }) => {
-        saveCsv(String(response.data), `taxflow-time-${data.from}-${data.to}.csv`)
+        saveCsv(String(response.data), `midiora-time-${data.from}-${data.to}.csv`)
         return refreshTime(queryClient)
       },
     },
@@ -57,7 +57,7 @@ const ExportView: React.FC = () => {
         </Button>
       </form>
       <p className="mb-4 max-w-3xl text-sm text-muted-foreground">
-        The file holds names of clients and colleagues: keep it only as long as you need it. TaxFlow keeps no copy. Exported
+        The file holds names of clients and colleagues: keep it only as long as you need it. Midiora keeps no copy. Exported
         time is marked, so the next file does not hold it twice. Colleagues see that you exported their time.
       </p>
       <ErrorText>

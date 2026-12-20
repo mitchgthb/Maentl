@@ -1,8 +1,8 @@
-// The TaxFlow API as a device sees it: pair once with a code, exchange the device secret for
+// The Midiora API as a device sees it: pair once with a code, exchange the device secret for
 // short-lived tokens, send activity. Nothing else is reachable with a device token.
 
 export const CLIENT_ID = "maentl-extension"
-const DEVICE_GRANT = "urn:taxflow:params:oauth:grant-type:device_credential"
+const DEVICE_GRANT = "urn:midiora:params:oauth:grant-type:device_credential"
 
 export interface Credential {
   server: string
@@ -60,7 +60,7 @@ export function validateServer(input: string): string {
   try {
     url = new URL(input.trim())
   } catch {
-    throw new ApiError("invalid", "Enter the TaxFlow address, for example https://taxflow.yourfirm.nl.")
+    throw new ApiError("invalid", "Enter the Midiora address, for example https://midiora.yourfirm.nl.")
   }
   const local = LOOPBACK.has(url.hostname)
   if (url.protocol !== "https:" && !(url.protocol === "http:" && local)) {
@@ -72,7 +72,7 @@ export function validateServer(input: string): string {
 
 type Fetch = typeof fetch
 
-export class TaxFlowApi {
+export class MidioraApi {
   private token: { value: string; expires: number; deviceId: string } | null = null
   private readonly fetchImpl: Fetch
   private readonly now: () => number
@@ -90,7 +90,7 @@ export class TaxFlowApi {
       body: JSON.stringify({ code, name, kind: "BrowserExtension", platform }),
     })
     if (res.status === 400 || res.status === 404) throw new ApiError("invalid", await problem(res, "The pairing code is not valid or has expired."))
-    if (!res.ok) throw new ApiError("offline", `TaxFlow answered ${res.status}. Try again later.`)
+    if (!res.ok) throw new ApiError("offline", `Midiora answered ${res.status}. Try again later.`)
     const body = (await res.json()) as { tenantId: string; deviceId: string; deviceSecret: string; userEmail: string }
     return { server, tenantId: body.tenantId, deviceId: body.deviceId, deviceSecret: body.deviceSecret, userEmail: body.userEmail }
   }
@@ -130,10 +130,10 @@ export class TaxFlowApi {
       // Revoked devices are refused here before their token runs out: check with a fresh token.
       this.token = null
       await this.accessToken(credential)
-      throw new ApiError("rejected", await problem(res, "TaxFlow refused this activity."))
+      throw new ApiError("rejected", await problem(res, "Midiora refused this activity."))
     }
-    if (res.status === 400) throw new ApiError("rejected", await problem(res, "TaxFlow refused this activity."))
-    throw new ApiError("offline", `TaxFlow answered ${res.status}.`)
+    if (res.status === 400) throw new ApiError("rejected", await problem(res, "Midiora refused this activity."))
+    throw new ApiError("offline", `Midiora answered ${res.status}.`)
   }
 
   private async accessToken(credential: Credential): Promise<string> {
@@ -150,9 +150,9 @@ export class TaxFlowApi {
       }).toString(),
     })
     if (res.status === 400 || res.status === 401 || res.status === 403) {
-      throw new ApiError("revoked", "This browser is no longer paired with TaxFlow. Pair it again.")
+      throw new ApiError("revoked", "This browser is no longer paired with Midiora. Pair it again.")
     }
-    if (!res.ok) throw new ApiError("offline", `TaxFlow answered ${res.status}.`)
+    if (!res.ok) throw new ApiError("offline", `Midiora answered ${res.status}.`)
     const body = (await res.json()) as { access_token: string; expires_in: number }
     this.token = { value: body.access_token, expires: this.now() + body.expires_in * 1000, deviceId: credential.deviceId }
     return body.access_token
@@ -169,7 +169,7 @@ export class TaxFlowApi {
         signal: AbortSignal.timeout(20_000),
       })
     } catch {
-      throw new ApiError("offline", "TaxFlow cannot be reached.")
+      throw new ApiError("offline", "Midiora cannot be reached.")
     }
   }
 }

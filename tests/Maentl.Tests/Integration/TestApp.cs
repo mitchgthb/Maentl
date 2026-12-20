@@ -58,7 +58,7 @@ public sealed class TestApp : IAsyncLifetime
 
     public ShiftedClock Clock { get; } = new();
 
-    public string AnchorFile { get; } = Path.Combine(Path.GetTempPath(), $"taxflow-test-anchors-{Guid.NewGuid():N}.jsonl");
+    public string AnchorFile { get; } = Path.Combine(Path.GetTempPath(), $"midiora-test-anchors-{Guid.NewGuid():N}.jsonl");
 
     public bool Available { get; private set; }
     public string OwnerConnection { get; private set; } = "";

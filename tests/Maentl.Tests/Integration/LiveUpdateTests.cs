@@ -17,7 +17,7 @@ namespace Maentl.Tests.Integration;
 public sealed class LiveUpdateTests(TestApp app) : IClassFixture<TestApp>
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
-    private const string DeviceGrant = "urn:taxflow:params:oauth:grant-type:device_credential";
+    private const string DeviceGrant = "urn:midiora:params:oauth:grant-type:device_credential";
 
     private sealed record CodeBody(string Code, DateTime ExpiresAt);
     private sealed record CredentialBody(Guid TenantId, Guid DeviceId, string DeviceSecret, string UserEmail);

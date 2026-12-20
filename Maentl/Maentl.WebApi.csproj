@@ -10,7 +10,7 @@
   <PropertyGroup Condition="'$(GenerateOpenApi)' == 'true'">
     <OpenApiGenerateDocuments>true</OpenApiGenerateDocuments>
     <OpenApiDocumentsDirectory>$(MSBuildProjectDirectory)/../Maentl.SPA/openapi</OpenApiDocumentsDirectory>
-    <OpenApiGenerateDocumentsOptions>--file-name taxflow-api</OpenApiGenerateDocumentsOptions>
+    <OpenApiGenerateDocumentsOptions>--file-name midiora-api</OpenApiGenerateDocumentsOptions>
   </PropertyGroup>
   <PropertyGroup Condition="'$(GenerateOpenApi)' != 'true'">
     <OpenApiGenerateDocuments>false</OpenApiGenerateDocuments>

@@ -34,7 +34,7 @@ export const apiFetch = async <T>(url: string, init: RequestInit = {}): Promise<
     response.status === 204 ? undefined : type.includes("json") ? await response.json() : await response.text()
 
   if (!response.ok) {
-    if (response.status === 401) window.dispatchEvent(new Event("taxflow:unauthorized"))
+    if (response.status === 401) window.dispatchEvent(new Event("midiora:unauthorized"))
     const problem = (typeof body === "object" && body !== null ? body : {}) as Problem
     throw new ApiError(response.status, problem.title ?? `Request failed (${response.status}).`, problem.errors ?? {})
   }

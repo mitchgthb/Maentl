@@ -78,7 +78,7 @@ const Sidebar: React.FC = () => {
 
   return (
     <aside className="flex min-h-screen w-64 flex-col border-r border-gray-200 bg-white p-4 shadow-sm">
-      <div className="mb-8 text-2xl font-bold">TaxFlow</div>
+      <div className="mb-8 text-2xl font-bold">Midiora</div>
       <nav className="flex flex-col gap-1">
         <Links items={mine(workItems)} counts={{ "/time": { count: todo?.returned ?? 0, what: "returned" } }} />
         {team.length > 0 && (

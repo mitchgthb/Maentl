@@ -97,7 +97,7 @@ namespace Maentl.WebApi.Controllers
         }
     }
 
-    /// <summary>What TaxFlow keeps about the signed-in user and who sees it. Always about the caller, never about someone else.</summary>
+    /// <summary>What Midiora keeps about the signed-in user and who sees it. Always about the caller, never about someone else.</summary>
     [Route("api/my-data")]
     [ApiController]
     public sealed class MyDataController(BL.Privacy.IMyDataService myData, BL.Privacy.ICapturePauseService pauses) : ControllerBase
@@ -270,7 +270,7 @@ namespace Maentl.WebApi.Controllers
         public async Task<FileContentResult> Export(TimeExportRequest request)
         {
             Response.Headers.CacheControl = "no-store";
-            return File(Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(await exports.ExportAsync(request))).ToArray(), "text/csv", "taxflow-time.csv");
+            return File(Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(await exports.ExportAsync(request))).ToArray(), "text/csv", "midiora-time.csv");
         }
 
         [HttpGet("exports", Name = "listTimeExports")]
@@ -308,7 +308,7 @@ namespace Maentl.WebApi.Controllers
         public async Task<FileContentResult> Export(AuditFilter filter)
         {
             Response.Headers.CacheControl = "no-store";
-            return File(Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(await audit.ExportAsync(filter))).ToArray(), "text/csv", "taxflow-audit-log.csv");
+            return File(Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(await audit.ExportAsync(filter))).ToArray(), "text/csv", "midiora-audit-log.csv");
         }
     }
 }

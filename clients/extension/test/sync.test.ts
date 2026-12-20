@@ -1,17 +1,17 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { ApiError, pauseRuns, TaxFlowApi, validateServer, webPause, type ActivityRequest, type Credential } from "../src/core/api.ts"
+import { ApiError, pauseRuns, MidioraApi, validateServer, webPause, type ActivityRequest, type Credential } from "../src/core/api.ts"
 import { browserName, emptyQueue, enqueue, MAX_PENDING, pruneSent, removePending, syncOnce, toRequest } from "../src/core/queue.ts"
 
 const credential: Credential = {
-  server: "https://taxflow.test",
+  server: "https://midiora.test",
   tenantId: "t1",
   deviceId: "d1",
   deviceSecret: "secret",
   userEmail: "alice@a.test",
 }
 
-/** A fake TaxFlow server: answers token and ingest calls, records what it got. */
+/** A fake Midiora server: answers token and ingest calls, records what it got. */
 function fakeServer(options: { refuse?: (a: ActivityRequest) => boolean; revoked?: boolean; down?: boolean } = {}) {
   const calls: { url: string; init: RequestInit }[] = []
   const batches: ActivityRequest[][] = []
@@ -32,18 +32,18 @@ function fakeServer(options: { refuse?: (a: ActivityRequest) => boolean; revoked
     }
     return new Response("", { status: 404 })
   }) as typeof fetch
-  return { api: new TaxFlowApi(fetchImpl), calls, batches }
+  return { api: new MidioraApi(fetchImpl), calls, batches }
 }
 
 const block = (title: string, startedAt = Date.UTC(2026, 11, 3, 9)) =>
   toRequest({ title, reference: null, signals: [], startedAt, endedAt: startedAt + 60_000 }, "d1", "Chrome")
 
 test("server address: HTTPS, or plain HTTP only on this computer", () => {
-  assert.equal(validateServer(" https://taxflow.firm.nl/path "), "https://taxflow.firm.nl")
+  assert.equal(validateServer(" https://midiora.firm.nl/path "), "https://midiora.firm.nl")
   assert.equal(validateServer("http://localhost:8080"), "http://localhost:8080")
-  assert.throws(() => validateServer("http://taxflow.firm.nl"), ApiError)
-  assert.throws(() => validateServer("https://u:p@taxflow.firm.nl"), ApiError)
-  assert.throws(() => validateServer("taxflow"), ApiError)
+  assert.throws(() => validateServer("http://midiora.firm.nl"), ApiError)
+  assert.throws(() => validateServer("https://u:p@midiora.firm.nl"), ApiError)
+  assert.throws(() => validateServer("midiora"), ApiError)
 })
 
 test("a pause from the web app: until a time, until resumed, or none", () => {

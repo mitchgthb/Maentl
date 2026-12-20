@@ -62,12 +62,12 @@ namespace BL.Devices
             var hash = Hash(NormalizeCode(request.Code));
             var code = await db.DeviceEnrolmentCodes.FirstOrDefaultAsync(c => c.CodeHash == hash && c.ExpiresAt > now);
             // Same answer for unknown, used and expired codes.
-            if (code is null) throw DomainException.Invalid("The pairing code is not valid or has expired. Create a new one in TaxFlow.");
+            if (code is null) throw DomainException.Invalid("The pairing code is not valid or has expired. Create a new one in Midiora.");
 
             var user = await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == code.UserId && u.TenantId == code.TenantId);
             var firmActive = await db.Tenants.AnyAsync(t => t.Id == code.TenantId && t.IsActive);
             if (user is not { IsActive: true } || !firmActive)
-                throw DomainException.Invalid("The pairing code is not valid or has expired. Create a new one in TaxFlow.");
+                throw DomainException.Invalid("The pairing code is not valid or has expired. Create a new one in Midiora.");
 
             // From here on the request works inside the code owner's firm (row-level security applies).
             tenantOverride.ActAs(code.TenantId, user.Id, user.Email);

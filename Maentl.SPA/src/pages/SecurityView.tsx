@@ -44,13 +44,13 @@ const SecurityView: React.FC = () => {
 
   return (
     <div className="max-w-3xl">
-      <PageHeader title="Security" description="How you sign in to TaxFlow." />
+      <PageHeader title="Security" description="How you sign in to Midiora." />
       <Card>
         <CardHeader>
           <CardTitle>Passkeys</CardTitle>
           <CardDescription>
             Sign in with your fingerprint, face or PIN instead of a password and a code. A passkey works only on the real
-            TaxFlow site, so a fake one cannot steal it.
+            Midiora site, so a fake one cannot steal it.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">

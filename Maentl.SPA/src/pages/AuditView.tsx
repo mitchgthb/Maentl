@@ -39,7 +39,7 @@ const Verification: React.FC = () => {
         <ShieldAlert className="size-5 shrink-0" />
         <p>
           The log was changed or is incomplete{result.firstBroken ? `, from event ${result.firstBroken}` : ""}. Leave
-          everything as it is and contact TaxFlow.
+          everything as it is and contact Midiora.
         </p>
       </div>
     )
@@ -115,7 +115,7 @@ const AuditView: React.FC = () => {
   const download = useExportAuditEvents({
     mutation: {
       onSuccess: (response, { data }) => {
-        saveCsv(String(response.data), `taxflow-audit-log-${data.from}-${data.to}.csv`)
+        saveCsv(String(response.data), `midiora-audit-log-${data.from}-${data.to}.csv`)
         return queryClient.invalidateQueries({ queryKey: getListAuditEventsQueryKey() }) // the export is in the log now
       },
     },
@@ -187,7 +187,7 @@ const AuditView: React.FC = () => {
               <Fragment key={e.id}>
                 <TableRow>
                   <TableCell className="whitespace-nowrap">{formatTime(e.at)}</TableCell>
-                  <TableCell>{e.actorEmail ?? "TaxFlow"}</TableCell>
+                  <TableCell>{e.actorEmail ?? "Midiora"}</TableCell>
                   <TableCell>{what}</TableCell>
                   <TableCell>{record}</TableCell>
                   <TableCell className="text-right">

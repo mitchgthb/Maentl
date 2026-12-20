@@ -1,4 +1,4 @@
-import { ApiError, type ActivityRequest, type Credential, type TaxFlowApi } from "./api.ts"
+import { ApiError, type ActivityRequest, type Credential, type MidioraApi } from "./api.ts"
 import type { Block } from "./tracker.ts"
 
 // Blocks waiting to be sent (kept while offline) and today's sent blocks (for "what was
@@ -68,7 +68,7 @@ export interface SyncResult {
  * Sends everything pending, in batches. A batch the server refuses is retried one block at a
  * time, so one bad block cannot hold up the rest; blocks refused on their own are dropped.
  */
-export async function syncOnce(api: TaxFlowApi, credential: Credential, queue: QueueState): Promise<SyncResult> {
+export async function syncOnce(api: MidioraApi, credential: Credential, queue: QueueState): Promise<SyncResult> {
   if (queue.pending.length === 0) return { outcome: "nothing", queue, sent: 0, dropped: 0 }
   let pending = [...queue.pending]
   const sent = [...queue.sent]

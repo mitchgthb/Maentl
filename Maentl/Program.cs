@@ -79,7 +79,7 @@ if (!generatingOpenApi) builder.Services.AddHostedService(sp => sp.GetRequiredSe
 var anchorFile = builder.Configuration["Audit:AnchorFile"];
 if (string.IsNullOrWhiteSpace(anchorFile))
     anchorFile = OpenIddictSetup.IsLocal(builder.Environment)
-        ? Path.Combine(Path.GetTempPath(), "taxflow-audit-anchors.jsonl")
+        ? Path.Combine(Path.GetTempPath(), "midiora-audit-anchors.jsonl")
         : throw new InvalidOperationException("Audit:AnchorFile is not set (a file outside the database server, on storage that only allows adding).");
 builder.Services.AddSingleton<BL.Audit.IAuditAnchorStore>(new FileAuditAnchorStore(anchorFile));
 builder.Services.AddScoped<BL.Audit.IAuditChainService, BL.Audit.AuditChainService>();
@@ -117,7 +117,7 @@ builder.Services.ConfigureHttpJsonOptions(o =>
 });
 builder.Services.AddOpenApi(o => o.AddDocumentTransformer((doc, _, _) =>
 {
-    doc.Info.Title = "TaxFlow API";
+    doc.Info.Title = "Midiora API";
     doc.Info.Version = "v1";
     doc.Servers = [];
     return Task.CompletedTask;

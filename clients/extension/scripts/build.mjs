@@ -11,13 +11,13 @@ const pkg = JSON.parse(await readFile(path.join(root, "package.json"), "utf8"))
 
 const base = {
   manifest_version: 3,
-  name: "TaxFlow",
+  name: "Midiora",
   version: pkg.version,
-  description: "Records time on your firm's business sites for TaxFlow time suggestions. Private windows are never recorded.",
+  description: "Records time on your firm's business sites for Midiora time suggestions. Private windows are never recorded.",
   permissions: ["tabs", "idle", "storage", "alarms"],
-  // The TaxFlow address is chosen when pairing; the extension asks for that one host only then.
+  // The Midiora address is chosen when pairing; the extension asks for that one host only then.
   optional_host_permissions: ["https://*/*", "http://localhost/*", "http://127.0.0.1/*"],
-  action: { default_popup: "popup.html", default_title: "TaxFlow" },
+  action: { default_popup: "popup.html", default_title: "Midiora" },
   incognito: "not_allowed",
   content_security_policy: { extension_pages: "script-src 'self'; object-src 'none'; base-uri 'none'" },
 }
@@ -30,7 +30,7 @@ const targets = {
     browser_specific_settings: {
       gecko: {
         // Replace with the firm's own add-on ID before publishing on addons.mozilla.org.
-        id: "taxflow-extension@maentl",
+        id: "midiora-extension@maentl",
         strict_min_version: "128.0",
         data_collection_permissions: { required: ["browsingActivity"] },
       },
@@ -53,7 +53,7 @@ for (const [target, manifest] of Object.entries(targets)) {
         minify: false,
         target: "es2022",
         reportCompressedSize: false,
-        lib: { entry: path.join(root, "src", `${entry}.ts`), formats: ["iife"], name: `taxflow_${entry}`, fileName: () => `${entry}.js` },
+        lib: { entry: path.join(root, "src", `${entry}.ts`), formats: ["iife"], name: `midiora_${entry}`, fileName: () => `${entry}.js` },
       },
     })
   }

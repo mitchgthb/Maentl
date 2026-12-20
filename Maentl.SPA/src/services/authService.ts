@@ -40,7 +40,7 @@ async function bff<T>(path: string, init: RequestInit = {}): Promise<T> {
   )
   if (!res.ok) {
     // On these the session is over; on the sign-in calls a 401 is a wrong password.
-    if (res.status === 401 && /^\/(passkeys|step-up)/.test(path)) window.dispatchEvent(new Event("taxflow:unauthorized"))
+    if (res.status === 401 && /^\/(passkeys|step-up)/.test(path)) window.dispatchEvent(new Event("midiora:unauthorized"))
     let message = `Request failed (${res.status}).`
     try {
       const problem = (await res.json()) as { title?: string }

@@ -150,7 +150,7 @@ namespace BL.Import
                 }
                 if (field == Field.Bsn)
                 {
-                    warnings.Add($"Column \"{headers[i]}\" looks like a BSN column and was ignored. TaxFlow never stores BSNs.");
+                    warnings.Add($"Column \"{headers[i]}\" looks like a BSN column and was ignored. Midiora never stores BSNs.");
                     continue;
                 }
                 if (!columns.TryAdd(field, i))

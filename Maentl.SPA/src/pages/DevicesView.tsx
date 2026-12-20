@@ -31,7 +31,7 @@ const PairingCode: React.FC<{ code: EnrolmentCodeResponse; onClose: () => void }
       <CardHeader>
         <CardTitle>Pairing code</CardTitle>
         <CardDescription>
-          Type this code into the TaxFlow desktop app or browser extension. It works once and only for your account.
+          Type this code into the Midiora desktop app or browser extension. It works once and only for your account.
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-wrap items-center gap-6">

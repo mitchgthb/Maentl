@@ -254,7 +254,7 @@ public sealed class SignInTests(TestApp app) : IClassFixture<TestApp>
 
         var key = new SoftwarePasskey();
         Assert.Equal(HttpStatusCode.OK, (await AddAsync(client, key)).StatusCode);
-        key.Origin = "https://taxflow-login.test";
+        key.Origin = "https://midiora-login.test";
         Assert.Equal(HttpStatusCode.Unauthorized, (await LoginAsync(app.CreateClient(), key)).StatusCode);
         key.Origin = "https://localhost";
         key.ChecksWhoHoldsIt = false;

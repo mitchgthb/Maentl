@@ -36,8 +36,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       queryClient.setQueryData(["session"], null)
       queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== "session" })
     }
-    window.addEventListener("taxflow:unauthorized", ended)
-    return () => window.removeEventListener("taxflow:unauthorized", ended)
+    window.addEventListener("midiora:unauthorized", ended)
+    return () => window.removeEventListener("midiora:unauthorized", ended)
   }, [queryClient])
 
   const refresh = async () => {

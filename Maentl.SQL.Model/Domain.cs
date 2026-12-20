@@ -76,7 +76,7 @@ namespace Maentl.SQL.Model
         public bool IsActive { get; set; } = true;
     }
 
-    /// <summary>The spine of TaxFlow: one client × service type × tax year (e.g. IB 2026 — Jansen BV).</summary>
+    /// <summary>The spine of Midiora: one client × service type × tax year (e.g. IB 2026 — Jansen BV).</summary>
     public class Dossier : TenantEntityBase<Guid>, IAuditLogged
     {
         public Guid ClientId { get; set; }

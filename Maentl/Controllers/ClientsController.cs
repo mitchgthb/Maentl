@@ -64,6 +64,6 @@ namespace Maentl.WebApi.Controllers
             File(Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(
                     "klantnummer;naam;kvk;btw;domeinen;contactpersoon;email;telefoon\r\n" +
                     "1001;Jansen BV;12345678;NL123456789B01;jansen.nl;Piet Jansen;piet@jansen.nl;0201234567\r\n")).ToArray(),
-                "text/csv", "taxflow-clients-template.csv");
+                "text/csv", "midiora-clients-template.csv");
     }
 }

@@ -8,7 +8,7 @@ using Microsoft.Net.Http.Headers;
 namespace Maentl.Infrastructure
 {
     /// <summary>
-    /// How TaxFlow speaks HTTP. Request smuggling needs two servers that read the same bytes as
+    /// How Midiora speaks HTTP. Request smuggling needs two servers that read the same bytes as
     /// different requests. So: the API serves the web app itself (one server, one parser, one set of
     /// headers), and whatever another server could read differently is refused and its connection
     /// closed, also where the HTTP standard would allow it.
@@ -33,7 +33,7 @@ namespace Maentl.Infrastructure
             var local = OpenIddictSetup.IsLocal(builder.Environment);
             var hosts = builder.Configuration["AllowedHosts"];
             if (!local && (string.IsNullOrWhiteSpace(hosts) || hosts.Contains('*')))
-                throw new InvalidOperationException("AllowedHosts is not set: the host name of the web app, without wildcards (for example app.taxflow.nl).");
+                throw new InvalidOperationException("AllowedHosts is not set: the host name of the web app, without wildcards (for example app.midiora.nl).");
 
             // Behind a proxy, only that proxy may say who the client is (rate limits, audit log) and that
             // the connection was HTTPS. Not set: X-Forwarded-* from anyone is ignored.

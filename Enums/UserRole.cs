@@ -18,7 +18,7 @@ namespace Enums
         /// <summary>Keeps clients and dossiers up to date.</summary>
         Assistant = 3,
 
-        /// <summary>Configures TaxFlow: users, devices, settings, audit log. Sees nobody's time.</summary>
+        /// <summary>Configures Midiora: users, devices, settings, audit log. Sees nobody's time.</summary>
         Admin = 4
     }
 }

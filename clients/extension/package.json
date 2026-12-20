@@ -1,9 +1,9 @@
 {
-  "name": "taxflow-extension",
+  "name": "midiora-extension",
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "TaxFlow browser extension for Chrome, Edge and Firefox. No runtime dependencies.",
+  "description": "Midiora browser extension for Chrome, Edge and Firefox. No runtime dependencies.",
   "engines": {
     "node": ">=22.18.0"
   },

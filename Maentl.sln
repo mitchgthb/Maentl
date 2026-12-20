@@ -26,11 +26,11 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Maentl.Tests", "tests\Maent
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "clients", "clients", "{9123F88B-E531-3118-42D7-ED8CEF4BD00E}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TaxFlow.Desktop.Core", "clients\desktop\TaxFlow.Desktop.Core\TaxFlow.Desktop.Core.csproj", "{CB08E8AB-B939-48BE-9FBD-14990CEFB1E1}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Midiora.Desktop.Core", "clients\desktop\Midiora.Desktop.Core\Midiora.Desktop.Core.csproj", "{CB08E8AB-B939-48BE-9FBD-14990CEFB1E1}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TaxFlow.Desktop", "clients\desktop\TaxFlow.Desktop\TaxFlow.Desktop.csproj", "{3D76CC75-A3DD-4513-93FB-DB5F73A01219}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Midiora.Desktop", "clients\desktop\Midiora.Desktop\Midiora.Desktop.csproj", "{3D76CC75-A3DD-4513-93FB-DB5F73A01219}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TaxFlow.Desktop.Tests", "clients\desktop\TaxFlow.Desktop.Tests\TaxFlow.Desktop.Tests.csproj", "{6C34B6A6-2B74-4C73-BBC1-01CF09AAA06E}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Midiora.Desktop.Tests", "clients\desktop\Midiora.Desktop.Tests\Midiora.Desktop.Tests.csproj", "{6C34B6A6-2B74-4C73-BBC1-01CF09AAA06E}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution

@@ -1,18 +1,18 @@
 import { ext, type Message, type Reply, type Status, type TodayItem, type TrackingStatus } from "./browser.ts"
-import { ApiError, pauseRuns, TaxFlowApi, validateServer, webPause, type Credential } from "./core/api.ts"
+import { ApiError, pauseRuns, MidioraApi, validateServer, webPause, type Credential } from "./core/api.ts"
 import { browserName, emptyQueue, enqueue, pruneSent, removePending, syncOnce, toRequest, type QueueState } from "./core/queue.ts"
 import { describe, emptyState, observe, type Page, type TrackerState } from "./core/tracker.ts"
 
 // The background of the extension. It watches which tab is in front (only while a browser
 // window has focus and the user is active), turns that into work blocks and sends them to
-// TaxFlow. MV3 can stop this script at any moment, so all state lives in storage:
+// Midiora. MV3 can stop this script at any moment, so all state lives in storage:
 //   storage.session: the block being recorded right now
 //   storage.local:   the device credential, the queue, pause, the firm's business sites
 // Every change runs through one queue (serial) so two events never interleave.
 
 const IDLE_SECONDS = 120
 const APP = browserName(navigator.userAgent)
-const api = new TaxFlowApi()
+const api = new MidioraApi()
 
 interface Local {
   credential?: Credential
@@ -105,19 +105,19 @@ async function sync(): Promise<void> {
     }
   } catch (error) {
     if (error instanceof ApiError && error.kind === "revoked") return forget(error.message)
-    await save({ offline: true, lastError: error instanceof Error ? error.message : "TaxFlow cannot be reached." })
+    await save({ offline: true, lastError: error instanceof Error ? error.message : "Midiora cannot be reached." })
     return
   }
 
   if (!local.credential) return
   const result = await syncOnce(api, local.credential, pruneSent(local.queue ?? emptyQueue(), startOfToday()))
-  if (result.outcome === "revoked") return forget(result.message ?? "This browser is no longer paired with TaxFlow.")
+  if (result.outcome === "revoked") return forget(result.message ?? "This browser is no longer paired with Midiora.")
   const offline = result.outcome === "offline"
   await save({
     queue: result.queue,
     offline,
     lastSync: offline ? (local.lastSync ?? null) : Date.now(),
-    lastError: offline ? (result.message ?? "TaxFlow cannot be reached.") : null,
+    lastError: offline ? (result.message ?? "Midiora cannot be reached.") : null,
   })
 }
 
@@ -153,10 +153,10 @@ async function status(): Promise<Status> {
 async function updateBadge(): Promise<void> {
   const s = await status()
   const badge: Record<TrackingStatus, [string, string, string]> = {
-    "not-paired": ["!", "#b91c1c", "TaxFlow: not paired"],
-    tracking: ["", "#15803d", `TaxFlow: recording business sites for ${s.userEmail ?? ""}`],
-    paused: ["II", "#6b7280", "TaxFlow: paused"],
-    offline: ["…", "#b45309", "TaxFlow: offline, activity is kept until TaxFlow can be reached"],
+    "not-paired": ["!", "#b91c1c", "Midiora: not paired"],
+    tracking: ["", "#15803d", `Midiora: recording business sites for ${s.userEmail ?? ""}`],
+    paused: ["II", "#6b7280", "Midiora: paused"],
+    offline: ["…", "#b45309", "Midiora: offline, activity is kept until Midiora can be reached"],
   }
   const [text, color, title] = badge[s.status]
   await ext.action.setBadgeText({ text })
@@ -185,7 +185,7 @@ async function pair(serverInput: string, code: string): Promise<void> {
   if ((await load()).credential && typeof pairedCode === "string" && sameCode(pairedCode, code)) return
 
   if (!(await ext.permissions.contains(hostPermission(server)))) {
-    throw new ApiError("invalid", "Allow the extension to reach this TaxFlow address, then try again.")
+    throw new ApiError("invalid", "Allow the extension to reach this Midiora address, then try again.")
   }
   await ext.storage.session.remove("pendingPair")
   await forget(null, true)

@@ -40,15 +40,15 @@ async function refreshStatus(): Promise<Status> {
 }
 
 function pairView(status: Status, error: string | null): HTMLElement {
-  const server = el("input", { type: "url", placeholder: "https://taxflow.yourfirm.nl", required: true, id: "server" })
+  const server = el("input", { type: "url", placeholder: "https://midiora.yourfirm.nl", required: true, id: "server" })
   const code = el("input", { type: "text", placeholder: "ABCD-EFGH", required: true, id: "code", autocomplete: "off", spellcheck: false })
   const message = el("p", { className: "error", textContent: error ?? status.lastError ?? "" })
   const button = el("button", { type: "submit", textContent: "Pair" })
 
   const form = el("form", {},
-    el("h1", { textContent: "Pair this browser with TaxFlow" }),
-    el("p", { className: "muted", textContent: "In TaxFlow, open Devices and click Pair a device. Type the address and the code shown there." }),
-    el("label", { htmlFor: "server", textContent: "TaxFlow address" }), server,
+    el("h1", { textContent: "Pair this browser with Midiora" }),
+    el("p", { className: "muted", textContent: "In Midiora, open Devices and click Pair a device. Type the address and the code shown there." }),
+    el("label", { htmlFor: "server", textContent: "Midiora address" }), server,
     el("label", { htmlFor: "code", textContent: "Pairing code" }), code,
     button, message,
   )
@@ -69,7 +69,7 @@ function pairView(status: Status, error: string | null): HTMLElement {
     // Asked here, during the click (no await before it): browsers only show the prompt for a user action.
     ext.permissions.request({ origins: [`${origin.protocol}//${origin.hostname}/*`] })
       .then((granted) => {
-        if (!granted) throw new Error("Without this permission the extension cannot send to TaxFlow.")
+        if (!granted) throw new Error("Without this permission the extension cannot send to Midiora.")
         return act({ type: "pair", server: origin.origin, code: code.value })
       })
       .catch((e: unknown) => {
@@ -83,12 +83,12 @@ function pairView(status: Status, error: string | null): HTMLElement {
 function statusLine(status: Status): string {
   switch (status.status) {
     case "paused":
-      if (status.pausedInWeb && status.pausedUntil === -1) return "Paused in TaxFlow, for all your devices. Resume it there under My data."
+      if (status.pausedInWeb && status.pausedUntil === -1) return "Paused in Midiora, for all your devices. Resume it there under My data."
       return status.pausedUntil === -1
         ? "Paused until you resume."
-        : `Paused${status.pausedInWeb ? " in TaxFlow, for all your devices," : ""} until ${new Date(status.pausedUntil ?? 0).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}.`
+        : `Paused${status.pausedInWeb ? " in Midiora, for all your devices," : ""} until ${new Date(status.pausedUntil ?? 0).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}.`
     case "offline":
-      return "TaxFlow cannot be reached. Activity is kept and sent later."
+      return "Midiora cannot be reached. Activity is kept and sent later."
     default:
       return "Recording the firm's business sites while you work in this browser."
   }
@@ -108,7 +108,7 @@ function pairedView(status: Status, error: string | null): HTMLElement {
   unpair.addEventListener("click", () => {
     if (window.confirm("Unpair this browser? Activity not yet sent is deleted.")) void act({ type: "unpair" })
   })
-  const open = el("a", { href: status.server ?? "#", target: "_blank", rel: "noopener noreferrer", textContent: "Open TaxFlow" })
+  const open = el("a", { href: status.server ?? "#", target: "_blank", rel: "noopener noreferrer", textContent: "Open Midiora" })
 
   const list = el("ul", { className: "today" })
   for (const item of status.today) {
@@ -130,12 +130,12 @@ function pairedView(status: Status, error: string | null): HTMLElement {
 
   const sites = el("details", {},
     el("summary", { textContent: `Business sites (${status.businessSites.length})` }),
-    el("p", { className: "muted", textContent: "These sites are recorded with page title and address. Every other site only as \"Other browsing\", without address. Private windows are never recorded. Your firm admin sets this list in TaxFlow." }),
+    el("p", { className: "muted", textContent: "These sites are recorded with page title and address. Every other site only as \"Other browsing\", without address. Private windows are never recorded. Your firm admin sets this list in Midiora." }),
     el("p", { textContent: status.businessSites.join(", ") || "None." }),
   )
 
   return el("div", {},
-    el("h1", { textContent: "TaxFlow" }),
+    el("h1", { textContent: "Midiora" }),
     el("p", { className: "muted", textContent: status.userEmail ? `Signed in as ${status.userEmail}` : "" }),
     el("p", { className: `status ${status.status}`, textContent: statusLine(status) }),
     error ? el("p", { className: "error", textContent: error }) : null,

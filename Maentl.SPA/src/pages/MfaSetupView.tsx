@@ -75,7 +75,7 @@ const MfaSetupView: React.FC = () => {
   }
 
   return (
-    <Page title="Set up two-step sign-in" description="TaxFlow requires an authenticator app (Microsoft Authenticator, Google Authenticator or similar).">
+    <Page title="Set up two-step sign-in" description="Midiora requires an authenticator app (Microsoft Authenticator, Google Authenticator or similar).">
       {setup.isPending && <Loader2 className="mx-auto h-6 w-6 animate-spin" />}
       {setup.error && (
         <Alert variant="destructive">

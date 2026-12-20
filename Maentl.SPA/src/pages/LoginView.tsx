@@ -88,7 +88,7 @@ const LoginView: React.FC = () => {
           <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-blue-100">
             <Shield className="h-6 w-6 text-blue-600" />
           </div>
-          <CardTitle className="text-2xl font-bold">Sign in to TaxFlow</CardTitle>
+          <CardTitle className="text-2xl font-bold">Sign in to Midiora</CardTitle>
           <CardDescription>
             {step === "password" && "Use your work email and password."}
             {step === "code" && "Enter the 6-digit code from your authenticator app. Each code works once."}

@@ -207,7 +207,7 @@ public sealed partial class PermissionMatrixTests(TestApp app) : IClassFixture<T
         var credential = (await enrol.Content.ReadFromJsonAsync<CredentialBody>(Ct))!;
         var token = await app.CreateClient(csrfHeader: false).PostAsync("/connect/token", new FormUrlEncodedContent(new Dictionary<string, string>
         {
-            ["grant_type"] = "urn:taxflow:params:oauth:grant-type:device_credential", ["client_id"] = "maentl-desktop",
+            ["grant_type"] = "urn:midiora:params:oauth:grant-type:device_credential", ["client_id"] = "maentl-desktop",
             ["tenant_id"] = credential.TenantId.ToString(), ["device_id"] = credential.DeviceId.ToString(), ["device_secret"] = credential.DeviceSecret,
         }), Ct);
         var client = app.CreateClient(csrfHeader: false);

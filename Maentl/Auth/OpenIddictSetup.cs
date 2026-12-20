@@ -31,7 +31,7 @@ namespace Maentl.Auth
         /// Enrolled devices exchange their own credential (tenant_id, device_id, device_secret) for a
         /// short-lived access token. No user password or MFA code ever lives on the device.
         /// </summary>
-        public const string DeviceGrantType = "urn:taxflow:params:oauth:grant-type:device_credential";
+        public const string DeviceGrantType = "urn:midiora:params:oauth:grant-type:device_credential";
 
         /// <summary>Environments where throwaway signing keys and plain HTTP are acceptable.</summary>
         public static bool IsLocal(IWebHostEnvironment env) =>
@@ -98,7 +98,7 @@ namespace Maentl.Auth
             var desktop = new OpenIddictApplicationDescriptor
             {
                 ClientId = DesktopClientId,
-                DisplayName = "TaxFlow desktop app",
+                DisplayName = "Midiora desktop app",
                 ClientType = ClientTypes.Public,
                 ConsentType = ConsentTypes.Implicit, // our own app: no consent screen
                 Permissions =
@@ -121,7 +121,7 @@ namespace Maentl.Auth
             var extension = new OpenIddictApplicationDescriptor
             {
                 ClientId = ExtensionClientId,
-                DisplayName = "TaxFlow browser extension",
+                DisplayName = "Midiora browser extension",
                 ClientType = ClientTypes.Public,
                 ConsentType = ConsentTypes.Implicit,
                 Permissions =
@@ -199,7 +199,7 @@ namespace Maentl.Auth
         private static async Task<IResult> DeviceTokenAsync(
             OpenIddictRequest request, BL.Devices.IDeviceService devices, SignInManager<AppUser> signIn)
         {
-            static IResult Refused() => Forbid(Errors.InvalidGrant, "The device is not enrolled or was revoked. Pair it again in TaxFlow.");
+            static IResult Refused() => Forbid(Errors.InvalidGrant, "The device is not enrolled or was revoked. Pair it again in Midiora.");
 
             if (!Guid.TryParse((string?)request["tenant_id"], out var tenantId)
                 || !Guid.TryParse((string?)request["device_id"], out var deviceId)

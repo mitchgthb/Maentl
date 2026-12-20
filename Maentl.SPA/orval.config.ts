@@ -4,7 +4,7 @@ import { defineConfig } from "orval"
 //   npm run api:generate   (builds the API with -p:GenerateOpenApi=true, then runs Orval)
 // CI regenerates both and fails if the committed files differ.
 const input = {
-  target: "./openapi/taxflow-api.json",
+  target: "./openapi/midiora-api.json",
   // Session endpoints (/bff) are small and hand-written in src/services/authService.ts.
   filters: { mode: "exclude" as const, tags: ["Bff"] },
 }

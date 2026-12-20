@@ -18,7 +18,7 @@ public sealed partial class HttpHardeningTests(TestApp app) : IClassFixture<Test
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private readonly string _webRoot = Directory.CreateTempSubdirectory("taxflow-web-").FullName;
+    private readonly string _webRoot = Directory.CreateTempSubdirectory("midiora-web-").FullName;
     private WebApplicationFactory<Program>? _server;
 
     public void Dispose()
@@ -32,7 +32,7 @@ public sealed partial class HttpHardeningTests(TestApp app) : IClassFixture<Test
     {
         app.SkipIfUnavailable();
         Directory.CreateDirectory(Path.Combine(_webRoot, "assets"));
-        File.WriteAllText(Path.Combine(_webRoot, "index.html"), "<!doctype html><title>TaxFlow</title>");
+        File.WriteAllText(Path.Combine(_webRoot, "index.html"), "<!doctype html><title>Midiora</title>");
         File.WriteAllText(Path.Combine(_webRoot, "assets", "index-abc.js"), "export {}");
         _server = app.Factory.WithWebHostBuilder(b => b.UseWebRoot(_webRoot).UseSetting("AllowedHosts", "localhost"));
         _server.UseKestrel(0);
@@ -161,8 +161,8 @@ public sealed partial class HttpHardeningTests(TestApp app) : IClassFixture<Test
             return raw;
         }
 
-        Assert.Contains("<title>TaxFlow</title>", await Fetch("/", 200, cache: "no-cache"));
-        Assert.Contains("<title>TaxFlow</title>", await Fetch("/people", 200, cache: "no-cache")); // the web app's own address
+        Assert.Contains("<title>Midiora</title>", await Fetch("/", 200, cache: "no-cache"));
+        Assert.Contains("<title>Midiora</title>", await Fetch("/people", 200, cache: "no-cache")); // the web app's own address
         await Fetch("/assets/index-abc.js", 200, cache: "public, max-age=31536000, immutable");
         await Fetch("/bff/user", 401);
         await Fetch("/api/time-entries?from=2026-01-01&to=2026-01-02", 401);
@@ -175,7 +175,7 @@ public sealed partial class HttpHardeningTests(TestApp app) : IClassFixture<Test
     public void Outside_development_the_host_name_is_required_and_only_the_named_proxy_is_believed()
     {
         app.SkipIfUnavailable();
-        foreach (var hosts in new[] { "*", "", "*.taxflow.test" })
+        foreach (var hosts in new[] { "*", "", "*.midiora.test" })
         {
             using var open = app.Factory.WithWebHostBuilder(b => b.UseEnvironment("Production").UseSetting("AllowedHosts", hosts));
             Assert.Contains("AllowedHosts", Assert.ThrowsAny<InvalidOperationException>(() => open.Services).Message);

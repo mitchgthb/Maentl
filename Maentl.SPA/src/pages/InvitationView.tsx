@@ -56,7 +56,7 @@ const InvitationView: React.FC = () => {
           <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-blue-100">
             <KeyRound className="h-6 w-6 text-blue-600" />
           </div>
-          <CardTitle className="text-2xl font-bold">Welcome to TaxFlow</CardTitle>
+          <CardTitle className="text-2xl font-bold">Welcome to Midiora</CardTitle>
           <CardDescription>Choose a password of at least 12 characters. Next you connect an authenticator app.</CardDescription>
         </CardHeader>
         <CardContent>

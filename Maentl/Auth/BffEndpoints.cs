@@ -159,7 +159,7 @@ namespace Maentl.Auth
                 key = await users.GetAuthenticatorKeyAsync(user);
             }
 
-            const string issuer = "TaxFlow";
+            const string issuer = "Midiora";
             var uri = $"otpauth://totp/{urlEncoder.Encode(issuer)}:{urlEncoder.Encode(user.Email!)}" +
                       $"?secret={key}&issuer={urlEncoder.Encode(issuer)}&digits=6";
             return Results.Ok(new MfaSetupResponse(key!, uri));
