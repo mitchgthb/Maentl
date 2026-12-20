@@ -15,8 +15,11 @@ namespace Maentl.Auth
     /// authenticator app stays: it is the way back in when a passkey is lost.
     /// The challenge travels in the short-lived __Host-maentl-2fa cookie and is used once.
     /// </summary>
-    public static class PasskeyEndpoints
+    public static partial class PasskeyEndpoints
     {
+        [GeneratedRegex(TextPatterns.Line, RegexOptions.None, RegexTimeout.Milliseconds)]
+        private static partial Regex LineRegex();
+
         public sealed record PasskeyRequest(JsonElement Credential);
         public sealed record NewPasskeyRequest(string Name, JsonElement Credential);
         public sealed record PasskeyResponse(string Id, string Name, DateTimeOffset CreatedAt);
@@ -137,7 +140,7 @@ namespace Maentl.Auth
             NewPasskeyRequest body, HttpContext http, UserManager<AppUser> users, SignInManager<AppUser> signIn, MaentlDbContext db)
         {
             var name = (body.Name ?? string.Empty).Trim();
-            if (name.Length is 0 or > 100 || !Regex.IsMatch(name, TextPatterns.Line) || name.Any(NoHiddenCharactersAttribute.IsHidden))
+            if (name.Length is 0 or > 100 || !LineRegex().IsMatch(name) || name.Any(NoHiddenCharactersAttribute.IsHidden))
                 return NotConfirmed("Give the passkey a name of at most 100 characters.");
             if (await users.GetUserAsync(http.User) is not { } user) return Results.Unauthorized();
 

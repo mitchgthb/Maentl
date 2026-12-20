@@ -87,7 +87,7 @@ public class ImportParsingTests
                 """<?xml version="1.0"?><!DOCTYPE x [<!ENTITY e SYSTEM "file:///etc/passwd">]><worksheet><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>&e;</t></is></c></row></sheetData></worksheet>""");
         }
         buffer.Position = 0;
-        Assert.ThrowsAny<System.Xml.XmlException>(() => TableReader.ReadXlsx(buffer));
+        Assert.Throws<DomainException>(() => TableReader.ReadXlsx(buffer));
     }
 
     [Fact]

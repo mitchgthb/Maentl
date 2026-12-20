@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 using Maentl.SQL.Model;
+using DTO;
 
 namespace BL.Suggestions
 {
@@ -63,10 +64,10 @@ namespace BL.Suggestions
             Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(key)));
 
         /// <summary>" - Word", " — Mozilla Firefox", " | Microsoft Teams"... at the end of a title.</summary>
-        [GeneratedRegex(@"\s*[-–—|]\s*(Word|Excel|PowerPoint|Outlook|Microsoft Teams|Teams|Mozilla Firefox|Google Chrome|Microsoft\u200B? Edge|Adobe Acrobat[^-–—|]*|File Explorer|Verkenner)\s*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+        [GeneratedRegex(@"\s*[-–—|]\s*(Word|Excel|PowerPoint|Outlook|Microsoft Teams|Teams|Mozilla Firefox|Google Chrome|Microsoft\u200B? Edge|Adobe Acrobat[^-–—|]*|File Explorer|Verkenner)\s*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, RegexTimeout.Milliseconds)]
         private static partial Regex AppSuffix();
 
-        [GeneratedRegex(@"\s+")]
+        [GeneratedRegex(@"\s+", RegexOptions.None, RegexTimeout.Milliseconds)]
         private static partial Regex Spaces();
     }
 }

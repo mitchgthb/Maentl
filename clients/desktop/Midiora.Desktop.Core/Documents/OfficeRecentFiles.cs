@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using DTO;
 
 namespace Midiora.Desktop.Core.Documents
 {
@@ -86,7 +87,7 @@ namespace Midiora.Desktop.Core.Documents
         }
 
         /// <summary>The "[T...]" tag: when the file was last opened, as a Windows file time in hex.</summary>
-        [GeneratedRegex(@"\[T([0-9A-Fa-f]{1,16})\]")]
+        [GeneratedRegex(@"\[T([0-9A-Fa-f]{1,16})\]", RegexOptions.None, RegexTimeout.Milliseconds)]
         private static partial Regex OpenedTag();
     }
 

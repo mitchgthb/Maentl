@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using Enums;
 using Maentl.SQL.Model;
+using DTO;
 
 namespace BL.Suggestions
 {
@@ -220,7 +221,7 @@ namespace BL.Suggestions
         private static IEnumerable<ClientFacts> Find(Dictionary<string, List<ClientFacts>> index, string key) =>
             key.Length > 0 && index.TryGetValue(key, out var list) ? list : [];
 
-        [GeneratedRegex(@"[\p{L}\p{N}]+", RegexOptions.CultureInvariant)]
+        [GeneratedRegex(@"[\p{L}\p{N}]+", RegexOptions.CultureInvariant, RegexTimeout.Milliseconds)]
         private static partial Regex WordRegex();
     }
 }

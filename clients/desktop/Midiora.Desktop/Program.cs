@@ -15,6 +15,9 @@ namespace Midiora.Desktop
         [STAThread]
         private static void Main(string[] args)
         {
+            // Before anything builds a regex: a time limit for the ones libraries make (ours set their own).
+            DTO.RegexTimeout.SetProcessDefault();
+
             // One tray app per Windows session.
             using var single = new Mutex(initiallyOwned: true, @"Local\Midiora.Desktop", out var first);
             if (!first) return;

@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using DTO;
 
 namespace Midiora.Desktop.Core.Documents
 {
@@ -9,11 +10,11 @@ namespace Midiora.Desktop.Core.Documents
     public static partial class TitleParser
     {
         // " - Excel", " – Adobe Acrobat Reader (64-bit)": the application part after the last dash.
-        [GeneratedRegex(@"\s+[-–—]\s+")]
+        [GeneratedRegex(@"\s+[-–—]\s+", RegexOptions.None, RegexTimeout.Milliseconds)]
         private static partial Regex Separator();
 
         // "[Read-Only]", "[Compatibiliteitsmodus]", "(Protected View)", "- Opgeslagen": status markers, not the name.
-        [GeneratedRegex(@"\s*(\[[^\]]{1,40}\]|\((?:Protected View|Beveiligde weergave|Read-Only|Alleen-lezen)\))\s*", RegexOptions.IgnoreCase)]
+        [GeneratedRegex(@"\s*(\[[^\]]{1,40}\]|\((?:Protected View|Beveiligde weergave|Read-Only|Alleen-lezen)\))\s*", RegexOptions.IgnoreCase, RegexTimeout.Milliseconds)]
         private static partial Regex StatusMarker();
 
         private static readonly string[] StatusWords =

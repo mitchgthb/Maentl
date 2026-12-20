@@ -10,7 +10,9 @@ namespace Midiora.Desktop.Core.Documents
     /// identifiers on this device. The text is never stored or sent.
     /// Supported: Word (.docx/.docm), Excel (.xlsx/.xlsm), PowerPoint (.pptx), PDF, plain text.
     /// Files are copied to memory first (no lock on the user's file), size-limited, and parsed
-    /// with DTDs and external entities disabled.
+    /// with DTDs and external entities disabled. Text is read in small pieces and never kept past
+    /// what the scan needs, so a crafted document (one huge text run, a packed part that unpacks to
+    /// gigabytes) costs no more memory than an ordinary one.
     /// </summary>
     public static class DocumentReader
     {
@@ -18,6 +20,10 @@ namespace Midiora.Desktop.Core.Documents
         public const int CharsPerPage = 4000;
 
         private const long MaxZipEntryBytes = 20 * 1024 * 1024;
+        /// <summary>Excel's own limit for one cell.</summary>
+        private const int MaxCellChars = 32_767;
+        /// <summary>All of a workbook's shared strings that are kept to look cells up in.</summary>
+        private const int MaxSharedChars = 1_000_000;
 
         public static string? ReadStart(string path, int pages, long maxBytes, CancellationToken ct = default)
         {
@@ -81,7 +87,7 @@ namespace Midiora.Desktop.Core.Documents
                     {
                         case "t":
                             // Moves the reader past the element itself: no extra Read().
-                            text.Append(reader.ReadElementContentAsString());
+                            text.Append(ReadText(reader, pages * CharsPerPage - text.Length));
                             continue;
                         case "p" or "tab" or "cr":
                             text.Append(' ');
@@ -102,15 +108,18 @@ namespace Midiora.Desktop.Core.Documents
         {
             using var zip = new ZipArchive(new MemoryStream(bytes), ZipArchiveMode.Read);
             var shared = new List<string>();
+            var sharedChars = 0;
             using (var reader = OpenXml(zip, "xl/sharedStrings.xml"))
             {
-                while (reader is not null && reader.Read() && shared.Count < 50_000)
+                while (reader is not null && reader.Read() && shared.Count < 50_000 && sharedChars < MaxSharedChars)
                 {
                     ct.ThrowIfCancellationRequested();
                     if (reader is { NodeType: XmlNodeType.Element, LocalName: "si" })
                     {
                         using var item = reader.ReadSubtree();
-                        shared.Add(ReadAllText(item));
+                        var value = ReadAllText(item, MaxCellChars, ct);
+                        sharedChars += value.Length;
+                        shared.Add(value);
                     }
                 }
             }
@@ -134,14 +143,14 @@ namespace Midiora.Desktop.Core.Documents
                     if (sheetReader.LocalName == "c") { type = sheetReader.GetAttribute("t"); cells++; }
                     else if (sheetReader.LocalName == "v")
                     {
-                        var value = sheetReader.ReadElementContentAsString(); // already advanced
+                        var value = ReadText(sheetReader, MaxCellChars); // already advanced
                         text.Append(type == "s" && int.TryParse(value, out var i) && i >= 0 && i < shared.Count ? shared[i] : value).Append(' ');
                         continue;
                     }
                     else if (sheetReader.LocalName == "is")
                     {
                         using var inline = sheetReader.ReadSubtree();
-                        text.Append(ReadAllText(inline)).Append(' ');
+                        text.Append(ReadAllText(inline, MaxCellChars, ct)).Append(' ');
                     }
                 }
                 sheetReader.Read();
@@ -158,7 +167,7 @@ namespace Midiora.Desktop.Core.Documents
             {
                 using var reader = OpenXml(zip, $"ppt/slides/slide{slide}.xml");
                 if (reader is null) break;
-                text.Append(ReadAllText(reader, ct)).Append(' ');
+                text.Append(ReadAllText(reader, pages * CharsPerPage - text.Length, ct)).Append(' ');
             }
             return text.ToString();
         }
@@ -190,15 +199,58 @@ namespace Midiora.Desktop.Core.Documents
             });
         }
 
-        private static string ReadAllText(XmlReader reader, CancellationToken ct = default)
+        /// <summary>All text below the reader's position, at most <paramref name="max"/> characters; the rest is skipped unread.</summary>
+        private static string ReadAllText(XmlReader reader, int max, CancellationToken ct)
         {
             var text = new StringBuilder();
+            var chunk = new char[4096];
             while (reader.Read())
             {
                 ct.ThrowIfCancellationRequested();
-                if (reader.NodeType is XmlNodeType.Text or XmlNodeType.CDATA) text.Append(reader.Value).Append(' ');
+                if (reader.NodeType is XmlNodeType.Text or XmlNodeType.CDATA)
+                {
+                    if (!AppendChunks(reader, text, chunk, max)) break;
+                    text.Append(' ');
+                }
             }
             return text.ToString();
+        }
+
+        /// <summary>
+        /// The text inside the current element, at most <paramref name="max"/> characters, read in small
+        /// pieces so one enormous text run is never held whole. Leaves the reader after the end tag,
+        /// like ReadElementContentAsString, or, once <paramref name="max"/> is reached, right there:
+        /// the rest is never unpacked.
+        /// </summary>
+        private static string ReadText(XmlReader reader, int max)
+        {
+            if (reader.IsEmptyElement) { reader.Read(); return string.Empty; }
+            var depth = reader.Depth;
+            var text = new StringBuilder();
+            var chunk = new char[4096];
+            reader.Read();
+            while (!reader.EOF && reader.Depth > depth)
+            {
+                if (reader.NodeType is XmlNodeType.Text or XmlNodeType.CDATA or XmlNodeType.SignificantWhitespace or XmlNodeType.Whitespace
+                    && !AppendChunks(reader, text, chunk, max))
+                    return text.ToString();
+                reader.Read();
+            }
+            reader.Read(); // past the end tag
+            return text.ToString();
+        }
+
+        /// <summary>Appends the current text node up to <paramref name="max"/>; false when full (the rest is left unread).</summary>
+        private static bool AppendChunks(XmlReader reader, StringBuilder text, char[] chunk, int max)
+        {
+            if (text.Length >= max) return false;
+            int read;
+            while ((read = reader.ReadValueChunk(chunk, 0, Math.Min(chunk.Length, max - text.Length))) > 0)
+            {
+                text.Append(chunk, 0, read);
+                if (text.Length >= max) return false;
+            }
+            return true;
         }
     }
 }

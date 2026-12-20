@@ -137,6 +137,24 @@ dotnet run --project Maentl
 | Time entry | Draft → Confirmed → Approved by a team lead or partner → Exported. From Confirmed it can be Returned with a note: the owner corrects it or confirms it again |
 | Audit event | Who changed what, with before and after values |
 
+### Crafted input: regex time limits and file sizes
+
+C# checks every array access, so input cannot overflow a buffer. What crafted input can still do is keep a
+thread busy or fill memory. Two rules guard against that, and tests fail when new code breaks them:
+
+- **Every regular expression is a `[GeneratedRegex]` with `RegexTimeout.Milliseconds`** (`DTO/Validation.cs`).
+  Text made to make a pattern backtrack ends in a timeout (a 400 from the API) instead of a hung thread.
+  `new Regex(...)` and the static `Regex.IsMatch(...)` style are not used outside tests; `InputLimitsTests`
+  (backend) and `DocumentReaderTests` (tray app) find any regex without the limit. Libraries get a one-second
+  default at startup. The web app and extension run their patterns in the browser, which has no time limit:
+  keep patterns simple there (no nested repetition such as `(a+)+`) and check the length first.
+- **Every reader of files from outside caps what it keeps**, whatever the file says about itself: the upload
+  size, unpacked size per part, rows, columns, characters per cell (Excel's own 32,767) and text in total.
+  Text is read in small pieces, so one enormous value is refused or cut off before it is held whole. The tray
+  app reads one document at a time and each file version at most once, so a document that makes the PDF
+  library hang costs one thread, not one per window switch. A new file format gets the same treatment and a
+  test with a small file that unpacks to something huge.
+
 ### Client import
 
 Assistants, managers and partners can import clients from CSV (`;` or `,`, UTF-8 or Latin-1) or Excel `.xlsx` on the

@@ -124,6 +124,43 @@ public sealed class DocumentReaderTests : IDisposable
     }
 
     [Fact]
+    public void A_crafted_document_costs_no_more_than_the_pages_that_are_read()
+    {
+        // One text run of 15 million characters packs to a few dozen kilobytes; only the first pages are unpacked.
+        var hugeRun = Samples.Docx("Jansen BV KvK 12345678 " + new string('x', 15_000_000));
+        Assert.True(hugeRun.Length < 1_000_000);
+        var word = DocumentReader.ReadStart(Save("h.docx", hugeRun), 2, 25_000_000);
+        Assert.NotNull(word);
+        Assert.Contains("12345678", word);
+        Assert.True(word.Length <= 2 * DocumentReader.CharsPerPage);
+
+        // Past 20 MB unpacked the part is not opened at all.
+        var bomb = Samples.Docx("KvK 12345678 " + new string('x', 30_000_000));
+        Assert.Equal(string.Empty, DocumentReader.ReadStart(Save("j.docx", bomb), 2, 25_000_000));
+
+        var hugeCells = Samples.Xlsx("Jansen BV", new string('y', 5_000_000), new string('z', 5_000_000));
+        var excel = DocumentReader.ReadStart(Save("i.xlsx", hugeCells), 2, 25_000_000);
+        Assert.NotNull(excel);
+        Assert.Contains("Jansen BV", excel);
+        Assert.True(excel.Length < 100_000);
+    }
+
+    [Fact]
+    public void Every_regex_stops_after_the_time_limit()
+    {
+        var found = 0;
+        foreach (var type in typeof(DocumentReader).Assembly.GetTypes())
+        foreach (var method in type.GetMethods(System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.DeclaredOnly))
+        {
+            if (method.GetCustomAttributes(typeof(System.Text.RegularExpressions.GeneratedRegexAttribute), false).Length == 0) continue;
+            var regex = (System.Text.RegularExpressions.Regex)method.Invoke(null, null)!;
+            Assert.True(regex.MatchTimeout == TimeSpan.FromMilliseconds(DTO.RegexTimeout.Milliseconds), $"{type.FullName}.{method.Name}");
+            found++;
+        }
+        Assert.True(found >= 8, $"Only {found} regexes found: the search itself is broken.");
+    }
+
+    [Fact]
     public void Xml_with_a_dtd_is_refused()
     {
         var evil = Samples.Zip(("word/document.xml",

@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using DTO;
 
 namespace Midiora.Desktop.Core.Capture
 {
@@ -21,22 +22,22 @@ namespace Midiora.Desktop.Core.Capture
         };
 
         // "KvK 12345678", "KvK-nummer: 12345678", "kvk nr. 12345678": only labelled numbers, never bare 8 digits.
-        [GeneratedRegex(@"\bkvk(?:[\s\-]*(?:nummer|nr\.?|no\.?))?[\s:.\-]*([0-9]{8})(?![0-9])", RegexOptions.IgnoreCase)]
+        [GeneratedRegex(@"\bkvk(?:[\s\-]*(?:nummer|nr\.?|no\.?))?[\s:.\-]*([0-9]{8})(?![0-9])", RegexOptions.IgnoreCase, RegexTimeout.Milliseconds)]
         private static partial Regex Kvk();
 
         // Dutch VAT number, optionally written with spaces or dots: NL123456789B01.
-        [GeneratedRegex(@"\bNL[\s.]?([0-9]{9})[\s.]?B[\s.]?([0-9]{2})\b", RegexOptions.IgnoreCase)]
+        [GeneratedRegex(@"\bNL[\s.]?([0-9]{9})[\s.]?B[\s.]?([0-9]{2})\b", RegexOptions.IgnoreCase, RegexTimeout.Milliseconds)]
         private static partial Regex Vat();
 
-        [GeneratedRegex(@"\b[A-Z0-9._%+\-]+@([A-Z0-9\-]+(?:\.[A-Z0-9\-]+)*\.[A-Z]{2,24})\b", RegexOptions.IgnoreCase)]
+        [GeneratedRegex(@"\b[A-Z0-9._%+\-]+@([A-Z0-9\-]+(?:\.[A-Z0-9\-]+)*\.[A-Z]{2,24})\b", RegexOptions.IgnoreCase, RegexTimeout.Milliseconds)]
         private static partial Regex Email();
 
         // A folder or file name that starts with a client number: "1043 Jansen BV", "B-200_Bakker Holding".
-        [GeneratedRegex(@"^\s*([A-Za-z]{0,3}-?[0-9]{3,7})(?:\s*[-_.]\s*|\s+)([^\\/]{2,80}?)\s*$")]
+        [GeneratedRegex(@"^\s*([A-Za-z]{0,3}-?[0-9]{3,7})(?:\s*[-_.]\s*|\s+)([^\\/]{2,80}?)\s*$", RegexOptions.None, RegexTimeout.Milliseconds)]
         private static partial Regex NumberedName();
 
         // Years and dates are not client numbers.
-        [GeneratedRegex(@"^(19|20)[0-9]{2}$")]
+        [GeneratedRegex(@"^(19|20)[0-9]{2}$", RegexOptions.None, RegexTimeout.Milliseconds)]
         private static partial Regex Year();
 
         /// <summary>Signals from free text (document pages, window titles).</summary>

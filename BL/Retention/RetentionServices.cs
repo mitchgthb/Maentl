@@ -85,7 +85,7 @@ namespace BL.Retention
                 value = value.Split('/', 2)[0].Split(':', 2)[0];
                 if (value.StartsWith("*.", StringComparison.Ordinal)) value = value[2..];
                 if (value.StartsWith("www.", StringComparison.Ordinal)) value = value[4..];
-                if (!System.Text.RegularExpressions.Regex.IsMatch(value, Patterns.Domain))
+                if (!Clients.ClientRules.DomainRegex().IsMatch(value))
                     throw DomainException.Invalid($"\"{raw}\" is not a domain (for example belastingdienst.nl).");
                 result.Add(value);
             }

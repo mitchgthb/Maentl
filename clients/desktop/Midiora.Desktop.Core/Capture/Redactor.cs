@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using DTO;
 
 namespace Midiora.Desktop.Core.Capture
 {
@@ -11,14 +12,14 @@ namespace Midiora.Desktop.Core.Capture
     {
         public const string BsnMarker = "[bsn]";
 
-        [GeneratedRegex(@"(?<![0-9])[0-9]{4}[ .-]?[0-9]{2}[ .-]?[0-9]{3}(?![0-9])")]
+        [GeneratedRegex(@"(?<![0-9])[0-9]{4}[ .-]?[0-9]{2}[ .-]?[0-9]{3}(?![0-9])", RegexOptions.None, RegexTimeout.Milliseconds)]
         private static partial Regex BsnCandidate();
 
-        [GeneratedRegex(@"\b(https?://[^\s?#]+)[?#][^\s]*", RegexOptions.IgnoreCase)]
+        [GeneratedRegex(@"\b(https?://[^\s?#]+)[?#][^\s]*", RegexOptions.IgnoreCase, RegexTimeout.Milliseconds)]
         private static partial Regex UrlWithQuery();
 
         // Private/incognito browser windows: the title is never recorded.
-        [GeneratedRegex(@"InPrivate|Incognito|Private Browsing|Privénavigatie|Privé-venster|Incognitovenster", RegexOptions.IgnoreCase)]
+        [GeneratedRegex(@"InPrivate|Incognito|Private Browsing|Privénavigatie|Privé-venster|Incognitovenster", RegexOptions.IgnoreCase, RegexTimeout.Milliseconds)]
         private static partial Regex PrivateWindow();
 
         /// <summary>9 digits passing the Dutch "elfproef" (same rule as the server).</summary>

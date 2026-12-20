@@ -55,23 +55,23 @@ namespace BL.Import
             ["bsn"] = Field.Bsn, ["burgerservicenummer"] = Field.Bsn, ["sofinummer"] = Field.Bsn, ["sofinr"] = Field.Bsn,
         };
 
-        [GeneratedRegex(Patterns.ClientNumber)]
+        [GeneratedRegex(Patterns.ClientNumber, RegexOptions.None, RegexTimeout.Milliseconds)]
         private static partial Regex ClientNumberRegex();
 
-        [GeneratedRegex(Patterns.Phone)]
+        [GeneratedRegex(Patterns.Phone, RegexOptions.None, RegexTimeout.Milliseconds)]
         private static partial Regex PhoneRegex();
 
         // The same shapes the API accepts for a client typed in by hand.
-        [GeneratedRegex(TextPatterns.Line)]
+        [GeneratedRegex(TextPatterns.Line, RegexOptions.None, RegexTimeout.Milliseconds)]
         private static partial Regex LineRegex();
 
         private static bool IsName(string text) =>
             text.Length <= 200 && LineRegex().IsMatch(text) && !text.Any(NoHiddenCharactersAttribute.IsHidden);
 
-        [GeneratedRegex(TextPatterns.Email)]
+        [GeneratedRegex(TextPatterns.Email, RegexOptions.None, RegexTimeout.Milliseconds)]
         private static partial Regex EmailRegex();
 
-        [GeneratedRegex(TextPatterns.FolderPattern)]
+        [GeneratedRegex(TextPatterns.FolderPattern, RegexOptions.None, RegexTimeout.Milliseconds)]
         private static partial Regex FolderRegex();
 
         private sealed class Draft

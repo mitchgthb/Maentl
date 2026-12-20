@@ -10,10 +10,13 @@ namespace Midiora.Desktop.Core.Documents
     /// For a window title: find the document, then collect signals from its path and its first
     /// pages. Results are cached per file version, so a document is read once, not every time the
     /// user switches back to it. The text itself is dropped as soon as the signals are found.
+    /// One document is read at a time, and a file version is read at most once: a document that
+    /// makes the reader slow or stuck (a crafted PDF) cannot start a pile of readers.
     /// </summary>
     public sealed class DocumentScanner(IDocumentLocator documents, CaptureOptions options)
     {
         private readonly ConcurrentDictionary<(string Path, DateTime Written), IReadOnlyList<string>> _cache = new();
+        private readonly SemaphoreSlim _reading = new(1, 1);
 
         public DocumentScan Scan(string? title, CancellationToken ct)
         {
@@ -38,12 +41,24 @@ namespace Midiora.Desktop.Core.Documents
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return []; }
 
             if (_cache.TryGetValue((path, written), out var cached)) return cached;
-            if (_cache.Count > 500) _cache.Clear(); // a working day's worth of documents
 
-            var text = DocumentReader.ReadStart(path, options.DocumentPages, options.MaxDocumentBytes, ct);
-            IReadOnlyList<string> found = SignalExtractor.FromText(text).ToList();
-            _cache[(path, written)] = found;
-            return found;
+            // Waits for a read in progress until this scan's own time is up (then: name and path only).
+            _reading.Wait(ct);
+            try
+            {
+                if (_cache.Count > 500) _cache.Clear(); // a working day's worth of documents
+                // Claimed before reading: if this read fails, hangs or is given up, the file is not tried again.
+                if (!_cache.TryAdd((path, written), [])) return _cache.GetValueOrDefault((path, written)) ?? [];
+
+                var text = DocumentReader.ReadStart(path, options.DocumentPages, options.MaxDocumentBytes, ct);
+                IReadOnlyList<string> found = SignalExtractor.FromText(text).ToList();
+                _cache[(path, written)] = found;
+                return found;
+            }
+            finally
+            {
+                _reading.Release();
+            }
         }
     }
 }

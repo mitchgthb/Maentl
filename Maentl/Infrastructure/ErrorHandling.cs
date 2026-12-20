@@ -23,6 +23,8 @@ namespace Maentl.Infrastructure
                     DomainErrorKind.Forbidden => StatusCodes.Status403Forbidden,
                     _ => StatusCodes.Status400BadRequest,
                 }, d.Message),
+                // Text crafted to make a pattern run long: the input was wrong, the thread is free again.
+                System.Text.RegularExpressions.RegexMatchTimeoutException => (StatusCodes.Status400BadRequest, "One of the values is not allowed."),
                 // Two requests changed or used the same row at once (e.g. one pairing code redeemed twice).
                 DbUpdateConcurrencyException => (StatusCodes.Status409Conflict, "This was changed at the same time. Try again."),
                 DbUpdateException { InnerException: PostgresException pg } => pg.SqlState switch
@@ -43,7 +45,9 @@ namespace Maentl.Infrastructure
 
             if (status == 0) return false; // default handler: 500, logged, no details
 
-            if (exception is not DomainException)
+            if (exception is System.Text.RegularExpressions.RegexMatchTimeoutException timeout)
+                logger.LogWarning("A text check ran past its time limit ({Pattern}); refused the request.", timeout.Pattern);
+            else if (exception is not DomainException)
                 logger.LogWarning(exception, "Database refused a change: {Title}", title);
 
             http.Response.StatusCode = status;

@@ -27,6 +27,21 @@ namespace DTO
     }
 
     /// <summary>
+    /// The longest any regular expression may run on one input. Every regex in the code is a
+    /// [GeneratedRegex] with this limit (tests check it), so text crafted to make a pattern backtrack
+    /// for minutes ends in a RegexMatchTimeoutException instead of holding a thread. Inputs are short
+    /// and length-checked first; a real match takes microseconds.
+    /// </summary>
+    public static class RegexTimeout
+    {
+        public const int Milliseconds = 250;
+
+        /// <summary>For libraries that build their own regexes: set once at startup, before any regex exists.</summary>
+        public static void SetProcessDefault() =>
+            AppContext.SetData("REGEX_DEFAULT_MATCH_TIMEOUT", TimeSpan.FromSeconds(1));
+    }
+
+    /// <summary>
     /// No invisible characters that can hide or reorder text: zero-width spaces and text-direction
     /// marks such as the right-to-left override, which make a name display differently from what it
     /// is. Checked on the server only, so the published patterns (and the generated web client)

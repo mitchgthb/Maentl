@@ -19,13 +19,13 @@ namespace BL.Clients
             "proton.me", "protonmail.com", "gmx.com", "gmx.net", "aol.com",
         };
 
-        [GeneratedRegex(Patterns.Domain)]
-        private static partial Regex DomainRegex();
+        [GeneratedRegex(Patterns.Domain, RegexOptions.None, RegexTimeout.Milliseconds)]
+        internal static partial Regex DomainRegex();
 
-        [GeneratedRegex(Patterns.Kvk)]
+        [GeneratedRegex(Patterns.Kvk, RegexOptions.None, RegexTimeout.Milliseconds)]
         private static partial Regex KvkRegex();
 
-        [GeneratedRegex(Patterns.Vat)]
+        [GeneratedRegex(Patterns.Vat, RegexOptions.None, RegexTimeout.Milliseconds)]
         private static partial Regex VatRegex();
 
         /// <summary>"https://www.Jansen.nl/contact" → "jansen.nl"; "@jansen.nl" → "jansen.nl"; invalid → null.</summary>
@@ -87,7 +87,7 @@ namespace BL.Clients
         public static string? RedactBsns(string? input) =>
             input is null ? null : BsnCandidate().Replace(input, m => LooksLikeBsn(m.Value) ? "[bsn]" : m.Value);
 
-        [System.Text.RegularExpressions.GeneratedRegex(@"(?<![0-9])[0-9]{4}[ .-]?[0-9]{2}[ .-]?[0-9]{3}(?![0-9])")]
+        [System.Text.RegularExpressions.GeneratedRegex(@"(?<![0-9])[0-9]{4}[ .-]?[0-9]{2}[ .-]?[0-9]{3}(?![0-9])", RegexOptions.None, RegexTimeout.Milliseconds)]
         private static partial System.Text.RegularExpressions.Regex BsnCandidate();
 
         /// <summary>Validates and cleans the domain list; returns problems for the caller to report.</summary>

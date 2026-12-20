@@ -10,13 +10,20 @@ namespace BL.Import
     /// <summary>
     /// Reads uploaded CSV and Excel (.xlsx) files into a <see cref="Table"/>.
     /// Uploads are untrusted: sizes, row counts and XML features are limited, and only
-    /// framework classes are used (no third-party parser).
+    /// framework classes are used (no third-party parser). Every limit below bounds memory and time
+    /// whatever the file holds: columns past the 50th are never kept, no cell is read past Excel's
+    /// own maximum, and a packed workbook cannot unpack into more than a fixed amount of text.
     /// </summary>
     public static class TableReader
     {
         public const int MaxRows = 10_000;
         public const int MaxColumns = 50;
-        private const long MaxUncompressedEntryBytes = 50 * 1024 * 1024;
+        /// <summary>Excel's own limit for one cell; a longer value is not a real spreadsheet.</summary>
+        public const int MaxCellChars = 32_767;
+        /// <summary>All text in a workbook's cells and shared strings together.</summary>
+        public const int MaxTextChars = 16_000_000;
+        private const int MaxSharedStrings = (MaxRows + 1) * MaxColumns;
+        private const long MaxUncompressedEntryBytes = 32 * 1024 * 1024;
 
         public static Table Read(Stream content, string fileName)
         {
@@ -77,20 +84,34 @@ namespace BL.Import
                     else field.Append(c);
                 }
                 else if (c == '"' && field.Length == 0) inQuotes = true;
-                else if (c == delimiter) { record.Add(field.ToString()); field.Clear(); }
+                else if (c == delimiter) AddField(record, field);
                 else if (c is '\n' or '\r')
                 {
                     if (c == '\r' && i + 1 < text.Length && text[i + 1] == '\n') i++;
-                    record.Add(field.ToString()); field.Clear();
+                    AddField(record, field);
                     AddRecord(records, record);
                     record = [];
                 }
                 else field.Append(c);
+                if (field.Length > MaxCellChars) throw TooLongCell();
             }
-            record.Add(field.ToString());
+            AddField(record, field);
             AddRecord(records, record);
             return records;
         }
+
+        // Columns past the last one read are dropped here, not later: a line of a million separators stays small.
+        private static void AddField(List<string> record, StringBuilder field)
+        {
+            if (record.Count < MaxColumns) record.Add(field.ToString());
+            field.Clear();
+        }
+
+        private static DomainException TooLongCell() =>
+            DomainException.Invalid($"A cell holds more than {MaxCellChars:N0} characters, which Excel itself does not allow.");
+
+        private static DomainException TooLarge() =>
+            DomainException.Invalid("The file holds too much text once unpacked. Split it into smaller files.");
 
         private static void AddRecord(List<List<string>> records, List<string> record)
         {
@@ -115,61 +136,83 @@ namespace BL.Import
 
             using (zip)
             {
-                var sharedStrings = ReadSharedStrings(zip);
-                var sheetPath = FirstSheetPath(zip);
-                var sheet = zip.GetEntry(sheetPath) ?? throw DomainException.Invalid("The workbook has no worksheet.");
-
-                var rows = new SortedDictionary<int, SortedDictionary<int, string>>();
-                using var reader = CreateXmlReader(Open(sheet));
-                int currentRow = 0;
-                while (reader.Read())
+                try
                 {
-                    if (reader.NodeType != XmlNodeType.Element) continue;
-                    if (reader.LocalName == "row")
-                    {
-                        currentRow = int.TryParse(reader.GetAttribute("r"), out var r) ? r : currentRow + 1;
-                        if (rows.Count > MaxRows) throw DomainException.Invalid($"The file has more than {MaxRows} rows. Split it into smaller files.");
-                    }
-                    else if (reader.LocalName == "c")
-                    {
-                        var column = ColumnIndex(reader.GetAttribute("r"));
-                        var type = reader.GetAttribute("t");
-                        var value = ReadCellValue(reader, type, sharedStrings);
-                        if (column < MaxColumns && !string.IsNullOrEmpty(value))
-                        {
-                            if (!rows.TryGetValue(currentRow, out var cells)) rows[currentRow] = cells = new SortedDictionary<int, string>();
-                            cells[column] = value;
-                        }
-                    }
+                    return ReadWorkbook(zip);
                 }
-
-                var records = rows.Values
-                    .Select(cells =>
-                    {
-                        var width = cells.Keys.Max() + 1;
-                        var list = new List<string>(Enumerable.Repeat(string.Empty, width));
-                        foreach (var (col, value) in cells) list[col] = value;
-                        return list;
-                    })
-                    .Where(r => !r.All(string.IsNullOrWhiteSpace))
-                    .ToList();
-
-                if (records.Count == 0) throw DomainException.Invalid("The first worksheet is empty.");
-                return ToTable(records);
+                catch (Exception e) when (e is XmlException or InvalidDataException)
+                {
+                    // Malformed XML, a DTD, or a damaged packed part: the file, not the server, is wrong.
+                    throw DomainException.Invalid("The file is not a valid .xlsx file.");
+                }
             }
         }
 
-        private static string ReadCellValue(XmlReader reader, string? type, IReadOnlyList<string> sharedStrings)
+        private static Table ReadWorkbook(ZipArchive zip)
+        {
+            var budget = new TextBudget();
+            var sharedStrings = ReadSharedStrings(zip, budget);
+            var sheetPath = FirstSheetPath(zip);
+            var sheet = zip.GetEntry(sheetPath) ?? throw DomainException.Invalid("The workbook has no worksheet.");
+
+            var rows = new SortedDictionary<int, SortedDictionary<int, string>>();
+            using var reader = CreateXmlReader(Open(sheet));
+            int currentRow = 0;
+            while (reader.Read())
+            {
+                if (reader.NodeType != XmlNodeType.Element) continue;
+                if (reader.LocalName == "row")
+                {
+                    currentRow = int.TryParse(reader.GetAttribute("r"), out var r) ? r : currentRow + 1;
+                    if (rows.Count > MaxRows) throw DomainException.Invalid($"The file has more than {MaxRows} rows. Split it into smaller files.");
+                }
+                else if (reader.LocalName == "c")
+                {
+                    var column = ColumnIndex(reader.GetAttribute("r"));
+                    var type = reader.GetAttribute("t");
+                    var value = ReadCellValue(reader, type, sharedStrings, budget);
+                    if (column < MaxColumns && !string.IsNullOrEmpty(value))
+                    {
+                        if (!rows.TryGetValue(currentRow, out var cells)) rows[currentRow] = cells = new SortedDictionary<int, string>();
+                        cells[column] = value;
+                    }
+                }
+            }
+
+            var records = rows.Values
+                .Select(cells =>
+                {
+                    var width = cells.Keys.Max() + 1;
+                    var list = new List<string>(Enumerable.Repeat(string.Empty, width));
+                    foreach (var (col, value) in cells) list[col] = value;
+                    return list;
+                })
+                .Where(r => !r.All(string.IsNullOrWhiteSpace))
+                .ToList();
+
+            if (records.Count == 0) throw DomainException.Invalid("The first worksheet is empty.");
+            return ToTable(records);
+        }
+
+        private static string ReadCellValue(XmlReader reader, string? type, IReadOnlyList<string> sharedStrings, TextBudget budget)
         {
             if (reader.IsEmptyElement) return string.Empty;
             var depth = reader.Depth;
             var text = new StringBuilder();
             string? raw = null;
-            while (reader.Read() && reader.Depth > depth)
+            // ReadText already moves past the value's end tag, so the next node is looked at without another Read
+            // (one Read too many would skip the next cell).
+            reader.Read();
+            while (!reader.EOF && reader.Depth > depth)
             {
-                if (reader.NodeType != XmlNodeType.Element) continue;
-                if (reader.LocalName == "v") raw = reader.ReadElementContentAsString();
-                else if (reader.LocalName == "t") text.Append(reader.ReadElementContentAsString()); // inline string
+                if (reader is { NodeType: XmlNodeType.Element, LocalName: "v" }) { raw = ReadText(reader, budget); continue; }
+                if (reader is { NodeType: XmlNodeType.Element, LocalName: "t" })
+                {
+                    text.Append(ReadText(reader, budget)); // inline string
+                    if (text.Length > MaxCellChars) throw TooLongCell();
+                    continue;
+                }
+                reader.Read();
             }
 
             if (type == "s")
@@ -179,7 +222,7 @@ namespace BL.Import
             return raw ?? text.ToString();
         }
 
-        private static List<string> ReadSharedStrings(ZipArchive zip)
+        private static List<string> ReadSharedStrings(ZipArchive zip, TextBudget budget)
         {
             var result = new List<string>();
             var entry = zip.GetEntry("xl/sharedStrings.xml");
@@ -187,16 +230,33 @@ namespace BL.Import
 
             using var reader = CreateXmlReader(Open(entry));
             StringBuilder? current = null;
-            while (reader.Read())
+            reader.Read();
+            while (!reader.EOF)
             {
-                if (reader.NodeType == XmlNodeType.Element && reader.LocalName == "si") current = new StringBuilder();
-                else if (reader.NodeType == XmlNodeType.Element && reader.LocalName == "t" && current is not null)
-                    current.Append(reader.ReadElementContentAsString());
-                else if (reader.NodeType == XmlNodeType.EndElement && reader.LocalName == "si" && current is not null)
+                if (reader is { NodeType: XmlNodeType.Element, LocalName: "si" })
+                {
+                    if (result.Count >= MaxSharedStrings) throw TooLarge();
+                    if (reader.IsEmptyElement) result.Add(string.Empty); // <si/> still takes its number
+                    else current = new StringBuilder();
+                }
+                else if (reader is { NodeType: XmlNodeType.Element, LocalName: "rPh" })
+                {
+                    reader.Skip(); // phonetic reading for Japanese text, not part of the value
+                    continue;
+                }
+                else if (reader is { NodeType: XmlNodeType.Element, LocalName: "t" } && current is not null)
+                {
+                    // Plain (<si><t>) and formatted (<si><r><t>) text; ReadText moves past </t> itself.
+                    current.Append(ReadText(reader, budget));
+                    if (current.Length > MaxCellChars) throw TooLongCell();
+                    continue;
+                }
+                else if (reader is { NodeType: XmlNodeType.EndElement, LocalName: "si" } && current is not null)
                 {
                     result.Add(current.ToString());
                     current = null;
                 }
+                reader.Read();
             }
             return result;
         }
@@ -235,6 +295,42 @@ namespace BL.Import
                 }
             }
             return fallback;
+        }
+
+        /// <summary>What may still be read from the workbook's text, in characters.</summary>
+        private sealed class TextBudget
+        {
+            public int Left = MaxTextChars;
+        }
+
+        /// <summary>
+        /// The text inside the current element, read in small pieces so that a cell is refused as soon
+        /// as it passes the limit, before it is held in memory. Leaves the reader after the end tag,
+        /// like ReadElementContentAsString.
+        /// </summary>
+        private static string ReadText(XmlReader reader, TextBudget budget)
+        {
+            if (reader.IsEmptyElement) { reader.Read(); return string.Empty; }
+            var depth = reader.Depth;
+            var text = new StringBuilder();
+            var chunk = new char[4096];
+            reader.Read();
+            while (!reader.EOF && reader.Depth > depth)
+            {
+                if (reader.NodeType is XmlNodeType.Text or XmlNodeType.CDATA or XmlNodeType.SignificantWhitespace or XmlNodeType.Whitespace)
+                {
+                    int read;
+                    while ((read = reader.ReadValueChunk(chunk, 0, chunk.Length)) > 0)
+                    {
+                        if (text.Length + read > MaxCellChars) throw TooLongCell();
+                        if ((budget.Left -= read) < 0) throw TooLarge();
+                        text.Append(chunk, 0, read);
+                    }
+                }
+                reader.Read();
+            }
+            reader.Read(); // past the end tag
+            return text.ToString();
         }
 
         private static Stream Open(ZipArchiveEntry entry)

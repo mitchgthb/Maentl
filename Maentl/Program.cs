@@ -13,6 +13,9 @@ using Maentl.SQL.Repository;
 using Maentl.SQL.Repository.Tenancy;
 using Microsoft.EntityFrameworkCore;
 
+
+// Before anything builds a regex: a time limit for the ones libraries make (ours set their own).
+DTO.RegexTimeout.SetProcessDefault();
 var builder = WebApplication.CreateBuilder(args);
 builder.AddHttpHardening();
 
