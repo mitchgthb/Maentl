@@ -9,7 +9,7 @@ WORKDIR /app
 EXPOSE 8080
 
 # The web app: the API serves it, so there is one server and one set of security headers.
-FROM node:22-alpine AS web
+FROM node:25-alpine AS web
 WORKDIR /web
 COPY ["Maentl.SPA/package.json", "Maentl.SPA/package-lock.json", "./"]
 RUN npm ci --ignore-scripts
