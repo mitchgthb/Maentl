@@ -18,7 +18,7 @@ namespace Maentl.SQL.Repository
                 ?? "Host=localhost;Port=5432;Database=maentl;Username=maentl";
 
             var optionsBuilder = new DbContextOptionsBuilder<MaentlDbContext>();
-            optionsBuilder.UseNpgsql(connectionString);
+            optionsBuilder.UseNpgsql(DatabaseTls.RequireUnlessThisMachine(connectionString, "ConnectionStrings__MigrationConnection"));
 
             return new MaentlDbContext(optionsBuilder.Options);
         }

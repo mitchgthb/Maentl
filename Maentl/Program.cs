@@ -34,6 +34,8 @@ if (string.IsNullOrWhiteSpace(connectionString))
         "ConnectionStrings:DefaultConnection is not set. Locally: dotnet user-secrets set " +
         "\"ConnectionStrings:DefaultConnection\" \"...\" --project Maentl. In Docker: set it in .env (see .env.example).");
 }
+if (!OpenIddictSetup.IsLocal(builder.Environment))
+    connectionString = DatabaseTls.Require(connectionString, "ConnectionStrings:DefaultConnection");
 
 builder.Services.AddDbContext<MaentlDbContext>(options => options
     .UseNpgsql(connectionString, npgsql => npgsql.EnableRetryOnFailure())
@@ -141,6 +143,7 @@ else if (app.Environment.IsDevelopment())
 else
 {
     using var scope = app.Services.CreateScope();
+    await KeyProtection.RequireEncryptedKeysAsync(scope.ServiceProvider.GetRequiredService<MaentlDbContext>());
     await OpenIddictSetup.RegisterClientsAsync(scope.ServiceProvider, app.Configuration);
 }
 

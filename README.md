@@ -260,7 +260,9 @@ calls `POST /api/suggestions/build?day=…`; nothing is booked until the user co
    title (without the app name) and address (without query string) of what they spent 2+ minutes on,
    for that user and client, as SHA-256 hashes only (`AttributionMemories`, tenant RLS). Next time the
    same document or page counts as evidence: booked once 0.65, twice 0.75, three times or more 0.8,
-   with the reason "You booked this to … before". A key booked to several clients (under 75% for one)
+   with the reason "You booked this to … before". The last word counts: moving a draft (or a returned entry) to
+   another client replaces what it taught, and deleting a draft takes it back, as long as the captured activity
+   is still there. A key booked to several clients (under 75% for one)
    says nothing, so generic portal pages cancel out. Memories unused for a year are deleted by the
    retention job.
 3. **Planner** (`SuggestionPlanner.cs`): one suggestion per stretch of work for one client (breaks up
@@ -372,6 +374,32 @@ No secret is ever committed. Locally: user-secrets or `.env` (both git-ignored).
 In containers and hosting: environment variables. CI scans every push for leaked secrets.
 Outside Development the API needs real signing and encryption certificates for OpenIddict
 (`OpenIddict:SigningCertificate:Path/Password`, `OpenIddict:EncryptionCertificate:Path/Password`).
+
+### Encrypted keys and the database connection
+
+Outside development the API does not start without these two:
+
+- **`DataProtection:Certificate:Path/Password`**: a `.pfx` with an RSA key that encrypts the server's own keys
+  in the table `DataProtectionKeys` (`Maentl/Auth/KeyProtection.cs`). Those keys protect the session cookie,
+  invitations and the authenticator secrets, which are encrypted per person (`ProtectedSecretsUserStore`). A copy of
+  the database alone opens none of them. It also does not start when that table holds a readable key.
+- **`SSL Mode=VerifyFull`** in the connection string (`Maentl.SQL.Repository/DatabaseTls.cs`), plus
+  `Root Certificate=<file>` when the database host signs with its own authority. `dotnet ef` asks the same for
+  any host but `localhost`. Set the database server to refuse connections without TLS as well.
+
+Make the certificate once per environment, on a trusted machine:
+
+```powershell
+openssl req -x509 -newkey rsa:3072 -keyout keys.key -out keys.crt -days 3650 -subj "/CN=midiora-keys"
+openssl pkcs12 -export -inkey keys.key -in keys.crt -out keys.pfx
+```
+
+**Keep a copy of this file and its password, apart from the database backups.** Without it a restored database
+still holds all data and passwords, but everyone signs in again and authenticator apps stop working; recovery codes and
+passkeys still do. To replace it, set the new one and list the old one under
+`DataProtection:PreviousCertificates:0:Path/Password`; keep the old one there, since it still opens older keys.
+
+Locally the certificate is optional. Without it the keys are readable in your own database, so use made-up data only.
 
 ## Checks (also run in CI)
 

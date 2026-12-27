@@ -8,7 +8,6 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
-using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using OpenIddict.Validation.AspNetCore;
@@ -204,7 +203,7 @@ namespace Maentl.Auth
                     o.ClaimsIdentity.EmailClaimType = Claims.Email;
                 })
                 .AddEntityFrameworkStores<MaentlDbContext>()
-                .AddUserStore<HashedRecoveryCodeUserStore>() // recovery codes stored as hashes only
+                .AddUserStore<ProtectedSecretsUserStore>() // recovery codes as hashes only, authenticator secrets encrypted
                 .AddSignInManager<AppSignInManager>()
                 .AddClaimsPrincipalFactory<AppClaimsPrincipalFactory>()
                 .AddDefaultTokenProviders()
@@ -293,10 +292,8 @@ namespace Maentl.Auth
                 o.ValidateOrigin = ctx => ValueTask.FromResult(!ctx.CrossOrigin && passkeyOrigins.Contains(ctx.Origin, StringComparer.Ordinal));
             });
 
-            // Cookie keys survive restarts and are shared between instances.
-            services.AddDataProtection()
-                .SetApplicationName("maentl")
-                .PersistKeysToDbContext<MaentlDbContext>();
+            // Cookie keys survive restarts and are shared between instances, encrypted in the database.
+            services.AddKeyProtection(env, config);
 
             services.AddOpenIddictServer(env, config);
 

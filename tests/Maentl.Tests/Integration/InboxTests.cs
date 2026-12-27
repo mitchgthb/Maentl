@@ -4,7 +4,10 @@ using BL.Suggestions;
 using BL.Work;
 using DTO;
 using Enums;
+using Maentl.SQL.Model;
+using Maentl.SQL.Repository;
 using Maentl.SQL.Repository.Tenancy;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Maentl.Tests.Integration;
@@ -139,7 +142,7 @@ public sealed class InboxTests(TestApp app) : IClassFixture<TestApp>
         Assert.Equal(HttpStatusCode.OK,
             (await alice.PostAsJsonAsync($"/api/suggestions/{unknown.Id}/accept", new { dossierId = app.DossierAId }, Ct)).StatusCode);
         Assert.Equal(2L, await app.ScalarAsync<long>(
-            $"SELECT count(*) FROM \"AttributionMemories\" WHERE \"ClientId\" = '{app.ClientAId}' AND \"KeyHash\" ~ '^[0-9a-f]{{64}}$' AND \"Count\" = 1"));
+            $"SELECT count(*) FROM \"AttributionMemories\" WHERE \"ClientId\" = '{app.ClientAId}' AND \"KeyHash\" ~ '^[0-9a-f]{{64}}$' AND \"Count\" = 1 AND \"UserId\" = '{await app.UserIdAsync(TestApp.AliceA)}'"));
         Assert.Equal(0L, await app.ScalarAsync<long>("SELECT count(*) FROM \"AttributionMemories\" WHERE \"KeyHash\" ILIKE '%aanslag%'"));
 
         // The same document another day is suggested for Jansen, saying why.
@@ -154,6 +157,83 @@ public sealed class InboxTests(TestApp app) : IClassFixture<TestApp>
         var bob = await app.SignInAsync(TestApp.BobA);
         await BuildAsync(bob, later);
         Assert.Null((await ListAsync(bob, later)).Single().ClientId);
+    }
+
+    [Fact]
+    public async Task Correcting_a_draft_replaces_what_it_taught_and_deleting_it_takes_that_back()
+    {
+        app.SkipIfUnavailable();
+        // Someone of their own, so nothing the other tests taught gets in the way.
+        const string Mail = "corrects@a.test";
+        var user = await app.AddUserAsync(Mail, UserRole.Consultant);
+        var other = await SecondClientAsync();
+        var (first, later) = (FirmClock.Today.AddDays(-5), FirmClock.Today.AddDays(-4));
+        ActivityRequest Letter(DateOnly day) => new()
+        {
+            Source = ActivitySource.Desktop, StartedAt = FirmClock.Day(day).From.AddHours(11), EndedAt = FirmClock.Day(day).From.AddHours(11).AddMinutes(20),
+            App = "WINWORD", Title = "Bezwaarschrift concept.docx - Word", Reference = @"C:\Werk\Bezwaarschrift concept.docx",
+        };
+        async Task<string> MemoryAsync() => await app.ScalarAsync<string>($"""
+            SELECT coalesce(string_agg(DISTINCT CASE "ClientId" WHEN '{app.ClientAId}' THEN 'Jansen' ELSE 'other' END || ' ' || "Count", ', '), '')
+            FROM "AttributionMemories" WHERE "UserId" = '{user}'
+            """);
+        async Task<EntryBody> SentAsync(Task<HttpResponseMessage> request)
+        {
+            var response = await request;
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            return (await response.Content.ReadFromJsonAsync<EntryBody>(Ct))!;
+        }
+        object Body(Guid? dossier, int minutes = 20, Guid? service = null) =>
+            new { dossierId = dossier, serviceTypeId = service, workDate = first, actualMinutes = minutes, chargeBasis = "Hourly", isBillable = dossier is not null };
+
+        await IngestForAsync(Mail, Letter(first));
+        var client = await app.SignInAsync(Mail);
+        await BuildAsync(client, first);
+        var suggestion = (await ListAsync(client, first)).Single();
+
+        // Saved as a draft for the wrong client.
+        var draft = await SentAsync(client.PostAsJsonAsync($"/api/suggestions/{suggestion.Id}/accept", new { dossierId = app.DossierAId }, Ct));
+        Assert.Equal("Jansen 1", await MemoryAsync());
+
+        // Other minutes teach nothing; another client replaces the lesson.
+        await SentAsync(client.PutAsJsonAsync($"/api/time-entries/{draft.Id}", Body(app.DossierAId, minutes: 25), Ct));
+        Assert.Equal("Jansen 1", await MemoryAsync());
+        await SentAsync(client.PutAsJsonAsync($"/api/time-entries/{draft.Id}", Body(other.DossierId), Ct));
+        Assert.Equal("other 1", await MemoryAsync());
+
+        // Another day the same document is suggested for the corrected client.
+        await IngestForAsync(Mail, Letter(later));
+        await BuildAsync(client, later);
+        var learned = (await ListAsync(client, later)).Single();
+        Assert.Equal((other.ClientId, 0.65), (learned.ClientId, learned.Confidence));
+
+        // No client after all, then a client again.
+        await SentAsync(client.PutAsJsonAsync($"/api/time-entries/{draft.Id}", Body(null, service: app.InternalCategoryAId), Ct));
+        Assert.Equal("", await MemoryAsync());
+        await SentAsync(client.PutAsJsonAsync($"/api/time-entries/{draft.Id}", Body(app.DossierAId), Ct));
+        Assert.Equal("Jansen 1", await MemoryAsync());
+
+        // A deleted draft goes back to the inbox and takes back what it taught, so booking it again counts once.
+        Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync($"/api/time-entries/{draft.Id}", Ct)).StatusCode);
+        Assert.Equal("", await MemoryAsync());
+        await SentAsync(client.PostAsJsonAsync($"/api/suggestions/{suggestion.Id}/accept", new { dossierId = app.DossierAId }, Ct));
+        Assert.Equal("Jansen 1", await MemoryAsync());
+
+        // A second booking of the same document is only one of two: correcting it leaves the first.
+        var second = await SentAsync(client.PostAsJsonAsync($"/api/suggestions/{learned.Id}/accept", new { dossierId = app.DossierAId }, Ct));
+        Assert.Equal("Jansen 2", await MemoryAsync());
+        await SentAsync(client.PutAsJsonAsync($"/api/time-entries/{second.Id}", Body(other.DossierId), Ct));
+        Assert.Equal("Jansen 1, other 1", await MemoryAsync());
+    }
+
+    private async Task<(Guid ClientId, Guid DossierId)> SecondClientAsync()
+    {
+        await using var db = new MaentlDbContext(new DbContextOptionsBuilder<MaentlDbContext>().UseNpgsql(app.OwnerConnection).Options);
+        var client = new Client { TenantId = TestApp.FirmA, ClientNumber = "7302", Name = "Smit Holding", CreatedBy = "seed" };
+        var dossier = new Dossier { TenantId = TestApp.FirmA, Client = client, ServiceTypeId = app.ServiceTypeAId, TaxYear = 2025, CreatedBy = "seed" };
+        db.AddRange(client, dossier);
+        await db.SaveChangesAsync(Ct);
+        return (client.Id, dossier.Id);
     }
 
     private Task IngestForAliceAsync(params ActivityRequest[] activities) => IngestForAsync(TestApp.AliceA, activities);

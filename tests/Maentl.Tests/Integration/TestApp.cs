@@ -60,6 +60,9 @@ public sealed class TestApp : IAsyncLifetime
 
     public string AnchorFile { get; } = Path.Combine(Path.GetTempPath(), $"midiora-test-anchors-{Guid.NewGuid():N}.jsonl");
 
+    /// <summary>Encrypts the keys in the database, as outside development.</summary>
+    public CertificateFile KeyCertificate { get; } = new();
+
     public bool Available { get; private set; }
     public string OwnerConnection { get; private set; } = "";
     public string AppConnection { get; private set; } = "";
@@ -135,6 +138,8 @@ public sealed class TestApp : IAsyncLifetime
             b.UseSetting("ConnectionStrings:DefaultConnection", AppConnection);
             b.UseSetting("RateLimits:AuthPerMinute", "10000");
             b.UseSetting("Audit:AnchorFile", AnchorFile);
+            b.UseSetting("DataProtection:Certificate:Path", KeyCertificate.Path);
+            b.UseSetting("DataProtection:Certificate:Password", KeyCertificate.Password);
             b.ConfigureServices(s => s.AddSingleton<TimeProvider>(Clock));
         });
 
@@ -200,6 +205,7 @@ public sealed class TestApp : IAsyncLifetime
     {
         if (_factory is not null) await _factory.DisposeAsync();
         File.Delete(AnchorFile);
+        KeyCertificate.Dispose();
         if (_database is not null && _ownerAdmin is not null)
         {
             NpgsqlConnection.ClearAllPools();

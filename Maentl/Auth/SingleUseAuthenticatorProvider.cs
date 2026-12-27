@@ -14,12 +14,41 @@ namespace Maentl.Auth
     /// whether a code is right; this finds the half minute it belongs to and accepts only a later one
     /// than last time. Covers sign-in, MFA setup and step-up: they all ask this provider.
     /// </summary>
-    public sealed class SingleUseAuthenticatorProvider(MaentlDbContext db) : AuthenticatorTokenProvider<AppUser>
+    public sealed class SingleUseAuthenticatorProvider(MaentlDbContext db, ILogger<SingleUseAuthenticatorProvider> log) : AuthenticatorTokenProvider<AppUser>
     {
         // One more than the two either way Identity allows, in case the half minute changes in between.
         private const int Steps = 3;
 
+        /// <summary>
+        /// Whether the person has an authenticator. A secret that does not open (wrong certificate, damaged
+        /// row) counts as having one: the second factor stays required, and a recovery code can give it.
+        /// </summary>
+        public override async Task<bool> CanGenerateTwoFactorTokenAsync(UserManager<AppUser> manager, AppUser user)
+        {
+            try
+            {
+                return await base.CanGenerateTwoFactorTokenAsync(manager, user);
+            }
+            catch (CryptographicException)
+            {
+                return true;
+            }
+        }
+
         public override async Task<bool> ValidateAsync(string purpose, string token, UserManager<AppUser> manager, AppUser user)
+        {
+            try
+            {
+                return await ValidateOnceAsync(purpose, token, manager, user);
+            }
+            catch (CryptographicException e)
+            {
+                log.LogError(e, "The authenticator secret of user {UserId} does not open; is the right DataProtection:Certificate configured?", user.Id);
+                return false;
+            }
+        }
+
+        private async Task<bool> ValidateOnceAsync(string purpose, string token, UserManager<AppUser> manager, AppUser user)
         {
             if (!await base.ValidateAsync(purpose, token, manager, user)) return false;
             if (await manager.GetAuthenticatorKeyAsync(user) is not { } key || StepOf(key, token) is not { } step) return false;

@@ -69,7 +69,7 @@ namespace BL.Suggestions
             var userId = UserId;
             var (from, to) = FirmClock.Day(day);
 
-            return await InUserLockAsync(userId, async () =>
+            return await db.InUserLockAsync(userId, async () =>
             {
                 // Activities can start before midnight and run into the day: look back the longest an activity can last.
                 var activities = await db.ActivityEvents.AsNoTracking()
@@ -122,7 +122,7 @@ namespace BL.Suggestions
         public async Task<TimeEntryResponse> AcceptAsync(Guid id, AcceptSuggestionRequest request)
         {
             var userId = UserId;
-            return await InUserLockAsync(userId, async () =>
+            return await db.InUserLockAsync(userId, async () =>
             {
                 var suggestion = await OwnOpenAsync(id, userId);
 
@@ -136,7 +136,7 @@ namespace BL.Suggestions
                 if (dossierId is not null)
                 {
                     var clientId = await db.Dossiers.Where(d => d.Id == dossierId).Select(d => (Guid?)d.ClientId).FirstOrDefaultAsync();
-                    if (clientId is not null) await LearnAsync(userId, clientId.Value, suggestion);
+                    await BookingMemory.MoveAsync(db, suggestion, from: null, to: clientId);
                 }
                 // One SaveChanges for both: the entry and the accepted suggestion, or neither.
                 return await timeEntries.CreateAsync(new TimeEntryRequest
@@ -155,7 +155,7 @@ namespace BL.Suggestions
         public async Task<IReadOnlyList<SuggestionResponse>> SplitAsync(Guid id, int minutes)
         {
             var userId = UserId;
-            var parts = await InUserLockAsync(userId, async () =>
+            var parts = await db.InUserLockAsync(userId, async () =>
             {
                 var original = await OwnOpenAsync(id, userId);
                 if (minutes < 1 || minutes >= original.Minutes)
@@ -187,7 +187,7 @@ namespace BL.Suggestions
         public async Task RejectAsync(Guid id)
         {
             var userId = UserId;
-            await InUserLockAsync(userId, async () =>
+            await db.InUserLockAsync(userId, async () =>
             {
                 var suggestion = await OwnOpenAsync(id, userId);
                 suggestion.Status = SuggestionStatus.Rejected;
@@ -211,7 +211,7 @@ namespace BL.Suggestions
         private async Task<int> DeleteActivitiesAsync(Expression<Func<ActivityEvent, bool>> which)
         {
             var userId = UserId;
-            var (count, days) = await InUserLockAsync(userId, async () =>
+            var (count, days) = await db.InUserLockAsync(userId, async () =>
             {
                 var mine = db.ActivityEvents.Where(a => a.UserId == userId).Where(which);
                 var gone = (await mine.Select(a => a.Id).ToListAsync()).ToHashSet();
@@ -242,50 +242,6 @@ namespace BL.Suggestions
             return suggestion.Status == SuggestionStatus.Open
                 ? suggestion
                 : throw DomainException.Conflict("This suggestion was already accepted or rejected.");
-        }
-
-        /// <summary>
-        /// One change to a user's inbox at a time (a rebuild and an accept must not cross), in one
-        /// transaction that is retried as a whole on a dropped connection.
-        /// </summary>
-        private Task<T> InUserLockAsync<T>(Guid userId, Func<Task<T>> work)
-        {
-            var strategy = db.Database.CreateExecutionStrategy();
-            return strategy.ExecuteAsync(async () =>
-            {
-                db.ChangeTracker.Clear();
-                await using var transaction = await db.Database.BeginTransactionAsync();
-                await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({"suggestions:" + userId}, 0))");
-                var result = await work();
-                await transaction.CommitAsync();
-                return result;
-            });
-        }
-
-        /// <summary>Learn from a booking only what the user spent real time on, not a window passed on the way.</summary>
-        public static readonly TimeSpan LearnFrom = TimeSpan.FromMinutes(2);
-
-        /// <summary>
-        /// Remembers, as hashes of title and address, that this work was booked to this client. Saved
-        /// with the time entry. Next time the same document or page is suggested for that client.
-        /// </summary>
-        private async Task LearnAsync(Guid userId, Guid clientId, Suggestion suggestion)
-        {
-            var activities = await db.ActivityEvents.AsNoTracking()
-                .Where(a => a.UserId == userId && suggestion.ActivityEventIds.Contains(a.Id)).ToListAsync();
-            var keys = activities
-                .Where(a => Overlap(a, suggestion.StartedAt, suggestion.EndedAt) >= LearnFrom.TotalMinutes)
-                .SelectMany(LearningKeys.For).Distinct().ToList();
-            if (keys.Count == 0) return;
-
-            var known = await db.AttributionMemories
-                .Where(m => m.UserId == userId && m.ClientId == clientId && keys.Contains(m.KeyHash)).ToDictionaryAsync(m => m.KeyHash);
-            var now = DateTime.UtcNow;
-            foreach (var key in keys)
-            {
-                if (known.TryGetValue(key, out var memory)) { memory.Count++; memory.LastSeenAt = now; }
-                else db.AttributionMemories.Add(new AttributionMemory { UserId = userId, KeyHash = key, ClientId = clientId, Count = 1, LastSeenAt = now });
-            }
         }
 
         private async Task<AttributionRules> RulesAsync(Guid userId)
@@ -335,7 +291,7 @@ namespace BL.Suggestions
             }).ToList();
         }
 
-        private static double Overlap(ActivityEvent a, DateTime from, DateTime to)
+        internal static double Overlap(ActivityEvent a, DateTime from, DateTime to)
         {
             var start = a.StartedAt > from ? a.StartedAt : from;
             var end = a.EndedAt is { } e && e < to ? e : to;

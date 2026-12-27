@@ -1,5 +1,6 @@
 using BL.Access;
 using BL.Effort;
+using BL.Suggestions;
 using DTO;
 using Enums;
 using Maentl.SQL.Model;
@@ -226,15 +227,18 @@ namespace BL.Work
             return await ToResponseAsync(await LoadAsync(entry.Id));
         }
 
-        public async Task<TimeEntryResponse> UpdateAsync(Guid id, TimeEntryRequest request)
+        public Task<TimeEntryResponse> UpdateAsync(Guid id, TimeEntryRequest request) => db.InUserLockAsync(CurrentUser.Id(tenant), async () =>
         {
             var entry = await LoadOwnAsync(id);
             RequireOpen(entry, "Only draft entries can be changed. Confirmed time is final.");
+            var before = entry.Dossier?.ClientId;
             await ApplyAsync(entry, request);
             entry.Status = TimeEntryStatus.Draft; // a returned entry is the owner's own business again
+            var after = await db.Dossiers.Where(d => d.Id == request.DossierId).Select(d => (Guid?)d.ClientId).FirstOrDefaultAsync();
+            if (await SuggestionOfAsync(entry) is { } suggestion) await BookingMemory.MoveAsync(db, suggestion, before, after);
             await db.SaveChangesAsync();
             return await ToResponseAsync(await LoadAsync(id));
-        }
+        });
 
         public async Task<TimeEntryResponse> ConfirmAsync(Guid id)
         {
@@ -323,17 +327,25 @@ namespace BL.Work
             if (entry.Status is not (TimeEntryStatus.Draft or TimeEntryStatus.Returned)) throw DomainException.Conflict(otherwise);
         }
 
-        public async Task DeleteAsync(Guid id)
+        public Task DeleteAsync(Guid id) => db.InUserLockAsync(CurrentUser.Id(tenant), async () =>
         {
             var entry = await LoadOwnAsync(id);
             RequireOpen(entry, "Only draft entries can be deleted.");
-            // A draft made from a suggestion: the suggestion goes back to the inbox.
-            if (entry.SuggestionId is { } suggestionId
-                && await db.Suggestions.FirstOrDefaultAsync(s => s.Id == suggestionId && s.Status == SuggestionStatus.Accepted) is { } suggestion)
+            // A draft made from a suggestion: the suggestion goes back to the inbox, and what the booking taught is taken back.
+            if (await SuggestionOfAsync(entry) is { } suggestion)
+            {
+                await BookingMemory.MoveAsync(db, suggestion, from: entry.Dossier?.ClientId, to: null);
                 suggestion.Status = SuggestionStatus.Open;
+            }
             db.TimeEntries.Remove(entry);
             await db.SaveChangesAsync();
-        }
+            return true;
+        });
+
+        /// <summary>The suggestion this entry was booked from, if it is still there.</summary>
+        private async Task<Suggestion?> SuggestionOfAsync(TimeEntry entry) => entry.SuggestionId is { } id
+            ? await db.Suggestions.FirstOrDefaultAsync(s => s.Id == id && s.UserId == entry.UserId && s.Status == SuggestionStatus.Accepted)
+            : null;
 
         private async Task<TimeEntry> LoadAsync(Guid id) =>
             await Entries.FirstOrDefaultAsync(t => t.Id == id) ?? throw DomainException.NotFound("Time entry");

@@ -82,7 +82,7 @@ namespace Maentl.Auth
             return services;
         }
 
-        private static X509Certificate2 LoadCertificate(IConfiguration config, string section)
+        internal static X509Certificate2 LoadCertificate(IConfiguration config, string section)
         {
             var path = config[$"{section}:Path"];
             if (string.IsNullOrWhiteSpace(path))

@@ -65,6 +65,8 @@ namespace Maentl.Data
             using var scope = app.Services.CreateScope();
             await Maentl.Auth.OpenIddictSetup.RegisterClientsAsync(scope.ServiceProvider, app.Configuration);
 
+            await EncryptOldAuthenticatorSecretsAsync(scope.ServiceProvider);
+
             var password = app.Configuration["Seed:DemoPassword"];
             if (string.IsNullOrWhiteSpace(password))
             {
@@ -109,6 +111,22 @@ namespace Maentl.Data
                 });
                 await teams.SaveChangesAsync();
             }
+        }
+
+        // Databases from before these were encrypted (27 December 2026) exist only on developers' machines.
+        // The store itself never accepts a readable one.
+        private static async Task EncryptOldAuthenticatorSecretsAsync(IServiceProvider services)
+        {
+            const string encrypted = "CfDJ8"; // how everything ASP.NET Core Data Protection makes begins
+            var db = services.GetRequiredService<MaentlDbContext>();
+            var old = await db.UserTokens.AsNoTracking().Where(t => t.Name == "AuthenticatorKey" && t.Value != null && !t.Value.StartsWith(encrypted)).ToListAsync();
+            var store = (IUserAuthenticatorKeyStore<AppUser>)services.GetRequiredService<IUserStore<AppUser>>();
+            foreach (var secret in old)
+            {
+                if (await db.Users.FindAsync(secret.UserId) is not { } user) continue;
+                await store.SetAuthenticatorKeyAsync(user, secret.Value!, CancellationToken.None);
+            }
+            await db.SaveChangesAsync();
         }
 
         // Non-client time the firm wants to see in its reports. Never billed, never on a dossier.

@@ -2,22 +2,41 @@ using System.Security.Cryptography;
 using System.Text;
 using Maentl.SQL.Model;
 using Maentl.SQL.Repository;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 
 namespace Maentl.Auth
 {
     /// <summary>
-    /// The standard Identity user store keeps MFA recovery codes in plain text. This one keeps only
-    /// SHA-256 hashes, so a database leak does not hand out working second factors. Codes stored in
-    /// plain text by the standard store keep working once and are re-saved as hashes on first use.
+    /// The standard Identity user store keeps the second factors in plain text. This one does not, so a
+    /// database leak does not hand out working ones:
+    /// - Recovery codes: only SHA-256 hashes. Codes stored in plain text by the standard store keep
+    ///   working once and are re-saved as hashes on first use.
+    /// - Authenticator secrets: encrypted (KeyProtection), each for one person, so a value copied to
+    ///   someone else's row does not open. One that does not open is an error, never "no authenticator".
     /// </summary>
-    public sealed class HashedRecoveryCodeUserStore(MaentlDbContext context, IdentityErrorDescriber? describer = null)
+    public sealed class ProtectedSecretsUserStore(MaentlDbContext context, IDataProtectionProvider protection, IdentityErrorDescriber? describer = null)
         : UserStore<AppUser, IdentityRole<Guid>, MaentlDbContext, Guid>(context, describer)
     {
         // The same token row the standard store uses.
         private const string Provider = "[AspNetUserStore]";
         private const string TokenName = "RecoveryCodes";
+
+        private IDataProtector ProtectorFor(AppUser user) =>
+            protection.CreateProtector("Maentl.AuthenticatorSecret", user.Id.ToString());
+
+        public override Task SetAuthenticatorKeyAsync(AppUser user, string key, CancellationToken cancellationToken)
+        {
+            ArgumentNullException.ThrowIfNull(user);
+            return base.SetAuthenticatorKeyAsync(user, ProtectorFor(user).Protect(key), cancellationToken);
+        }
+
+        public override async Task<string?> GetAuthenticatorKeyAsync(AppUser user, CancellationToken cancellationToken)
+        {
+            ArgumentNullException.ThrowIfNull(user);
+            return await base.GetAuthenticatorKeyAsync(user, cancellationToken) is { } stored ? ProtectorFor(user).Unprotect(stored) : null;
+        }
 
         public override Task ReplaceCodesAsync(AppUser user, IEnumerable<string> recoveryCodes, CancellationToken cancellationToken)
         {
