@@ -15,6 +15,7 @@ export const auditTypes: Record<string, string> = {
   ClientContact: "Client contact",
   Dossier: "Dossier",
   ServiceType: "Service",
+  ServicePrice: "Service price",
   TimeEntry: "Time entry",
   TimeExport: "Time export",
   TimeSelfApproval: "Own time approved",

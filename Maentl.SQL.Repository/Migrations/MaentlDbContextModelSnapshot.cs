@@ -659,7 +659,7 @@ namespace Maentl.SQL.Repository.Migrations
 
                     b.ToTable("Dossiers", t =>
                         {
-                            t.HasCheckConstraint("CK_Dossiers_ChargeBasis", "\"ChargeBasis\" IN (0, 1)");
+                            t.HasCheckConstraint("CK_Dossiers_ChargeBasis", "\"ChargeBasis\" IN (0, 1, 2, 3, 4)");
 
                             t.HasCheckConstraint("CK_Dossiers_Deadline", "\"Deadline\" BETWEEN DATE '2000-01-01' AND DATE '2100-12-31'");
 
@@ -668,6 +668,64 @@ namespace Maentl.SQL.Repository.Migrations
                             t.HasCheckConstraint("CK_Dossiers_Status", "\"Status\" IN (0, 1, 2, 3, 4)");
 
                             t.HasCheckConstraint("CK_Dossiers_TaxYear", "\"TaxYear\" BETWEEN 2000 AND 2100");
+                        });
+                });
+
+            modelBuilder.Entity("Maentl.SQL.Model.ServicePrice", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<decimal?>("FixedFee")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
+                    b.Property<decimal?>("HourlyRate")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ModifiedBy")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<Guid>("ServiceTypeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("StandardMinutes")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly>("ValidFrom")
+                        .HasColumnType("date");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "ServiceTypeId", "ValidFrom")
+                        .IsUnique();
+
+                    b.ToTable("ServicePrices", t =>
+                        {
+                            t.HasCheckConstraint("CK_ServicePrices_FixedFee", "\"FixedFee\" BETWEEN 0 AND 1000000");
+
+                            t.HasCheckConstraint("CK_ServicePrices_HourlyRate", "\"HourlyRate\" BETWEEN 0 AND 10000");
+
+                            t.HasCheckConstraint("CK_ServicePrices_StandardMinutes", "\"StandardMinutes\" BETWEEN 1 AND 10000");
+
+                            t.HasCheckConstraint("CK_ServicePrices_ValidFrom", "\"ValidFrom\" BETWEEN DATE '2000-01-01' AND DATE '2100-12-31'");
                         });
                 });
 
@@ -688,14 +746,6 @@ namespace Maentl.SQL.Repository.Migrations
                         .HasMaxLength(256)
                         .HasColumnType("character varying(256)");
 
-                    b.Property<decimal?>("FixedFee")
-                        .HasPrecision(12, 2)
-                        .HasColumnType("numeric(12,2)");
-
-                    b.Property<decimal?>("HourlyRate")
-                        .HasPrecision(12, 2)
-                        .HasColumnType("numeric(12,2)");
-
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean");
 
@@ -714,9 +764,6 @@ namespace Maentl.SQL.Repository.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
-                    b.Property<int>("StandardMinutes")
-                        .HasColumnType("integer");
-
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid");
 
@@ -727,15 +774,9 @@ namespace Maentl.SQL.Repository.Migrations
 
                     b.ToTable("ServiceTypes", t =>
                         {
-                            t.HasCheckConstraint("CK_ServiceTypes_ChargeBasis", "\"ChargeBasis\" IN (0, 1)");
-
-                            t.HasCheckConstraint("CK_ServiceTypes_FixedFee", "\"FixedFee\" BETWEEN 0 AND 1000000");
-
-                            t.HasCheckConstraint("CK_ServiceTypes_HourlyRate", "\"HourlyRate\" BETWEEN 0 AND 10000");
+                            t.HasCheckConstraint("CK_ServiceTypes_ChargeBasis", "\"ChargeBasis\" IN (0, 1, 2, 3, 4)");
 
                             t.HasCheckConstraint("CK_ServiceTypes_Name", "btrim(\"Name\") <> '' AND \"Name\" !~ '[\\u0001-\\u001F\\u007F]' AND \"Name\" !~ '[\\u200B-\\u200F\\u202A-\\u202E\\u2060-\\u2069\\uFEFF]'");
-
-                            t.HasCheckConstraint("CK_ServiceTypes_StandardMinutes", "\"StandardMinutes\" BETWEEN 1 AND 10000");
                         });
                 });
 
@@ -1057,7 +1098,7 @@ namespace Maentl.SQL.Repository.Migrations
 
                             t.HasCheckConstraint("CK_TimeEntries_Approved", "(\"Status\" IN (2, 3)) = (\"ApprovedByUserId\" IS NOT NULL) AND (\"Status\" IN (2, 3)) = (\"ApprovedAt\" IS NOT NULL)");
 
-                            t.HasCheckConstraint("CK_TimeEntries_ChargeBasis", "\"ChargeBasis\" IN (0, 1)");
+                            t.HasCheckConstraint("CK_TimeEntries_ChargeBasis", "\"ChargeBasis\" IN (0, 1, 2, 3, 4)");
 
                             t.HasCheckConstraint("CK_TimeEntries_ChargedAmount", "\"ChargedAmount\" BETWEEN 0 AND 9999999999.99 AND (\"IsBillable\" OR \"ChargedAmount\" IS NULL)");
 
@@ -1638,6 +1679,22 @@ namespace Maentl.SQL.Repository.Migrations
                     b.Navigation("ServiceType");
                 });
 
+            modelBuilder.Entity("Maentl.SQL.Model.ServicePrice", b =>
+                {
+                    b.HasOne("Maentl.SQL.Model.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Maentl.SQL.Model.ServiceType", null)
+                        .WithMany("Prices")
+                        .HasForeignKey("TenantId", "ServiceTypeId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Maentl.SQL.Model.ServiceType", b =>
                 {
                     b.HasOne("Maentl.SQL.Model.Tenant", null)
@@ -1902,6 +1959,11 @@ namespace Maentl.SQL.Repository.Migrations
             modelBuilder.Entity("Maentl.SQL.Model.Client", b =>
                 {
                     b.Navigation("Contacts");
+                });
+
+            modelBuilder.Entity("Maentl.SQL.Model.ServiceType", b =>
+                {
+                    b.Navigation("Prices");
                 });
 
             modelBuilder.Entity("Maentl.SQL.Model.Team", b =>

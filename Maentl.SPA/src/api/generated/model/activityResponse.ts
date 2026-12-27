@@ -18,7 +18,8 @@ export interface ActivityResponse {
   title: string | null;
   /** @nullable */
   reference: string | null;
-  estimatedMinutes: number;
+  /** @nullable */
+  measuredMinutes: number | null;
   /** @nullable */
   device: string | null;
 }

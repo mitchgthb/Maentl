@@ -88,7 +88,7 @@ namespace BL.Suggestions
                 var planned = SuggestionPlanner.Plan(timeline, rules);
 
                 var dossierIds = planned.Where(p => p.Dossier is not null).Select(p => p.Dossier!.Id).Distinct().ToList();
-                var dossiers = await db.Dossiers.Include(d => d.ServiceType).Where(d => dossierIds.Contains(d.Id)).ToDictionaryAsync(d => d.Id);
+                var dossiers = await db.Dossiers.Include(d => d.ServiceType!.Prices).Where(d => dossierIds.Contains(d.Id)).ToDictionaryAsync(d => d.Id);
 
                 var replaceable = existing.Where(s => s.Status == SuggestionStatus.Open && !s.EditedByUser).ToList();
                 int created = 0, kept = 0;
@@ -105,8 +105,7 @@ namespace BL.Suggestions
                     suggestion.ClientId = p.ClientId;
                     suggestion.DossierId = dossier?.Id;
                     suggestion.ServiceTypeId = dossier?.ServiceTypeId;
-                    // Hourly work: time × rate. A standard fee belongs to the task, not to each stretch of time.
-                    suggestion.SuggestedCharge = dossier?.ChargeBasis == ChargeBasis.Hourly ? Charge.Suggest(ChargeBasis.Hourly, p.Minutes, dossier.ServiceType) : null;
+                    suggestion.SuggestedCharge = Charge.ForSuggestion(dossier, p.Minutes, FirmClock.LocalDate(p.Start));
                     suggestion.Confidence = p.Confidence;
                     suggestion.Reason = p.Reason;
 
@@ -175,8 +174,8 @@ namespace BL.Suggestions
                 };
                 original.Minutes -= minutes;
                 original.EditedByUser = true;
-                if (original.SuggestedCharge is not null && original.ServiceTypeId is { } st)
-                    original.SuggestedCharge = Charge.Suggest(ChargeBasis.Hourly, original.Minutes, await db.ServiceTypes.FirstOrDefaultAsync(s => s.Id == st));
+                var dossier = await db.Dossiers.AsNoTracking().Include(d => d.ServiceType!.Prices).FirstOrDefaultAsync(d => d.Id == original.DossierId);
+                original.SuggestedCharge = Charge.ForSuggestion(dossier, original.Minutes, FirmClock.LocalDate(original.StartedAt));
                 db.Suggestions.Add(rest);
                 await db.SaveChangesAsync();
                 return new List<Suggestion> { original, rest };

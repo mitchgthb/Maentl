@@ -5,6 +5,7 @@
  * OpenAPI spec version: v1
  */
 import type { ChargeBasis } from './chargeBasis';
+import type { ServicePriceResponse } from './servicePriceResponse';
 
 export interface ServiceTypeResponse {
   id: string;
@@ -17,4 +18,5 @@ export interface ServiceTypeResponse {
   fixedFee: number | null;
   isInternal: boolean;
   isActive: boolean;
+  prices: ServicePriceResponse[];
 }

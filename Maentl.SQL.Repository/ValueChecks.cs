@@ -77,8 +77,11 @@ namespace Maentl.SQL.Repository
 
             Table<ServiceType>(
                 ("Name", Name("Name")),
+                ("ChargeBasis", Enum<Enums.ChargeBasis>("ChargeBasis")));
+
+            Table<ServicePrice>(
+                ("ValidFrom", Date("ValidFrom")),
                 ("StandardMinutes", "\"StandardMinutes\" BETWEEN 1 AND 10000"),
-                ("ChargeBasis", Enum<Enums.ChargeBasis>("ChargeBasis")),
                 ("HourlyRate", "\"HourlyRate\" BETWEEN 0 AND 10000"),
                 ("FixedFee", "\"FixedFee\" BETWEEN 0 AND 1000000"));
 

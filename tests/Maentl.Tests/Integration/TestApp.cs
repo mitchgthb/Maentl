@@ -113,13 +113,15 @@ public sealed class TestApp : IAsyncLifetime
             db.Tenants.AddRange(new Tenant { Id = FirmA, Name = "Firm A" }, new Tenant { Id = FirmB, Name = "Firm B" });
             await db.SaveChangesAsync();
 
-            var serviceA = new ServiceType { TenantId = FirmA, Name = "IB-aangifte", StandardMinutes = 120, ChargeBasis = ChargeBasis.Standard, FixedFee = FixedFeeA, HourlyRate = 125, CreatedBy = "seed" };
-            var serviceB = new ServiceType { TenantId = FirmB, Name = "IB-aangifte", StandardMinutes = 120, ChargeBasis = ChargeBasis.Standard, FixedFee = 300, CreatedBy = "seed" };
+            static ServicePrice Price(Guid firm, int minutes, decimal? rate, decimal? fee) =>
+                new() { TenantId = firm, StandardMinutes = minutes, HourlyRate = rate, FixedFee = fee, CreatedBy = "seed" };
+            var serviceA = new ServiceType { TenantId = FirmA, Name = "IB-aangifte", ChargeBasis = ChargeBasis.Standard, CreatedBy = "seed", Prices = [Price(FirmA, 120, 125, FixedFeeA)] };
+            var serviceB = new ServiceType { TenantId = FirmB, Name = "IB-aangifte", ChargeBasis = ChargeBasis.Standard, CreatedBy = "seed", Prices = [Price(FirmB, 120, null, 300)] };
             var clientA = new Client { TenantId = FirmA, ClientNumber = "1001", Name = ClientNameA, EmailDomains = ["jansen.test"], CreatedBy = "seed" };
             var clientB = new Client { TenantId = FirmB, ClientNumber = "1001", Name = ClientNameB, EmailDomains = ["bakker.test"], CreatedBy = "seed" };
             var dossierA = new Dossier { TenantId = FirmA, Client = clientA, ServiceType = serviceA, TaxYear = 2025, CreatedBy = "seed" };
             var dossierB = new Dossier { TenantId = FirmB, Client = clientB, ServiceType = serviceB, TaxYear = 2025, CreatedBy = "seed" };
-            var trainingA = new ServiceType { TenantId = FirmA, Name = "Opleiding", StandardMinutes = 60, IsInternal = true, CreatedBy = "seed" };
+            var trainingA = new ServiceType { TenantId = FirmA, Name = "Opleiding", IsInternal = true, CreatedBy = "seed", Prices = [Price(FirmA, 60, null, null)] };
             db.AddRange(serviceA, serviceB, trainingA, clientA, clientB, dossierA, dossierB);
             await db.SaveChangesAsync();
 

@@ -1231,22 +1231,120 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ServiceTypeRequest"
+                "$ref": "#/components/schemas/ServiceTypeUpdateRequest"
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/ServiceTypeRequest"
+                "$ref": "#/components/schemas/ServiceTypeUpdateRequest"
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/ServiceTypeRequest"
+                "$ref": "#/components/schemas/ServiceTypeUpdateRequest"
               }
             }
           },
           "required": true
         },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceTypeResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/service-types/{id}/prices/{validFrom}": {
+      "put": {
+        "tags": [
+          "ServiceTypes"
+        ],
+        "operationId": "setServicePrice",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "validFrom",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ServicePriceRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ServicePriceRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/ServicePriceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceTypeResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "ServiceTypes"
+        ],
+        "operationId": "cancelServicePrice",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "validFrom",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -2769,7 +2867,7 @@
           "app",
           "title",
           "reference",
-          "estimatedMinutes",
+          "measuredMinutes",
           "device"
         ],
         "type": "object",
@@ -2810,8 +2908,11 @@
               "string"
             ]
           },
-          "estimatedMinutes": {
-            "type": "number",
+          "measuredMinutes": {
+            "type": [
+              "null",
+              "number"
+            ],
             "format": "double"
           },
           "device": {
@@ -3030,7 +3131,10 @@
       "ChargeBasis": {
         "enum": [
           "Hourly",
-          "Standard"
+          "Standard",
+          "AtLeastStandard",
+          "StandardPlusExtra",
+          "Included"
         ]
       },
       "ClientImportResult": {
@@ -3912,6 +4016,73 @@
           }
         }
       },
+      "ServicePriceRequest": {
+        "type": "object",
+        "properties": {
+          "standardMinutes": {
+            "maximum": 10000,
+            "minimum": 1,
+            "type": "integer",
+            "format": "int32"
+          },
+          "hourlyRate": {
+            "maximum": 10000,
+            "minimum": 0,
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "fixedFee": {
+            "maximum": 1000000,
+            "minimum": 0,
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "ServicePriceResponse": {
+        "required": [
+          "id",
+          "validFrom",
+          "standardMinutes",
+          "hourlyRate",
+          "fixedFee"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "validFrom": {
+            "type": "string",
+            "format": "date"
+          },
+          "standardMinutes": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "hourlyRate": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "fixedFee": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          }
+        }
+      },
       "ServiceTypeRequest": {
         "required": [
           "name"
@@ -3968,7 +4139,8 @@
           "hourlyRate",
           "fixedFee",
           "isInternal",
-          "isActive"
+          "isActive",
+          "prices"
         ],
         "type": "object",
         "properties": {
@@ -4002,6 +4174,32 @@
           },
           "isInternal": {
             "type": "boolean"
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "prices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ServicePriceResponse"
+            }
+          }
+        }
+      },
+      "ServiceTypeUpdateRequest": {
+        "required": [
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1F\\x7F]*$",
+            "type": "string"
+          },
+          "chargeBasis": {
+            "$ref": "#/components/schemas/ChargeBasis"
           },
           "isActive": {
             "type": "boolean"

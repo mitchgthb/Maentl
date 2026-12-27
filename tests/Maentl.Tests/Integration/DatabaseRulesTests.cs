@@ -332,9 +332,11 @@ public sealed class DatabaseRulesTests(TestApp app) : IClassFixture<TestApp>
     [InlineData("Clients", "\"EmailDomains\" = ARRAY['jansen.test', 'not a domain']")]
     [InlineData("Clients", "\"EmailDomains\" = ARRAY[NULL]::text[]")]
     [InlineData("Clients", "\"FolderPatterns\" = ARRAY['C:\\Users']")]
-    [InlineData("ServiceTypes", "\"HourlyRate\" = -1")]
-    [InlineData("ServiceTypes", "\"FixedFee\" = 1000001")]
-    [InlineData("ServiceTypes", "\"StandardMinutes\" = 0")]
+    [InlineData("ServiceTypes", "\"ChargeBasis\" = 5")]
+    [InlineData("ServicePrices", "\"HourlyRate\" = -1")]
+    [InlineData("ServicePrices", "\"FixedFee\" = 1000001")]
+    [InlineData("ServicePrices", "\"StandardMinutes\" = 0")]
+    [InlineData("ServicePrices", "\"ValidFrom\" = '1999-12-31'")]
     [InlineData("Dossiers", "\"TaxYear\" = 1999")]
     [InlineData("Dossiers", "\"Deadline\" = '2101-01-01'")]
     [InlineData("Dossiers", "\"Status\" = 99")]
@@ -369,6 +371,7 @@ public sealed class DatabaseRulesTests(TestApp app) : IClassFixture<TestApp>
         {
             "Clients" => $"\"Id\" = '{app.ClientAId}'",
             "ServiceTypes" => $"\"Id\" = '{app.ServiceTypeAId}'",
+            "ServicePrices" => $"\"ServiceTypeId\" = '{app.ServiceTypeAId}'",
             "Dossiers" => $"\"Id\" = '{app.DossierAId}'",
             "AspNetUsers" => $"\"Id\" = '{alice}'",
             "Tenants" => $"\"Id\" = '{TestApp.FirmA}'",

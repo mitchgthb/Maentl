@@ -1,3 +1,4 @@
+using BL.Suggestions;
 using DTO;
 using Enums;
 using Maentl.SQL.Model;
@@ -10,14 +11,18 @@ namespace BL.Work
     {
         Task<IReadOnlyList<ServiceTypeResponse>> ListAsync(bool includeInactive);
         Task<ServiceTypeResponse> CreateAsync(ServiceTypeRequest request);
-        Task<ServiceTypeResponse> UpdateAsync(Guid id, ServiceTypeRequest request);
+        Task<ServiceTypeResponse> UpdateAsync(Guid id, ServiceTypeUpdateRequest request);
+        /// <summary>Sets the price from this date on; a price that already starts on this date is corrected.</summary>
+        Task<ServiceTypeResponse> SetPriceAsync(Guid id, DateOnly validFrom, ServicePriceRequest request);
+        /// <summary>Takes back a price that has not started yet.</summary>
+        Task<ServiceTypeResponse> CancelPriceAsync(Guid id, DateOnly validFrom);
     }
 
-    /// <summary>The firm's service catalogue: tasks with a standard time and a rate or fixed fee.</summary>
+    /// <summary>The firm's service catalogue: tasks with a standard time and a rate or fixed fee, each price from a date on.</summary>
     public sealed class ServiceTypeService(MaentlDbContext db) : IServiceTypeService
     {
         public async Task<IReadOnlyList<ServiceTypeResponse>> ListAsync(bool includeInactive) =>
-            (await db.ServiceTypes.AsNoTracking()
+            (await db.ServiceTypes.AsNoTracking().Include(s => s.Prices)
                 .Where(s => includeInactive || s.IsActive)
                 .OrderBy(s => s.Name).ToListAsync())
             .Select(ToResponse).ToList();
@@ -25,21 +30,81 @@ namespace BL.Work
         public async Task<ServiceTypeResponse> CreateAsync(ServiceTypeRequest request)
         {
             await EnsureUniqueNameAsync(request.Name, null);
-            var serviceType = new ServiceType();
-            Apply(serviceType, request);
+            // Internal categories are never charged: no basis, rate or fee to keep.
+            var price = new ServicePrice
+            {
+                StandardMinutes = request.StandardMinutes,
+                HourlyRate = request.IsInternal ? null : request.HourlyRate,
+                FixedFee = request.IsInternal ? null : request.FixedFee,
+            };
+            var serviceType = new ServiceType
+            {
+                Name = request.Name.Trim(),
+                IsInternal = request.IsInternal,
+                ChargeBasis = request.IsInternal ? ChargeBasis.Hourly : request.ChargeBasis,
+                IsActive = request.IsActive,
+                Prices = [price],
+            };
+            if (!serviceType.IsInternal) Charge.RequirePrice(serviceType.ChargeBasis, price);
             db.ServiceTypes.Add(serviceType);
             await db.SaveChangesAsync();
             return ToResponse(serviceType);
         }
 
-        public async Task<ServiceTypeResponse> UpdateAsync(Guid id, ServiceTypeRequest request)
+        public async Task<ServiceTypeResponse> UpdateAsync(Guid id, ServiceTypeUpdateRequest request)
         {
-            var serviceType = await db.ServiceTypes.FirstOrDefaultAsync(s => s.Id == id) ?? throw DomainException.NotFound("Service type");
+            var serviceType = await LoadAsync(id);
             await EnsureUniqueNameAsync(request.Name, id);
-            Apply(serviceType, request);
+            serviceType.Name = request.Name.Trim();
+            serviceType.IsActive = request.IsActive;
+            if (!serviceType.IsInternal && serviceType.ChargeBasis != request.ChargeBasis)
+            {
+                Charge.RequirePrices(request.ChargeBasis, serviceType);
+                serviceType.ChargeBasis = request.ChargeBasis;
+            }
             await db.SaveChangesAsync();
             return ToResponse(serviceType);
         }
+
+        public async Task<ServiceTypeResponse> SetPriceAsync(Guid id, DateOnly validFrom, ServicePriceRequest request)
+        {
+            var serviceType = await LoadAsync(id);
+            if (serviceType.IsInternal) throw DomainException.Invalid("Internal categories are never charged and have no price.");
+            if (validFrom < ServicePrice.Beginning) throw DomainException.Invalid("Use a date from 2000 on.");
+
+            var price = serviceType.Prices.FirstOrDefault(p => p.ValidFrom == validFrom);
+            if (price is null)
+            {
+                price = new ServicePrice { ServiceTypeId = id, TenantId = serviceType.TenantId, ValidFrom = validFrom };
+                db.ServicePrices.Add(price); // also joins serviceType.Prices
+            }
+            price.StandardMinutes = request.StandardMinutes;
+            price.HourlyRate = request.HourlyRate;
+            price.FixedFee = request.FixedFee;
+
+            // Open dossiers have a charge basis of their own: without the rate it needs, their work would silently get no amount.
+            var bases = await db.Dossiers
+                .Where(d => d.ServiceTypeId == id && d.Status != DossierStatus.Filed && d.Status != DossierStatus.Closed)
+                .Select(d => d.ChargeBasis).Distinct().ToListAsync();
+            foreach (var basis in bases.Append(serviceType.ChargeBasis).Distinct()) Charge.RequirePrice(basis, price);
+
+            await db.SaveChangesAsync();
+            return ToResponse(serviceType);
+        }
+
+        public async Task<ServiceTypeResponse> CancelPriceAsync(Guid id, DateOnly validFrom)
+        {
+            var serviceType = await LoadAsync(id);
+            var price = serviceType.Prices.FirstOrDefault(p => p.ValidFrom == validFrom) ?? throw DomainException.NotFound("Price");
+            if (validFrom <= FirmClock.Today)
+                throw DomainException.Conflict("This price has already started. Correct it, or set a new price from another date.");
+            db.ServicePrices.Remove(price);
+            await db.SaveChangesAsync();
+            return ToResponse(serviceType);
+        }
+
+        private async Task<ServiceType> LoadAsync(Guid id) =>
+            await db.ServiceTypes.Include(s => s.Prices).FirstOrDefaultAsync(s => s.Id == id) ?? throw DomainException.NotFound("Service type");
 
         private async Task EnsureUniqueNameAsync(string name, Guid? self)
         {
@@ -48,25 +113,13 @@ namespace BL.Work
                 throw DomainException.Conflict($"A service type called \"{trimmed}\" already exists.");
         }
 
-        private static void Apply(ServiceType s, ServiceTypeRequest r)
+        internal static ServiceTypeResponse ToResponse(ServiceType s)
         {
-            if (!r.IsInternal && r.ChargeBasis == ChargeBasis.Standard && r.FixedFee is null && r.HourlyRate is null)
-                throw DomainException.Invalid("A standard-fee service needs a fixed fee or an hourly rate.");
-            if (!r.IsInternal && r.ChargeBasis == ChargeBasis.Hourly && r.HourlyRate is null)
-                throw DomainException.Invalid("An hourly service needs an hourly rate.");
-
-            s.Name = r.Name.Trim();
-            s.StandardMinutes = r.StandardMinutes;
-            s.IsInternal = r.IsInternal;
-            // Internal categories are never charged: no basis, rate or fee to keep.
-            s.ChargeBasis = r.IsInternal ? ChargeBasis.Hourly : r.ChargeBasis;
-            s.HourlyRate = r.IsInternal ? null : r.HourlyRate;
-            s.FixedFee = r.IsInternal ? null : r.FixedFee;
-            s.IsActive = r.IsActive;
+            var today = Charge.PriceOn(s.Prices, FirmClock.Today);
+            return new(s.Id, s.Name, today.StandardMinutes, s.ChargeBasis, today.HourlyRate, today.FixedFee, s.IsInternal, s.IsActive,
+                s.Prices.OrderBy(p => p.ValidFrom)
+                    .Select(p => new ServicePriceResponse(p.Id, p.ValidFrom, p.StandardMinutes, p.HourlyRate, p.FixedFee)).ToList());
         }
-
-        internal static ServiceTypeResponse ToResponse(ServiceType s) =>
-            new(s.Id, s.Name, s.StandardMinutes, s.ChargeBasis, s.HourlyRate, s.FixedFee, s.IsInternal, s.IsActive);
     }
 
     public interface IDossierService
@@ -147,8 +200,10 @@ namespace BL.Work
         private async Task CheckReferencesAsync(DossierRequest r)
         {
             if (!await db.Clients.AnyAsync(c => c.Id == r.ClientId)) throw DomainException.Invalid("Unknown client.");
-            var serviceType = await db.ServiceTypes.FirstOrDefaultAsync(s => s.Id == r.ServiceTypeId) ?? throw DomainException.Invalid("Unknown service type.");
+            var serviceType = await db.ServiceTypes.AsNoTracking().Include(s => s.Prices).FirstOrDefaultAsync(s => s.Id == r.ServiceTypeId)
+                              ?? throw DomainException.Invalid("Unknown service type.");
             if (serviceType.IsInternal) throw DomainException.Invalid("Internal categories cannot be used for a client dossier.");
+            Charge.RequirePrices(r.ChargeBasis, serviceType);
         }
 
         private async Task EnsureUniqueAsync(DossierRequest r, Guid? self)

@@ -90,6 +90,7 @@ namespace DTO
 
     // ---------- Service catalogue ----------
 
+    /// <summary>A new service with its first price.</summary>
     public sealed class ServiceTypeRequest
     {
         [Required, StringLength(200, MinimumLength = 1), RegularExpression(TextPatterns.Line), NoHiddenCharacters]
@@ -112,8 +113,37 @@ namespace DTO
         public bool IsActive { get; init; } = true;
     }
 
+    /// <summary>Prices are changed separately, from a date. Internal or not is chosen once, when the service is made.</summary>
+    public sealed class ServiceTypeUpdateRequest
+    {
+        [Required, StringLength(200, MinimumLength = 1), RegularExpression(TextPatterns.Line), NoHiddenCharacters]
+        public required string Name { get; init; }
+
+        public ChargeBasis ChargeBasis { get; init; }
+
+        public bool IsActive { get; init; } = true;
+    }
+
+    /// <summary>What a service costs from a date on.</summary>
+    public sealed class ServicePriceRequest
+    {
+        [Range(1, 10_000)]
+        public int StandardMinutes { get; init; }
+
+        [Range(0, 10_000), MaxDecimals(2)]
+        public decimal? HourlyRate { get; init; }
+
+        [Range(0, 1_000_000), MaxDecimals(2)]
+        public decimal? FixedFee { get; init; }
+    }
+
+    public sealed record ServicePriceResponse(Guid Id, DateOnly ValidFrom, int StandardMinutes, decimal? HourlyRate, decimal? FixedFee);
+
+    /// <summary>Standard minutes, rate and fee are those of today.</summary>
+    /// <param name="Prices">Earlier, current and planned prices, oldest first.</param>
     public sealed record ServiceTypeResponse(
-        Guid Id, string Name, int StandardMinutes, ChargeBasis ChargeBasis, decimal? HourlyRate, decimal? FixedFee, bool IsInternal, bool IsActive);
+        Guid Id, string Name, int StandardMinutes, ChargeBasis ChargeBasis, decimal? HourlyRate, decimal? FixedFee, bool IsInternal, bool IsActive,
+        IReadOnlyList<ServicePriceResponse> Prices);
 
     // ---------- Dossiers ----------
 
@@ -198,8 +228,9 @@ namespace DTO
     /// <param name="Paused">Captured while the user had paused: not stored.</param>
     public sealed record ActivityBatchResult(int Accepted, int Duplicates, int Expired = 0, int Paused = 0);
 
+    /// <param name="MeasuredMinutes">How long it took; null when nothing measured it, such as a sent mail. Never an estimate.</param>
     public sealed record ActivityResponse(
-        Guid Id, ActivitySource Source, DateTime StartedAt, DateTime? EndedAt, string? App, string? Title, string? Reference, double EstimatedMinutes, string? Device);
+        Guid Id, ActivitySource Source, DateTime StartedAt, DateTime? EndedAt, string? App, string? Title, string? Reference, double? MeasuredMinutes, string? Device);
 
     // ---------- Suggestions (the timesheet inbox) ----------
 

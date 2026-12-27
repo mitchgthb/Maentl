@@ -25,8 +25,10 @@ import type {
 
 import type {
   ListServiceTypesParams,
+  ServicePriceRequest,
   ServiceTypeRequest,
-  ServiceTypeResponse
+  ServiceTypeResponse,
+  ServiceTypeUpdateRequest
 } from '../../model';
 
 import { apiFetch } from '../../../fetcher';
@@ -283,14 +285,14 @@ export const getUpdateServiceTypeUrl = (id: string,) => {
 }
 
 export const updateServiceType = async (id: string,
-    serviceTypeRequest: ServiceTypeRequest, options?: Parameters<typeof apiFetch>[1]): Promise<updateServiceTypeResponse> => {
+    serviceTypeUpdateRequest: ServiceTypeUpdateRequest, options?: Parameters<typeof apiFetch>[1]): Promise<updateServiceTypeResponse> => {
 
   return apiFetch<updateServiceTypeResponse>(getUpdateServiceTypeUrl(id),
   {
     ...options,
     method: 'PUT',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(serviceTypeRequest)
+    body: JSON.stringify(serviceTypeUpdateRequest)
   }
 );}
 
@@ -328,9 +330,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type UpdateServiceTypeMutationResult = NonNullable<Awaited<ReturnType<typeof updateServiceType>>>
-    export type UpdateServiceTypeMutationBody = ServiceTypeRequest
+    export type UpdateServiceTypeMutationBody = ServiceTypeUpdateRequest
     export type UpdateServiceTypeMutationError = unknown
-    export type UpdateServiceTypeMutationVariables = {id: string;data: ServiceTypeRequest}
+    export type UpdateServiceTypeMutationVariables = {id: string;data: ServiceTypeUpdateRequest}
 
     export const useUpdateServiceType = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateServiceType>>, TError,UpdateServiceTypeMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
@@ -341,4 +343,167 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getUpdateServiceTypeMutationOptions(options), queryClient);
+    }
+    export type setServicePriceResponse200 = {
+  data: ServiceTypeResponse
+  status: 200
+}
+
+export type setServicePriceResponseSuccess = (setServicePriceResponse200) & {
+  headers: Headers;
+};
+;
+
+export type setServicePriceResponse = (setServicePriceResponseSuccess)
+
+export const getSetServicePriceUrl = (id: string,
+    validFrom: string,) => {
+
+
+
+
+  return `/api/service-types/${id}/prices/${validFrom}`
+}
+
+export const setServicePrice = async (id: string,
+    validFrom: string,
+    servicePriceRequest: ServicePriceRequest, options?: Parameters<typeof apiFetch>[1]): Promise<setServicePriceResponse> => {
+
+  return apiFetch<setServicePriceResponse>(getSetServicePriceUrl(id,validFrom),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(servicePriceRequest)
+  }
+);}
+
+
+
+
+
+export const getSetServicePriceMutationKey = () => ['setServicePrice'] as const;
+
+export const getSetServicePriceMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setServicePrice>>, TError,SetServicePriceMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setServicePrice>>, TError,SetServicePriceMutationVariables, TContext> => {
+
+const mutationKey = getSetServicePriceMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setServicePrice>>, SetServicePriceMutationVariables> = (props) => {
+          const {id,validFrom,data} = props ?? {};
+
+          return  setServicePrice(id,validFrom,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetServicePriceMutationResult = NonNullable<Awaited<ReturnType<typeof setServicePrice>>>
+    export type SetServicePriceMutationBody = ServicePriceRequest
+    export type SetServicePriceMutationError = unknown
+    export type SetServicePriceMutationVariables = {id: string;validFrom: string;data: ServicePriceRequest}
+
+    export const useSetServicePrice = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setServicePrice>>, TError,SetServicePriceMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof setServicePrice>>,
+        TError,
+        SetServicePriceMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSetServicePriceMutationOptions(options), queryClient);
+    }
+    export type cancelServicePriceResponse200 = {
+  data: ServiceTypeResponse
+  status: 200
+}
+
+export type cancelServicePriceResponseSuccess = (cancelServicePriceResponse200) & {
+  headers: Headers;
+};
+;
+
+export type cancelServicePriceResponse = (cancelServicePriceResponseSuccess)
+
+export const getCancelServicePriceUrl = (id: string,
+    validFrom: string,) => {
+
+
+
+
+  return `/api/service-types/${id}/prices/${validFrom}`
+}
+
+export const cancelServicePrice = async (id: string,
+    validFrom: string, options?: Parameters<typeof apiFetch>[1]): Promise<cancelServicePriceResponse> => {
+
+  return apiFetch<cancelServicePriceResponse>(getCancelServicePriceUrl(id,validFrom),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getCancelServicePriceMutationKey = () => ['cancelServicePrice'] as const;
+
+export const getCancelServicePriceMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelServicePrice>>, TError,CancelServicePriceMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof cancelServicePrice>>, TError,CancelServicePriceMutationVariables, TContext> => {
+
+const mutationKey = getCancelServicePriceMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof cancelServicePrice>>, CancelServicePriceMutationVariables> = (props) => {
+          const {id,validFrom} = props ?? {};
+
+          return  cancelServicePrice(id,validFrom,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CancelServicePriceMutationResult = NonNullable<Awaited<ReturnType<typeof cancelServicePrice>>>
+
+    export type CancelServicePriceMutationError = unknown
+    export type CancelServicePriceMutationVariables = {id: string;validFrom: string}
+
+    export const useCancelServicePrice = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelServicePrice>>, TError,CancelServicePriceMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof cancelServicePrice>>,
+        TError,
+        CancelServicePriceMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCancelServicePriceMutationOptions(options), queryClient);
     }

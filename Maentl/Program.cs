@@ -1,6 +1,5 @@
 using System.Text.Json.Serialization;
 using BL.Clients;
-using BL.Effort;
 using BL.Import;
 using BL.Interfaces;
 using BL.Services;
@@ -91,11 +90,6 @@ builder.Services.AddScoped<BL.Audit.IAuditChainService, BL.Audit.AuditChainServi
 builder.Services.AddSingleton<AuditAnchorWorker>();
 if (!generatingOpenApi) builder.Services.AddHostedService(sp => sp.GetRequiredService<AuditAnchorWorker>());
 
-// Effort estimation: one service, one strategy per capture source
-builder.Services.AddSingleton<IEffortStrategy, MeasuredEffortStrategy>();
-builder.Services.AddSingleton<IEffortStrategy, CalendarEffortStrategy>();
-builder.Services.AddSingleton<IEffortStrategy, MailEffortStrategy>();
-builder.Services.AddSingleton<IEffortService, EffortService>();
 
 // Live updates to the web app (the inbox refreshes when new activity arrives), per firm and per user
 builder.Services.AddSignalR();

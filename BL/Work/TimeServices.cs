@@ -1,5 +1,4 @@
 using BL.Access;
-using BL.Effort;
 using BL.Suggestions;
 using DTO;
 using Enums;
@@ -28,7 +27,7 @@ namespace BL.Work
     /// Raw captured activity. It is personal: every query is limited to the signed-in user,
     /// and nobody else (not even a manager) can read it.
     /// </summary>
-    public sealed class ActivityService(MaentlDbContext db, ITenantProvider tenant, IEffortService effort, Retention.IActivityRetentionService retention) : IActivityService
+    public sealed class ActivityService(MaentlDbContext db, ITenantProvider tenant, Retention.IActivityRetentionService retention) : IActivityService
     {
         private static readonly TimeSpan MaxLength = TimeSpan.FromHours(24);
 
@@ -107,6 +106,13 @@ namespace BL.Work
             return new ActivityBatchResult(accepted, duplicates, expired, paused);
         }
 
+        /// <summary>
+        /// How long an activity took, from its start and end. Without an end nothing was measured, and that is
+        /// what it says: Midiora never makes up minutes, not even for a mail.
+        /// </summary>
+        public static double? MeasuredMinutes(ActivityEvent a) =>
+            a.EndedAt is { } end ? Math.Max(0, Math.Round((end - a.StartedAt).TotalMinutes, 2)) : null;
+
         // Window titles come from any program: control characters become spaces instead of refusing the whole batch.
         private static string? OneLine(string? text) =>
             text is null || !text.Any(char.IsControl) ? text : new string(text.Select(c => char.IsControl(c) ? ' ' : c).ToArray());
@@ -119,7 +125,7 @@ namespace BL.Work
                 .OrderBy(e => e.StartedAt).Take(5000).ToListAsync();
             var devices = await db.Devices.AsNoTracking().Where(d => d.UserId == userId).ToDictionaryAsync(d => d.Id, d => d.Name);
             return events.Select(e => new ActivityResponse(
-                e.Id, e.Source, e.StartedAt, e.EndedAt, e.App, e.Title, e.Reference, effort.EstimateMinutes(e),
+                e.Id, e.Source, e.StartedAt, e.EndedAt, e.App, e.Title, e.Reference, MeasuredMinutes(e),
                 e.DeviceId is { } device ? devices.GetValueOrDefault(device) : null)).ToList();
         }
     }
@@ -248,6 +254,10 @@ namespace BL.Work
         {
             var entry = await LoadOwnAsync(id);
             RequireOpen(entry, "This entry is already confirmed.");
+            // A draft is charged at the price that is known now for its work date; from here on the amount is final.
+            // A returned entry confirmed again as it is keeps the amount it was confirmed with before.
+            if (entry.Status == TimeEntryStatus.Draft)
+                entry.ChargedAmount = DraftCharge(entry, await PricesAsync([entry]));
             entry.Status = TimeEntryStatus.Confirmed;
             entry.ConfirmedAt = DateTime.UtcNow;
             await db.SaveChangesAsync();
@@ -369,7 +379,7 @@ namespace BL.Work
             var serviceTypeId = r.ServiceTypeId ?? dossier?.ServiceTypeId;
             ServiceType? serviceType = null;
             if (serviceTypeId is not null)
-                serviceType = await db.ServiceTypes.FirstOrDefaultAsync(s => s.Id == serviceTypeId) ?? throw DomainException.Invalid("Unknown service type.");
+                serviceType = await db.ServiceTypes.Include(s => s.Prices).FirstOrDefaultAsync(s => s.Id == serviceTypeId) ?? throw DomainException.Invalid("Unknown service type.");
 
             if (r.WorkDate > DateOnly.FromDateTime(DateTime.UtcNow.AddDays(1)))
                 throw DomainException.Invalid("Work date cannot be in the future.");
@@ -387,7 +397,20 @@ namespace BL.Work
             entry.ChargeBasis = r.ChargeBasis;
             entry.IsBillable = billable;
             entry.Description = string.IsNullOrWhiteSpace(r.Description) ? null : r.Description.Trim();
-            entry.ChargedAmount = billable ? Charge.Suggest(r.ChargeBasis, r.ActualMinutes, serviceType) : null;
+            entry.ChargedAmount = billable ? Charge.Suggest(r.ChargeBasis, r.ActualMinutes, serviceType?.Prices, r.WorkDate) : null;
+        }
+
+        /// <summary>What a draft is charged if it is confirmed now: a price may have changed since it was saved.</summary>
+        private static decimal? DraftCharge(TimeEntry entry, ILookup<Guid, ServicePrice> prices) =>
+            entry.IsBillable && entry.ServiceTypeId is { } service
+                ? Charge.Suggest(entry.ChargeBasis, entry.ActualMinutes, prices[service], entry.WorkDate)
+                : null;
+
+        private async Task<ILookup<Guid, ServicePrice>> PricesAsync(IEnumerable<TimeEntry> entries)
+        {
+            var services = entries.Select(t => t.ServiceTypeId).OfType<Guid>().Distinct().ToList();
+            var prices = services.Count == 0 ? [] : await db.ServicePrices.AsNoTracking().Where(p => services.Contains(p.ServiceTypeId)).ToListAsync();
+            return prices.ToLookup(p => p.ServiceTypeId);
         }
 
         private async Task<TimeEntryResponse> ToResponseAsync(TimeEntry entry, TimeScope? scope = null) => (await ToResponsesAsync([entry], scope))[0];
@@ -403,12 +426,13 @@ namespace BL.Work
                 .Concat(exports.Values.Select(e => e.By)).OfType<Guid>().Distinct().ToList();
             var names = people.Count == 0 ? [] : await db.Users.AsNoTracking()
                 .Where(u => u.TenantId == tenant.TenantId && people.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.DisplayName);
-            return entries.Select(t => ToResponse(t, scope, names, t.ExportId is { } id && exports.TryGetValue(id.ToString(), out var export) ? export : null)).ToList();
+            var prices = await PricesAsync(entries.Where(t => t.Status == TimeEntryStatus.Draft));
+            return entries.Select(t => ToResponse(t, t.Status == TimeEntryStatus.Draft ? DraftCharge(t, prices) : t.ChargedAmount, scope, names, t.ExportId is { } id && exports.TryGetValue(id.ToString(), out var export) ? export : null)).ToList();
         }
 
-        private static TimeEntryResponse ToResponse(TimeEntry t, TimeScope? scope, Dictionary<Guid, string> names, (Guid? By, DateTime At)? export) => new(
+        private static TimeEntryResponse ToResponse(TimeEntry t, decimal? amount, TimeScope? scope, Dictionary<Guid, string> names, (Guid? By, DateTime At)? export) => new(
             t.Id, t.UserId, t.DossierId, t.Dossier is null ? null : DossierService.Title(t.Dossier), t.ServiceTypeId,
-            t.ServiceType?.Name, t.ServiceType?.IsInternal == true, t.WorkDate, t.ActualMinutes, t.ChargeBasis, t.ChargedAmount, t.IsBillable, t.Status, t.Description,
+            t.ServiceType?.Name, t.ServiceType?.IsInternal == true, t.WorkDate, t.ActualMinutes, t.ChargeBasis, amount, t.IsBillable, t.Status, t.Description,
             t.ConfirmedAt, t.ApprovedAt, t.Status == TimeEntryStatus.Confirmed && scope?.MayApprove(t.UserId) == true,
             t.ReturnNote, Name(names, t.ReturnedByUserId), t.ReturnedAt, Name(names, t.ApprovedByUserId), Name(names, export?.By), export?.At);
 
@@ -416,20 +440,52 @@ namespace BL.Work
     }
 
     /// <summary>
-    /// "Record the truth, charge the value": the standard fee for catalogue tasks, or actual
-    /// time × rate for hourly work. The actual minutes are never changed to fit the charge.
+    /// "Record the truth, charge the value": the one place where an amount is worked out. The price is the one
+    /// valid on the work date. The actual minutes are never changed or rounded to fit the charge.
     /// </summary>
     public static class Charge
     {
-        public static decimal? Suggest(ChargeBasis basis, int actualMinutes, ServiceType? serviceType)
+        public static decimal? Suggest(ChargeBasis basis, int actualMinutes, IEnumerable<ServicePrice>? prices, DateOnly workDate) =>
+            prices is null ? null : Amount(basis, actualMinutes, PriceOn(prices, workDate));
+
+        /// <summary>Null when the price lacks the rate or fee this basis needs.</summary>
+        public static decimal? Amount(ChargeBasis basis, int actualMinutes, ServicePrice price)
         {
-            if (serviceType is null) return null;
-            return basis switch
+            decimal? Time(int minutes) => minutes / 60m * price.HourlyRate;
+            var standard = price.FixedFee ?? Time(price.StandardMinutes);
+            var amount = basis switch
             {
-                ChargeBasis.Standard => serviceType.FixedFee
-                                        ?? (serviceType.HourlyRate is { } rate ? Math.Round(serviceType.StandardMinutes / 60m * rate, 2) : null),
-                _ => serviceType.HourlyRate is { } hourly ? Math.Round(actualMinutes / 60m * hourly, 2) : null,
+                ChargeBasis.Hourly => Time(actualMinutes),
+                ChargeBasis.Standard => standard,
+                ChargeBasis.AtLeastStandard => standard is { } fee && Time(actualMinutes) is { } time ? Math.Max(fee, time) : null,
+                ChargeBasis.StandardPlusExtra => standard + Time(Math.Max(0, actualMinutes - price.StandardMinutes)),
+                ChargeBasis.Included => 0,
+                _ => throw new ArgumentOutOfRangeException(nameof(basis), basis, null),
             };
+            return amount is { } exact ? Math.Round(exact, 2, MidpointRounding.AwayFromZero) : null;
+        }
+
+        /// <summary>What accepting this stretch of work would charge. A standard fee belongs to the task, not to each stretch of time.</summary>
+        public static decimal? ForSuggestion(Dossier? dossier, int minutes, DateOnly workDate) =>
+            dossier is null or { ChargeBasis: ChargeBasis.Standard } ? null : Suggest(dossier.ChargeBasis, minutes, dossier.ServiceType!.Prices, workDate);
+
+        /// <summary>The price that holds on this day. Every service has one from the beginning, so none means they were not loaded.</summary>
+        public static ServicePrice PriceOn(IEnumerable<ServicePrice> prices, DateOnly day) =>
+            prices.Where(p => p.ValidFrom <= day).MaxBy(p => p.ValidFrom) ?? throw new InvalidOperationException("This service has no price for that day.");
+
+        /// <summary>Today's price and every planned one must have what this basis needs.</summary>
+        public static void RequirePrices(ChargeBasis basis, ServiceType service)
+        {
+            var today = PriceOn(service.Prices, FirmClock.Today);
+            foreach (var price in service.Prices.Where(p => p.ValidFrom >= today.ValidFrom)) RequirePrice(basis, price);
+        }
+
+        public static void RequirePrice(ChargeBasis basis, ServicePrice price)
+        {
+            if (Amount(basis, 1, price) is not null) return;
+            throw DomainException.Invalid(basis == ChargeBasis.Standard
+                ? "A standard fee needs a fixed fee or an hourly rate."
+                : "This way of charging needs an hourly rate.");
         }
     }
 }

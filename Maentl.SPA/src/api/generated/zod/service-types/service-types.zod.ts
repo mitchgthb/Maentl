@@ -17,11 +17,18 @@ export const ListServiceTypesResponseItem = zod.object({
   "id": zod.uuid(),
   "name": zod.string(),
   "standardMinutes": zod.int(),
-  "chargeBasis": zod.enum(['Hourly', 'Standard']),
+  "chargeBasis": zod.enum(['Hourly', 'Standard', 'AtLeastStandard', 'StandardPlusExtra', 'Included']),
   "hourlyRate": zod.number().nullable(),
   "fixedFee": zod.number().nullable(),
   "isInternal": zod.boolean(),
-  "isActive": zod.boolean()
+  "isActive": zod.boolean(),
+  "prices": zod.array(zod.object({
+  "id": zod.uuid(),
+  "validFrom": zod.iso.date(),
+  "standardMinutes": zod.int(),
+  "hourlyRate": zod.number().nullable(),
+  "fixedFee": zod.number().nullable()
+}))
 })
 export const ListServiceTypesResponse = zod.array(ListServiceTypesResponseItem)
 
@@ -44,7 +51,7 @@ export const createServiceTypeBodyFixedFeeMax = 1000000;
 export const CreateServiceTypeBody = zod.object({
   "name": zod.string().min(createServiceTypeBodyNameMin).max(createServiceTypeBodyNameMax).regex(createServiceTypeBodyNameRegExp),
   "standardMinutes": zod.int().min(createServiceTypeBodyStandardMinutesMin).max(createServiceTypeBodyStandardMinutesMax).optional(),
-  "chargeBasis": zod.enum(['Hourly', 'Standard']).optional(),
+  "chargeBasis": zod.enum(['Hourly', 'Standard', 'AtLeastStandard', 'StandardPlusExtra', 'Included']).optional(),
   "hourlyRate": zod.number().min(createServiceTypeBodyHourlyRateMin).max(createServiceTypeBodyHourlyRateMax).nullish(),
   "fixedFee": zod.number().min(createServiceTypeBodyFixedFeeMin).max(createServiceTypeBodyFixedFeeMax).nullish(),
   "isInternal": zod.boolean().optional(),
@@ -55,11 +62,18 @@ export const CreateServiceTypeResponse = zod.object({
   "id": zod.uuid(),
   "name": zod.string(),
   "standardMinutes": zod.int(),
-  "chargeBasis": zod.enum(['Hourly', 'Standard']),
+  "chargeBasis": zod.enum(['Hourly', 'Standard', 'AtLeastStandard', 'StandardPlusExtra', 'Included']),
   "hourlyRate": zod.number().nullable(),
   "fixedFee": zod.number().nullable(),
   "isInternal": zod.boolean(),
-  "isActive": zod.boolean()
+  "isActive": zod.boolean(),
+  "prices": zod.array(zod.object({
+  "id": zod.uuid(),
+  "validFrom": zod.iso.date(),
+  "standardMinutes": zod.int(),
+  "hourlyRate": zod.number().nullable(),
+  "fixedFee": zod.number().nullable()
+}))
 })
 
 export const UpdateServiceTypeParams = zod.object({
@@ -71,24 +85,11 @@ export const updateServiceTypeBodyNameMax = 200;
 
 
 export const updateServiceTypeBodyNameRegExp = new RegExp('^[^\\x00-\\x1F\\x7F]*$');
-export const updateServiceTypeBodyStandardMinutesMin = 1;
-export const updateServiceTypeBodyStandardMinutesMax = 10000;
-
-export const updateServiceTypeBodyHourlyRateMin = 0;
-export const updateServiceTypeBodyHourlyRateMax = 10000;
-
-export const updateServiceTypeBodyFixedFeeMin = 0;
-export const updateServiceTypeBodyFixedFeeMax = 1000000;
-
 
 
 export const UpdateServiceTypeBody = zod.object({
   "name": zod.string().min(updateServiceTypeBodyNameMin).max(updateServiceTypeBodyNameMax).regex(updateServiceTypeBodyNameRegExp),
-  "standardMinutes": zod.int().min(updateServiceTypeBodyStandardMinutesMin).max(updateServiceTypeBodyStandardMinutesMax).optional(),
-  "chargeBasis": zod.enum(['Hourly', 'Standard']).optional(),
-  "hourlyRate": zod.number().min(updateServiceTypeBodyHourlyRateMin).max(updateServiceTypeBodyHourlyRateMax).nullish(),
-  "fixedFee": zod.number().min(updateServiceTypeBodyFixedFeeMin).max(updateServiceTypeBodyFixedFeeMax).nullish(),
-  "isInternal": zod.boolean().optional(),
+  "chargeBasis": zod.enum(['Hourly', 'Standard', 'AtLeastStandard', 'StandardPlusExtra', 'Included']).optional(),
   "isActive": zod.boolean().optional()
 })
 
@@ -96,10 +97,80 @@ export const UpdateServiceTypeResponse = zod.object({
   "id": zod.uuid(),
   "name": zod.string(),
   "standardMinutes": zod.int(),
-  "chargeBasis": zod.enum(['Hourly', 'Standard']),
+  "chargeBasis": zod.enum(['Hourly', 'Standard', 'AtLeastStandard', 'StandardPlusExtra', 'Included']),
   "hourlyRate": zod.number().nullable(),
   "fixedFee": zod.number().nullable(),
   "isInternal": zod.boolean(),
-  "isActive": zod.boolean()
+  "isActive": zod.boolean(),
+  "prices": zod.array(zod.object({
+  "id": zod.uuid(),
+  "validFrom": zod.iso.date(),
+  "standardMinutes": zod.int(),
+  "hourlyRate": zod.number().nullable(),
+  "fixedFee": zod.number().nullable()
+}))
+})
+
+export const SetServicePriceParams = zod.object({
+  "id": zod.uuid(),
+  "validFrom": zod.iso.date()
+})
+
+export const setServicePriceBodyStandardMinutesMin = 1;
+export const setServicePriceBodyStandardMinutesMax = 10000;
+
+export const setServicePriceBodyHourlyRateMin = 0;
+export const setServicePriceBodyHourlyRateMax = 10000;
+
+export const setServicePriceBodyFixedFeeMin = 0;
+export const setServicePriceBodyFixedFeeMax = 1000000;
+
+
+
+export const SetServicePriceBody = zod.object({
+  "standardMinutes": zod.int().min(setServicePriceBodyStandardMinutesMin).max(setServicePriceBodyStandardMinutesMax).optional(),
+  "hourlyRate": zod.number().min(setServicePriceBodyHourlyRateMin).max(setServicePriceBodyHourlyRateMax).nullish(),
+  "fixedFee": zod.number().min(setServicePriceBodyFixedFeeMin).max(setServicePriceBodyFixedFeeMax).nullish()
+})
+
+export const SetServicePriceResponse = zod.object({
+  "id": zod.uuid(),
+  "name": zod.string(),
+  "standardMinutes": zod.int(),
+  "chargeBasis": zod.enum(['Hourly', 'Standard', 'AtLeastStandard', 'StandardPlusExtra', 'Included']),
+  "hourlyRate": zod.number().nullable(),
+  "fixedFee": zod.number().nullable(),
+  "isInternal": zod.boolean(),
+  "isActive": zod.boolean(),
+  "prices": zod.array(zod.object({
+  "id": zod.uuid(),
+  "validFrom": zod.iso.date(),
+  "standardMinutes": zod.int(),
+  "hourlyRate": zod.number().nullable(),
+  "fixedFee": zod.number().nullable()
+}))
+})
+
+export const CancelServicePriceParams = zod.object({
+  "id": zod.uuid(),
+  "validFrom": zod.iso.date()
+})
+
+export const CancelServicePriceResponse = zod.object({
+  "id": zod.uuid(),
+  "name": zod.string(),
+  "standardMinutes": zod.int(),
+  "chargeBasis": zod.enum(['Hourly', 'Standard', 'AtLeastStandard', 'StandardPlusExtra', 'Included']),
+  "hourlyRate": zod.number().nullable(),
+  "fixedFee": zod.number().nullable(),
+  "isInternal": zod.boolean(),
+  "isActive": zod.boolean(),
+  "prices": zod.array(zod.object({
+  "id": zod.uuid(),
+  "validFrom": zod.iso.date(),
+  "standardMinutes": zod.int(),
+  "hourlyRate": zod.number().nullable(),
+  "fixedFee": zod.number().nullable()
+}))
 })
 

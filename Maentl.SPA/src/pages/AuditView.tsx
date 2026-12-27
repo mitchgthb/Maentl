@@ -8,6 +8,7 @@ import {
   useExportAuditEvents,
   useVerifyAuditLog,
 } from "@/api/generated/endpoints/audit/audit"
+import { useListServiceTypes } from "@/api/generated/endpoints/service-types/service-types"
 import { useListTeams } from "@/api/generated/endpoints/teams/teams"
 import { useListColleagues } from "@/api/generated/endpoints/users/users"
 import type { AuditEventResponse } from "@/api/generated/model"
@@ -92,13 +93,18 @@ const AuditView: React.FC = () => {
 
   const colleagues = useListColleagues()
   const teams = useListTeams({ query: { enabled: can(user, "UsersManage") } })
+  const services = useListServiceTypes({ includeInactive: true })
   const names = useMemo(
     () =>
       new Map<string, string>([
         ...(colleagues.data?.data ?? []).map((c): [string, string] => [c.id, c.displayName]),
         ...(teams.data?.data ?? []).map((t): [string, string] => [t.id, t.name]),
+        ...(services.data?.data ?? []).flatMap((s): [string, string][] => [
+          [s.id, s.name],
+          ...s.prices.map((p, i): [string, string] => [p.id, i === 0 ? `${s.name}, first price` : `${s.name}, from ${p.validFrom}`]),
+        ]),
       ]),
-    [colleagues.data, teams.data],
+    [colleagues.data, teams.data, services.data],
   )
 
   const complete = from !== "" && to !== "" && from <= to

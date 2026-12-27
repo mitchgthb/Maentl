@@ -135,7 +135,8 @@ namespace Maentl.Data
             foreach (var name in new[] { "Opleiding", "Kantoorwerk", "Acquisitie", "Management", "Overig intern" })
                 db.ServiceTypes.Add(new ServiceType
                 {
-                    TenantId = tenant, Name = name, StandardMinutes = 60, IsInternal = true, CreatedBy = "seed",
+                    TenantId = tenant, Name = name, IsInternal = true, CreatedBy = "seed",
+                    Prices = [new ServicePrice { TenantId = tenant, StandardMinutes = 60, CreatedBy = "seed" }],
                 });
         }
 
@@ -144,8 +145,8 @@ namespace Maentl.Data
         {
             ServiceType Service(string name, int minutes, ChargeBasis basis, decimal? rate, decimal? fee) => new()
             {
-                TenantId = tenant, Name = name, StandardMinutes = minutes, ChargeBasis = basis,
-                HourlyRate = rate, FixedFee = fee, CreatedBy = "seed",
+                TenantId = tenant, Name = name, ChargeBasis = basis, CreatedBy = "seed",
+                Prices = [new ServicePrice { TenantId = tenant, StandardMinutes = minutes, HourlyRate = rate, FixedFee = fee, CreatedBy = "seed" }],
             };
 
             var ib = Service("IB-aangifte", 120, ChargeBasis.Standard, 125, 275);
@@ -154,7 +155,9 @@ namespace Maentl.Data
             var jaarrekening = Service("Jaarrekening", 600, ChargeBasis.Hourly, 125, null);
             var vpb = Service("Vpb-aangifte", 240, ChargeBasis.Standard, 125, 650);
             var advies = Service("Adviesgesprek", 60, ChargeBasis.Hourly, 140, null);
-            db.ServiceTypes.AddRange(ib, vaVa, btw, jaarrekening, vpb, advies);
+            var mail = Service("Cliëntmail", 2, ChargeBasis.AtLeastStandard, 125, 5);
+            var overleg = Service("Bespreking", 30, ChargeBasis.StandardPlusExtra, 125, 75);
+            db.ServiceTypes.AddRange(ib, vaVa, btw, jaarrekening, vpb, advies, mail, overleg);
 
             foreach (var (number, name, kvk, domain) in clients)
             {

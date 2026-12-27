@@ -23,6 +23,7 @@ import { TimeHistory, TimeStatusBadge } from "@/pages/timeStatus"
 import { refreshTime } from "@/lib/timeQueries"
 import { useWorkChoices } from "@/lib/workChoices"
 import { blankToNull, errorMessage, formatMinutes, formatMoney, isoDate, monthStart, payloadResolver } from "@/lib/forms"
+import { chargeBases } from "@/lib/chargeBasis"
 import { constrain, rules } from "@/lib/inputRules"
 
 interface TimeForm {
@@ -146,8 +147,11 @@ const TimeEditor: React.FC<{ entry?: TimeEntryResponse; onDone: () => void }> = 
           </Field>
           <Field label="Charge basis" error={errors.chargeBasis?.message}>
             <Select {...form.register("chargeBasis")} disabled={isInternal}>
-              <option value={ChargeBasis.Standard}>Standard</option>
-              <option value={ChargeBasis.Hourly}>Hourly</option>
+              {chargeBases.map((b) => (
+                <option key={b.basis} value={b.basis}>
+                  {b.label}
+                </option>
+              ))}
             </Select>
           </Field>
           <Field label="Description" error={errors.description?.message} className="md:col-span-2">
@@ -157,7 +161,7 @@ const TimeEditor: React.FC<{ entry?: TimeEntryResponse; onDone: () => void }> = 
             <input type="checkbox" {...form.register("isBillable")} disabled={isInternal} /> Billable
           </label>
           <p className="text-xs text-muted-foreground md:col-span-4">
-            The amount is worked out by the server from the service's rate or fixed fee. Saved as a draft: you can change or delete it until you confirm it.
+            The amount is worked out by the server from the service's price on this date. Saved as a draft: you can change or delete it until you confirm it. Then the amount is final too.
           </p>
           <div className="flex items-center justify-end gap-2 md:col-span-4">
             <ErrorText>{saveError ? errorMessage(saveError) : null}</ErrorText>

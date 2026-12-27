@@ -34,6 +34,7 @@ namespace Maentl.SQL.Repository
         public DbSet<Client> Clients => Set<Client>();
         public DbSet<ClientContact> ClientContacts => Set<ClientContact>();
         public DbSet<ServiceType> ServiceTypes => Set<ServiceType>();
+        public DbSet<ServicePrice> ServicePrices => Set<ServicePrice>();
         public DbSet<Dossier> Dossiers => Set<Dossier>();
         public DbSet<ActivityEvent> ActivityEvents => Set<ActivityEvent>();
         public DbSet<Suggestion> Suggestions => Set<Suggestion>();
@@ -57,7 +58,7 @@ namespace Maentl.SQL.Repository
         /// <summary>Tables protected by row-level security. A new tenant table must be added here and get a policy in its migration.</summary>
         public static readonly string[] TenantTables =
         [
-            "Clients", "ClientContacts", "ServiceTypes", "Dossiers",
+            "Clients", "ClientContacts", "ServiceTypes", "ServicePrices", "Dossiers",
             "ActivityEvents", "Suggestions", "TimeEntries", "AuditEvents", "Devices", "AttributionMemories", "CapturePauses",
             "Teams", "TeamMembers",
         ];
@@ -103,8 +104,17 @@ namespace Maentl.SQL.Repository
             {
                 e.HasAlternateKey(s => new { s.TenantId, s.Id });
                 e.HasIndex(s => new { s.TenantId, s.Name }).IsUnique();
-                e.Property(s => s.HourlyRate).HasPrecision(12, 2);
-                e.Property(s => s.FixedFee).HasPrecision(12, 2);
+                e.HasMany(s => s.Prices).WithOne()
+                    .HasForeignKey(p => new { p.TenantId, p.ServiceTypeId })
+                    .HasPrincipalKey(s => new { s.TenantId, s.Id })
+                    .OnDelete(DeleteBehavior.Cascade);
+            });
+
+            modelBuilder.Entity<ServicePrice>(e =>
+            {
+                e.HasIndex(p => new { p.TenantId, p.ServiceTypeId, p.ValidFrom }).IsUnique();
+                e.Property(p => p.HourlyRate).HasPrecision(12, 2);
+                e.Property(p => p.FixedFee).HasPrecision(12, 2);
             });
 
             modelBuilder.Entity<Dossier>(e =>

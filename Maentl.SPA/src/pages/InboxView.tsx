@@ -9,7 +9,7 @@ import {
   useRejectSuggestion,
   useSplitSuggestion,
 } from "@/api/generated/endpoints/suggestions/suggestions"
-import { SuggestionStatus, type SuggestionResponse } from "@/api/generated/model"
+import { ChargeBasis, SuggestionStatus, type SuggestionResponse } from "@/api/generated/model"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Combobox } from "@/components/ui/combobox"
@@ -104,7 +104,7 @@ const SuggestionCard: React.FC<{ s: SuggestionResponse; onChanged: () => Promise
           <span>{s.clientName ?? "Not attributed"}</span>
           <ConfidenceBadge s={s} />
           {s.editedByUser && <Badge tone="blue">split</Badge>}
-          {s.suggestedCharge !== null && <span className="text-sm text-muted-foreground">{formatMoney(s.suggestedCharge)}</span>}
+          {s.suggestedCharge !== null && <span className="text-sm text-muted-foreground">{s.chargeBasis === ChargeBasis.Included ? "included" : formatMoney(s.suggestedCharge)}</span>}
         </div>
         <p className="text-sm text-muted-foreground">{s.reason}</p>
 

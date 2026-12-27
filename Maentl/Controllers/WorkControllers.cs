@@ -26,8 +26,20 @@ namespace Maentl.WebApi.Controllers
 
         [HttpPut("{id:guid}", Name = "updateServiceType")]
         [RequirePermission(Permission.ServicesEdit)]
-        public async Task<ActionResult<ServiceTypeResponse>> Update(Guid id, ServiceTypeRequest request) =>
+        public async Task<ActionResult<ServiceTypeResponse>> Update(Guid id, ServiceTypeUpdateRequest request) =>
             Ok(await serviceTypes.UpdateAsync(id, request));
+
+        /// <summary>The price from this date on. Amounts that were already confirmed stay as they are.</summary>
+        [HttpPut("{id:guid}/prices/{validFrom}", Name = "setServicePrice")]
+        [RequirePermission(Permission.ServicesEdit)]
+        public async Task<ActionResult<ServiceTypeResponse>> SetPrice(Guid id, [DTO.YearBetween(2000, 2100)] DateOnly validFrom, ServicePriceRequest request) =>
+            Ok(await serviceTypes.SetPriceAsync(id, validFrom, request));
+
+        /// <summary>Takes back a planned price; one that has started stays.</summary>
+        [HttpDelete("{id:guid}/prices/{validFrom}", Name = "cancelServicePrice")]
+        [RequirePermission(Permission.ServicesEdit)]
+        public async Task<ActionResult<ServiceTypeResponse>> CancelPrice(Guid id, [DTO.YearBetween(2000, 2100)] DateOnly validFrom) =>
+            Ok(await serviceTypes.CancelPriceAsync(id, validFrom));
     }
 
     /// <summary>Dossiers: everyone reads and moves the status along; assistants, managers and partners create and change them.</summary>

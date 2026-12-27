@@ -1,22 +1,31 @@
 import { useState } from "react"
-import { useForm, useWatch } from "react-hook-form"
+import { useForm, useWatch, type UseFormRegisterReturn } from "react-hook-form"
 import { useQueryClient } from "@tanstack/react-query"
 import { Plus } from "lucide-react"
 import {
   getListServiceTypesQueryKey,
+  useCancelServicePrice,
   useCreateServiceType,
   useListServiceTypes,
+  useSetServicePrice,
   useUpdateServiceType,
 } from "@/api/generated/endpoints/service-types/service-types"
-import { CreateServiceTypeBody } from "@/api/generated/zod/service-types/service-types.zod"
-import { ChargeBasis, type ServiceTypeRequest, type ServiceTypeResponse } from "@/api/generated/model"
+import { CreateServiceTypeBody, SetServicePriceBody, UpdateServiceTypeBody } from "@/api/generated/zod/service-types/service-types.zod"
+import {
+  ChargeBasis,
+  type ServicePriceRequest,
+  type ServiceTypeRequest,
+  type ServiceTypeResponse,
+  type ServiceTypeUpdateRequest,
+} from "@/api/generated/model"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge, ErrorText, Field, PageHeader, Select } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { useAuth } from "@/context/AuthContext"
-import { errorMessage, formatMinutes, formatMoney, payloadResolver, toNumberOrNull } from "@/lib/forms"
+import { chargeBases, chargeBasisExplains, chargeBasisLabel } from "@/lib/chargeBasis"
+import { errorMessage, formatDay, formatMinutes, formatMoney, isoDate, payloadResolver, toNumberOrNull } from "@/lib/forms"
 import { constrain, rules } from "@/lib/inputRules"
 import { can } from "@/lib/roles"
 
@@ -30,27 +39,35 @@ interface ServiceTypeForm {
   isActive: boolean
 }
 
-const toForm = (s?: ServiceTypeResponse): ServiceTypeForm => ({
-  name: s?.name ?? "",
-  standardMinutes: String(s?.standardMinutes ?? 60),
-  chargeBasis: s?.chargeBasis ?? ChargeBasis.Standard,
-  hourlyRate: s?.hourlyRate?.toString() ?? "",
-  fixedFee: s?.fixedFee?.toString() ?? "",
-  isInternal: s?.isInternal ?? false,
-  isActive: s?.isActive ?? true,
-})
+const noService: ServiceTypeForm = {
+  name: "",
+  standardMinutes: "60",
+  chargeBasis: ChargeBasis.Standard,
+  hourlyRate: "",
+  fixedFee: "",
+  isInternal: false,
+  isActive: true,
+}
 
-const ServiceTypeEditor: React.FC<{ serviceType?: ServiceTypeResponse; onDone: () => void }> = ({
-  serviceType,
-  onDone,
-}) => {
+const BasisSelect = ({ registration, basis, disabled, error }: { registration: UseFormRegisterReturn; basis: ChargeBasis; disabled?: boolean; error?: string }) => (
+  <Field label="Charge basis" error={error} className="md:col-span-3">
+    <Select {...registration} disabled={disabled}>
+      {chargeBases.map((b) => (
+        <option key={b.basis} value={b.basis}>
+          {b.label}
+        </option>
+      ))}
+    </Select>
+    {!disabled && <span className="text-xs text-muted-foreground">{chargeBasisExplains(basis)}</span>}
+  </Field>
+)
+
+/** A new service, with the price it starts with. */
+const NewService: React.FC<{ onDone: () => void }> = ({ onDone }) => {
   const queryClient = useQueryClient()
   const create = useCreateServiceType()
-  const update = useUpdateServiceType()
-  const mutation = serviceType ? update : create
-
   const form = useForm<ServiceTypeForm, unknown, ServiceTypeRequest>({
-    defaultValues: toForm(serviceType),
+    defaultValues: noService,
     resolver: payloadResolver(CreateServiceTypeBody, (v: ServiceTypeForm) => ({
       name: v.name.trim(),
       standardMinutes: Number(v.standardMinutes),
@@ -63,10 +80,10 @@ const ServiceTypeEditor: React.FC<{ serviceType?: ServiceTypeResponse; onDone: (
   })
   const { errors } = form.formState
   const internal = useWatch({ control: form.control, name: "isInternal" })
+  const basis = useWatch({ control: form.control, name: "chargeBasis" })
 
   const submit = form.handleSubmit(async (body) => {
-    if (serviceType) await update.mutateAsync({ id: serviceType.id, data: body })
-    else await create.mutateAsync({ data: body })
+    await create.mutateAsync({ data: body })
     await queryClient.invalidateQueries({ queryKey: getListServiceTypesQueryKey() })
     onDone()
   })
@@ -74,37 +91,33 @@ const ServiceTypeEditor: React.FC<{ serviceType?: ServiceTypeResponse; onDone: (
   return (
     <Card className="mb-6">
       <CardHeader>
-        <CardTitle>{serviceType ? `Edit ${serviceType.name}` : "New service"}</CardTitle>
+        <CardTitle>New service</CardTitle>
       </CardHeader>
       <CardContent>
         <form onSubmit={submit} className="grid gap-4 md:grid-cols-3" noValidate>
-          <Field label="Name" error={errors.name?.message} className="md:col-span-2">
+          <Field label="Name" error={errors.name?.message} className="md:col-span-3">
             <Input {...constrain(form.register("name"), rules.line(200))} placeholder="IB-aangifte" autoComplete="off" />
           </Field>
           <label className="flex items-center gap-2 text-sm md:col-span-3">
             <input type="checkbox" {...form.register("isInternal")} />
             Internal category (training, office work, sales…): not billed, not used on client dossiers
           </label>
-          <Field label="Charge basis" error={errors.chargeBasis?.message}>
-            <Select {...form.register("chargeBasis")} disabled={internal}>
-              <option value={ChargeBasis.Standard}>Standard (fixed fee or standard time)</option>
-              <option value={ChargeBasis.Hourly}>Hourly (actual time)</option>
-            </Select>
-          </Field>
-          <Field label="Standard time (minutes)" error={errors.standardMinutes?.message}>
+          <BasisSelect registration={form.register("chargeBasis")} basis={basis} disabled={internal} error={errors.chargeBasis?.message} />
+          <Field label="Standard minutes" error={errors.standardMinutes?.message}>
             <Input {...constrain(form.register("standardMinutes"), rules.digits(5))} autoComplete="off" />
           </Field>
           <Field label="Hourly rate (€)" error={errors.hourlyRate?.message}>
             <Input {...constrain(form.register("hourlyRate"), rules.money(5))} placeholder="125.00" disabled={internal} autoComplete="off" />
           </Field>
-          <Field label="Fixed fee (€)" error={errors.fixedFee?.message}>
+          <Field label="Standard fee (€)" error={errors.fixedFee?.message}>
             <Input {...constrain(form.register("fixedFee"), rules.money(7))} placeholder="450.00" disabled={internal} autoComplete="off" />
           </Field>
+          {!internal && <p className="text-xs text-muted-foreground md:col-span-3">{feeHint}</p>}
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" {...form.register("isActive")} /> Active
           </label>
           <div className="flex items-center justify-end gap-2 md:col-span-2">
-            <ErrorText>{mutation.error ? errorMessage(mutation.error) : null}</ErrorText>
+            <ErrorText>{create.error ? errorMessage(create.error) : null}</ErrorText>
             <Button type="button" variant="outline" onClick={onDone}>
               Cancel
             </Button>
@@ -118,16 +131,185 @@ const ServiceTypeEditor: React.FC<{ serviceType?: ServiceTypeResponse; onDone: (
   )
 }
 
+const feeHint = "Without a standard fee, the standard time at the hourly rate is used."
+
+interface PriceForm {
+  validFrom: string
+  standardMinutes: string
+  hourlyRate: string
+  fixedFee: string
+}
+
+/** Every price of a service, and a new one from a chosen date. */
+const Prices: React.FC<{ service: ServiceTypeResponse }> = ({ service }) => {
+  const queryClient = useQueryClient()
+  const refresh = { mutation: { onSuccess: () => queryClient.invalidateQueries({ queryKey: getListServiceTypesQueryKey() }) } }
+  const set = useSetServicePrice(refresh)
+  const cancel = useCancelServicePrice(refresh)
+  const today = isoDate(new Date())
+  const current = [...service.prices].reverse().find((p) => p.validFrom <= today)
+
+  const form = useForm<PriceForm, unknown, ServicePriceRequest>({
+    defaultValues: {
+      validFrom: today,
+      standardMinutes: String(service.standardMinutes),
+      hourlyRate: service.hourlyRate?.toString() ?? "",
+      fixedFee: service.fixedFee?.toString() ?? "",
+    },
+    resolver: payloadResolver(SetServicePriceBody, (v: PriceForm) => ({
+      standardMinutes: Number(v.standardMinutes),
+      hourlyRate: toNumberOrNull(v.hourlyRate),
+      fixedFee: toNumberOrNull(v.fixedFee),
+    })),
+  })
+  const { errors } = form.formState
+  const validFrom = useWatch({ control: form.control, name: "validFrom" })
+  const corrects = service.prices.some((p) => p.validFrom === validFrom)
+
+  const submit = form.handleSubmit((body) => set.mutateAsync({ id: service.id, validFrom, data: body }).catch(() => undefined))
+  const error = set.error ?? cancel.error
+
+  return (
+    <div className="mt-6 border-t pt-4">
+      <h3 className="mb-2 font-semibold">Prices</h3>
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>From</TableHead>
+            <TableHead>Standard time</TableHead>
+            <TableHead>Hourly rate</TableHead>
+            <TableHead>Standard fee</TableHead>
+            <TableHead />
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {service.prices.map((p, i) => (
+            <TableRow key={p.id}>
+              <TableCell>
+                {i === 0 ? "The beginning" : formatDay(p.validFrom)} {p === current && <Badge tone="green">now</Badge>}
+                {p.validFrom > today && <Badge tone="blue">planned</Badge>}
+              </TableCell>
+              <TableCell>{formatMinutes(p.standardMinutes)}</TableCell>
+              <TableCell>{formatMoney(p.hourlyRate)}</TableCell>
+              <TableCell>{formatMoney(p.fixedFee)}</TableCell>
+              <TableCell className="text-right">
+                {p.validFrom > today && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    disabled={cancel.isPending}
+                    onClick={() => cancel.mutate({ id: service.id, validFrom: p.validFrom })}
+                  >
+                    Take back
+                  </Button>
+                )}
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+
+      <form onSubmit={submit} className="mt-4 grid gap-4 md:grid-cols-4" noValidate>
+        <Field label="New price from">
+          <Input type="date" min="2000-01-01" max="2100-12-31" {...form.register("validFrom")} />
+        </Field>
+        <Field label="Standard minutes" error={errors.standardMinutes?.message}>
+          <Input {...constrain(form.register("standardMinutes"), rules.digits(5))} autoComplete="off" />
+        </Field>
+        <Field label="Hourly rate (€)" error={errors.hourlyRate?.message}>
+          <Input {...constrain(form.register("hourlyRate"), rules.money(5))} autoComplete="off" />
+        </Field>
+        <Field label="Standard fee (€)" error={errors.fixedFee?.message}>
+          <Input {...constrain(form.register("fixedFee"), rules.money(7))} autoComplete="off" />
+        </Field>
+        <p className="text-xs text-muted-foreground md:col-span-3">
+          Work done on or after this date is charged at the new price, drafts included. Time that is already confirmed keeps its amount. {feeHint}
+        </p>
+        <div className="flex items-start justify-end">
+          <Button type="submit" disabled={set.isPending || validFrom === ""}>
+            {corrects ? "Correct this price" : "Set price"}
+          </Button>
+        </div>
+        <div className="md:col-span-4">
+          <ErrorText>{error ? errorMessage(error) : null}</ErrorText>
+        </div>
+      </form>
+    </div>
+  )
+}
+
+interface ServiceForm {
+  name: string
+  chargeBasis: ChargeBasis
+  isActive: boolean
+}
+
+const EditService: React.FC<{ service: ServiceTypeResponse; onDone: () => void }> = ({ service, onDone }) => {
+  const queryClient = useQueryClient()
+  const update = useUpdateServiceType()
+  const form = useForm<ServiceForm, unknown, ServiceTypeUpdateRequest>({
+    defaultValues: { name: service.name, chargeBasis: service.chargeBasis, isActive: service.isActive },
+    resolver: payloadResolver(UpdateServiceTypeBody, (v: ServiceForm) => ({ name: v.name.trim(), chargeBasis: v.chargeBasis, isActive: v.isActive })),
+  })
+  const { errors } = form.formState
+  const basis = useWatch({ control: form.control, name: "chargeBasis" })
+
+  const submit = form.handleSubmit(async (body) => {
+    await update.mutateAsync({ id: service.id, data: body })
+    await queryClient.invalidateQueries({ queryKey: getListServiceTypesQueryKey() })
+    onDone()
+  })
+
+  return (
+    <Card className="mb-6">
+      <CardHeader>
+        <CardTitle>Edit {service.name}</CardTitle>
+      </CardHeader>
+      <CardContent>
+        <form onSubmit={submit} className="grid gap-4 md:grid-cols-3" noValidate>
+          <Field label="Name" error={errors.name?.message} className="md:col-span-3">
+            <Input {...constrain(form.register("name"), rules.line(200))} autoComplete="off" />
+          </Field>
+          {!service.isInternal && (
+            <>
+              <BasisSelect registration={form.register("chargeBasis")} basis={basis} error={errors.chargeBasis?.message} />
+              <p className="text-xs text-muted-foreground md:col-span-3">
+                New dossiers start with this basis. Dossiers that already exist keep their own.
+              </p>
+            </>
+          )}
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" {...form.register("isActive")} /> Active
+          </label>
+          <div className="flex items-center justify-end gap-2 md:col-span-2">
+            <ErrorText>{update.error ? errorMessage(update.error) : null}</ErrorText>
+            <Button type="button" variant="outline" onClick={onDone}>
+              Close
+            </Button>
+            <Button type="submit" disabled={form.formState.isSubmitting}>
+              Save
+            </Button>
+          </div>
+        </form>
+        {!service.isInternal && <Prices service={service} />}
+      </CardContent>
+    </Card>
+  )
+}
+
 const ServiceTypesView: React.FC = () => {
   const { user } = useAuth()
   const canEdit = can(user, "ServicesEdit")
-  const [editing, setEditing] = useState<ServiceTypeResponse | "new" | null>(null)
+  const [editing, setEditing] = useState<string | null>(null) // a service id, or "new"
   const list = useListServiceTypes({ includeInactive: canEdit })
   const rows = list.data?.data ?? []
+  const edited = rows.find((s) => s.id === editing)
+  const today = isoDate(new Date())
 
   return (
     <div>
-      <PageHeader title="Services" description="The firm's services with standard time and price.">
+      <PageHeader title="Services" description="The firm's services with standard time and price of today.">
         {canEdit && (
           <Button onClick={() => setEditing("new")}>
             <Plus /> New service
@@ -135,13 +317,8 @@ const ServiceTypesView: React.FC = () => {
         )}
       </PageHeader>
 
-      {editing && (
-        <ServiceTypeEditor
-          key={editing === "new" ? "new" : editing.id}
-          serviceType={editing === "new" ? undefined : editing}
-          onDone={() => setEditing(null)}
-        />
-      )}
+      {editing === "new" && <NewService onDone={() => setEditing(null)} />}
+      {edited && <EditService key={edited.id} service={edited} onDone={() => setEditing(null)} />}
 
       <ErrorText>{list.error ? errorMessage(list.error) : null}</ErrorText>
       <Table>
@@ -151,7 +328,7 @@ const ServiceTypesView: React.FC = () => {
             <TableHead>Basis</TableHead>
             <TableHead>Standard time</TableHead>
             <TableHead>Hourly rate</TableHead>
-            <TableHead>Fixed fee</TableHead>
+            <TableHead>Standard fee</TableHead>
             {canEdit && <TableHead />}
           </TableRow>
         </TableHeader>
@@ -165,15 +342,17 @@ const ServiceTypesView: React.FC = () => {
                 {s.isInternal ? (
                   <Badge>internal</Badge>
                 ) : (
-                  <Badge tone={s.chargeBasis === ChargeBasis.Hourly ? "amber" : "blue"}>{s.chargeBasis}</Badge>
+                  <Badge tone={s.chargeBasis === ChargeBasis.Hourly ? "amber" : "blue"}>{chargeBasisLabel(s.chargeBasis)}</Badge>
                 )}
               </TableCell>
               <TableCell>{formatMinutes(s.standardMinutes)}</TableCell>
               <TableCell>{formatMoney(s.hourlyRate)}</TableCell>
-              <TableCell>{formatMoney(s.fixedFee)}</TableCell>
+              <TableCell>
+                {formatMoney(s.fixedFee)} {s.prices.some((p) => p.validFrom > today) && <Badge tone="blue">change planned</Badge>}
+              </TableCell>
               {canEdit && (
                 <TableCell className="text-right">
-                  <Button variant="ghost" size="sm" onClick={() => setEditing(s)}>
+                  <Button variant="ghost" size="sm" onClick={() => setEditing(s.id)}>
                     Edit
                   </Button>
                 </TableCell>

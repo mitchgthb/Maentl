@@ -128,7 +128,9 @@ dotnet run --project Maentl
 | Concept | What it is |
 | --- | --- |
 | Client | Client number, name, KvK, VAT, mail domains, folder patterns, contacts |
-| Service | Catalogue item with standard time and hourly rate or fixed fee (charge basis Standard or Hourly) |
+| Service | Catalogue item with a charge basis and one or more prices |
+| Service price | Standard time, hourly rate and standard fee from a date on. Work is charged at the price of its work date |
+| Charge basis | Hourly, Standard, At least standard, Standard + extra time or Included, see [Charging](#charging) |
 | Internal category | A service marked internal (training, office work, sales, management): never billed, never on a dossier |
 | Dossier | One client + service + tax year, with deadline and status |
 | Activity event | Raw signal from the desktop app, extension, mail or calendar (personal), with identifiers found on the device |
@@ -270,8 +272,8 @@ calls `POST /api/suggestions/build?day=…`; nothing is booked until the user co
    Business-site browsing (pages the extension recorded in detail) of up to 15 minutes between work
    for the same client goes to that client as a guess (0.45, "Business site between work for …"); a
    suggestion with such a guess in it scores at most 0.7, so it is never confirmed in bulk. Work
-   without a client is suggested too, so the user can book it. Hourly dossiers get time × rate;
-   a standard fee belongs to the task, not to each stretch.
+   without a client is suggested too, so the user can book it. The amount shown is what
+   accepting it would charge; with the basis Standard none is shown, as that fee belongs to the task.
 
 Per suggestion the user can **Confirm** (final time entry at once), **Save as draft**, change the
 dossier or internal category and the minutes, **Split** off minutes into a second suggestion, or mark it
@@ -285,6 +287,27 @@ the inbox rebuilds the day on screen after 5 quiet seconds. Messages go to a per
 whole firm. The hub needs a full browser session (MFA); device tokens and unfinished sign-ins are
 refused, and a connection closes when the session it was opened with expires. A suggestion becomes at most
 one time entry (unique index), and changes to one user's inbox are serialised with an advisory lock.
+
+## Charging
+
+`Charge` in `BL/Work/TimeServices.cs` is the only place that works out an amount; a client or device never sends one.
+
+| Basis | Amount |
+| --- | --- |
+| Hourly | actual minutes × hourly rate |
+| Standard | the standard fee |
+| At least standard | the standard fee, or actual minutes × hourly rate when that is more |
+| Standard + extra time | the standard fee, plus the hourly rate for every minute above the standard minutes |
+| Included | €0: a fixed price covers it |
+
+- Without a standard fee, the standard minutes at the hourly rate are used.
+- Minutes are never rounded or changed; the amount is rounded to the cent, half a cent up.
+- **Each time entry is charged on its own**: two entries on a Standard dossier give the fee twice.
+- **Prices start on a date** (`ServicePrices`). Work is charged at the price of its work date. A date in the past is
+  allowed and a date that already has a price corrects it; only a planned price can be taken back.
+- **Confirming fixes the amount.** Drafts follow a price change until then. A returned entry that is confirmed
+  again unchanged keeps its amount; one that is edited becomes a draft again.
+- A price must have what its charge basis needs, for the service and for its open dossiers.
 
 ## Desktop tray app (Windows)
 

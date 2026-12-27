@@ -58,14 +58,10 @@ namespace Maentl.SQL.Model
         [Required, MaxLength(200)]
         public string Name { get; set; } = string.Empty;
 
-        /// <summary>The time the task normally takes; basis of the standard fee.</summary>
-        public int StandardMinutes { get; set; }
-
         public ChargeBasis ChargeBasis { get; set; } = ChargeBasis.Hourly;
 
-        public decimal? HourlyRate { get; set; }
-
-        public decimal? FixedFee { get; set; }
+        /// <summary>What it costs and from when. Always at least one, valid from <see cref="ServicePrice.Beginning"/>.</summary>
+        public List<ServicePrice> Prices { get; set; } = [];
 
         /// <summary>
         /// Internal work (training, office work, sales, management): never billed, never on a dossier.
@@ -74,6 +70,27 @@ namespace Maentl.SQL.Model
         public bool IsInternal { get; set; }
 
         public bool IsActive { get; set; } = true;
+    }
+
+    /// <summary>
+    /// The price of a service from a date on, until the next one. Work is charged at the price that is valid
+    /// on the day it was done; an amount that was confirmed never changes.
+    /// </summary>
+    public class ServicePrice : TenantEntityBase<Guid>, IAuditLogged
+    {
+        /// <summary>The first price of a service holds for every work date before the first change.</summary>
+        public static readonly DateOnly Beginning = new(2000, 1, 1);
+
+        public Guid ServiceTypeId { get; set; }
+
+        public DateOnly ValidFrom { get; set; } = Beginning;
+
+        /// <summary>The time the task normally takes: basis of the standard fee, and what it covers.</summary>
+        public int StandardMinutes { get; set; }
+
+        public decimal? HourlyRate { get; set; }
+
+        public decimal? FixedFee { get; set; }
     }
 
     /// <summary>The spine of Midiora: one client × service type × tax year (e.g. IB 2026 — Jansen BV).</summary>

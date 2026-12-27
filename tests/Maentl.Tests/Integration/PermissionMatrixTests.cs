@@ -57,6 +57,7 @@ public sealed partial class PermissionMatrixTests(TestApp app) : IClassFixture<T
         ["createClient"] = ClientEditors, ["updateClient"] = ClientEditors, ["importClients"] = ClientEditors,
         ["clientImportTemplate"] = ClientEditors, ["createDossier"] = ClientEditors, ["updateDossier"] = ClientEditors,
         ["createServiceType"] = Partners, ["updateServiceType"] = Partners,
+        ["setServicePrice"] = Partners, ["cancelServicePrice"] = Partners,
 
         // Other people's time
         ["listFirmTimeEntries"] = Leaders, ["listTimeColleagues"] = Leaders, ["approveTimeEntry"] = Leaders, // whose: TeamTests

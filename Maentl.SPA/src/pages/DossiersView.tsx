@@ -19,6 +19,7 @@ import { Input } from "@/components/ui/input"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { useAuth } from "@/context/AuthContext"
 import { blankToNull, errorMessage, payloadResolver } from "@/lib/forms"
+import { chargeBases } from "@/lib/chargeBasis"
 import { constrain, rules } from "@/lib/inputRules"
 import { can } from "@/lib/roles"
 import { useClientChoices } from "@/lib/workChoices"
@@ -122,8 +123,11 @@ const DossierEditor: React.FC<{ onDone: () => void }> = ({ onDone }) => {
           </Field>
           <Field label="Charge basis" error={errors.chargeBasis?.message}>
             <Select {...form.register("chargeBasis")}>
-              <option value={ChargeBasis.Standard}>Standard</option>
-              <option value={ChargeBasis.Hourly}>Hourly</option>
+              {chargeBases.map((b) => (
+                <option key={b.basis} value={b.basis}>
+                  {b.label}
+                </option>
+              ))}
             </Select>
           </Field>
           <Field label="Notes" error={errors.notes?.message} className="md:col-span-3">

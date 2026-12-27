@@ -1,10 +1,18 @@
 namespace Enums
 {
-    /// <summary>How a task is charged: actual time × rate, or the service type's standard fee.</summary>
+    /// <summary>How a task is charged. The calculation is in BL.Work.Charge; the recorded minutes never change with it.</summary>
     public enum ChargeBasis
     {
+        /// <summary>Actual time × hourly rate.</summary>
         Hourly = 0,
+        /// <summary>The standard fee, whatever the time.</summary>
         Standard = 1,
+        /// <summary>The standard fee, or actual time × rate when that is more.</summary>
+        AtLeastStandard = 2,
+        /// <summary>The standard fee, plus the hourly rate for every minute above the standard minutes.</summary>
+        StandardPlusExtra = 3,
+        /// <summary>Recorded and charged at €0: the dossier's fixed price covers it.</summary>
+        Included = 4,
     }
 
     /// <summary>Where a dossier is in its life: waiting for documents → in progress → for approval → filed.</summary>

@@ -11,4 +11,7 @@ export type ChargeBasis = typeof ChargeBasis[keyof typeof ChargeBasis];
 export const ChargeBasis = {
   Hourly: 'Hourly',
   Standard: 'Standard',
+  AtLeastStandard: 'AtLeastStandard',
+  StandardPlusExtra: 'StandardPlusExtra',
+  Included: 'Included',
 } as const;

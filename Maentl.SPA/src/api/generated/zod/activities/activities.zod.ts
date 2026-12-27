@@ -20,7 +20,7 @@ export const ListMyActivitiesResponseItem = zod.object({
   "app": zod.string().nullable(),
   "title": zod.string().nullable(),
   "reference": zod.string().nullable(),
-  "estimatedMinutes": zod.number(),
+  "measuredMinutes": zod.number().nullable(),
   "device": zod.string().nullable()
 })
 export const ListMyActivitiesResponse = zod.array(ListMyActivitiesResponseItem)

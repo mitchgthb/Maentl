@@ -34,7 +34,7 @@ export const ListDossiersResponseItem = zod.object({
   "serviceTypeName": zod.string(),
   "taxYear": zod.int(),
   "deadline": zod.iso.date().nullable(),
-  "chargeBasis": zod.enum(['Hourly', 'Standard']),
+  "chargeBasis": zod.enum(['Hourly', 'Standard', 'AtLeastStandard', 'StandardPlusExtra', 'Included']),
   "status": zod.enum(['WaitingForDocuments', 'InProgress', 'ForApproval', 'Filed', 'Closed']),
   "notes": zod.string().nullable()
 })
@@ -55,7 +55,7 @@ export const CreateDossierBody = zod.object({
   "serviceTypeId": zod.uuid(),
   "taxYear": zod.int().min(createDossierBodyTaxYearMin).max(createDossierBodyTaxYearMax).optional(),
   "deadline": zod.iso.date().nullish(),
-  "chargeBasis": zod.enum(['Hourly', 'Standard']).optional(),
+  "chargeBasis": zod.enum(['Hourly', 'Standard', 'AtLeastStandard', 'StandardPlusExtra', 'Included']).optional(),
   "status": zod.enum(['WaitingForDocuments', 'InProgress', 'ForApproval', 'Filed', 'Closed']).optional(),
   "notes": zod.string().min(createDossierBodyNotesMin).max(createDossierBodyNotesMax).regex(createDossierBodyNotesRegExp).nullish()
 })
@@ -70,7 +70,7 @@ export const CreateDossierResponse = zod.object({
   "serviceTypeName": zod.string(),
   "taxYear": zod.int(),
   "deadline": zod.iso.date().nullable(),
-  "chargeBasis": zod.enum(['Hourly', 'Standard']),
+  "chargeBasis": zod.enum(['Hourly', 'Standard', 'AtLeastStandard', 'StandardPlusExtra', 'Included']),
   "status": zod.enum(['WaitingForDocuments', 'InProgress', 'ForApproval', 'Filed', 'Closed']),
   "notes": zod.string().nullable()
 })
@@ -89,7 +89,7 @@ export const GetDossierResponse = zod.object({
   "serviceTypeName": zod.string(),
   "taxYear": zod.int(),
   "deadline": zod.iso.date().nullable(),
-  "chargeBasis": zod.enum(['Hourly', 'Standard']),
+  "chargeBasis": zod.enum(['Hourly', 'Standard', 'AtLeastStandard', 'StandardPlusExtra', 'Included']),
   "status": zod.enum(['WaitingForDocuments', 'InProgress', 'ForApproval', 'Filed', 'Closed']),
   "notes": zod.string().nullable()
 })
@@ -113,7 +113,7 @@ export const UpdateDossierBody = zod.object({
   "serviceTypeId": zod.uuid(),
   "taxYear": zod.int().min(updateDossierBodyTaxYearMin).max(updateDossierBodyTaxYearMax).optional(),
   "deadline": zod.iso.date().nullish(),
-  "chargeBasis": zod.enum(['Hourly', 'Standard']).optional(),
+  "chargeBasis": zod.enum(['Hourly', 'Standard', 'AtLeastStandard', 'StandardPlusExtra', 'Included']).optional(),
   "status": zod.enum(['WaitingForDocuments', 'InProgress', 'ForApproval', 'Filed', 'Closed']).optional(),
   "notes": zod.string().min(updateDossierBodyNotesMin).max(updateDossierBodyNotesMax).regex(updateDossierBodyNotesRegExp).nullish()
 })
@@ -128,7 +128,7 @@ export const UpdateDossierResponse = zod.object({
   "serviceTypeName": zod.string(),
   "taxYear": zod.int(),
   "deadline": zod.iso.date().nullable(),
-  "chargeBasis": zod.enum(['Hourly', 'Standard']),
+  "chargeBasis": zod.enum(['Hourly', 'Standard', 'AtLeastStandard', 'StandardPlusExtra', 'Included']),
   "status": zod.enum(['WaitingForDocuments', 'InProgress', 'ForApproval', 'Filed', 'Closed']),
   "notes": zod.string().nullable()
 })
@@ -151,7 +151,7 @@ export const SetDossierStatusResponse = zod.object({
   "serviceTypeName": zod.string(),
   "taxYear": zod.int(),
   "deadline": zod.iso.date().nullable(),
-  "chargeBasis": zod.enum(['Hourly', 'Standard']),
+  "chargeBasis": zod.enum(['Hourly', 'Standard', 'AtLeastStandard', 'StandardPlusExtra', 'Included']),
   "status": zod.enum(['WaitingForDocuments', 'InProgress', 'ForApproval', 'Filed', 'Closed']),
   "notes": zod.string().nullable()
 })
