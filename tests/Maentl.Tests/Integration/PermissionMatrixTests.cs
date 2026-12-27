@@ -51,6 +51,8 @@ public sealed partial class PermissionMatrixTests(TestApp app) : IClassFixture<T
         ["listReturnedTimeEntries"] = Workers, ["getTimeTodo"] = Workers,
         ["createEnrolmentCode"] = Workers, ["listMyDevices"] = Workers, ["revokeDevice"] = Workers, ["setDossierStatus"] = Workers,
         ["ingestActivities"] = Workers, ["getDeviceSession"] = Workers,
+        ["getMyMicrosoft365"] = Workers, ["startMyMicrosoft365"] = Workers, ["completeMyMicrosoft365"] = Workers,
+        ["checkMyMicrosoft365"] = Workers, ["disconnectMyMicrosoft365"] = Workers,
         ["/hubs/work"] = Workers, ["/hubs/work/negotiate"] = Workers,
 
         // The firm's data
@@ -70,6 +72,8 @@ public sealed partial class PermissionMatrixTests(TestApp app) : IClassFixture<T
         ["listTeams"] = Admins, ["createTeam"] = Admins, ["updateTeam"] = Admins, ["deleteTeam"] = Admins,
         ["listFirmDevices"] = Admins, ["revokeFirmDevice"] = Admins, ["listAuditEvents"] = Admins, ["verifyAuditLog"] = Admins,
 
+        ["getFirmMicrosoft365"] = Admins, ["switchOnFirmMicrosoft365"] = Admins, ["switchOffFirmMicrosoft365"] = Admins,
+
         // Your own sign-in
         ["bffStepUp"] = Everyone, ["bffStepUpPasskeyOptions"] = Everyone, ["bffStepUpPasskey"] = Everyone,
         ["bffPasskeys"] = Everyone, ["bffPasskeyOptions"] = Everyone, ["bffPasskeyAdd"] = Everyone, ["bffPasskeyRemove"] = Everyone,
@@ -79,6 +83,7 @@ public sealed partial class PermissionMatrixTests(TestApp app) : IClassFixture<T
     private static readonly string[] StepUp =
     [
         "saveUser", "deactivateUser", "reactivateUser", "resetUserMfa", "inviteUser", "exportAuditEvents", "exportTimeEntries", "updateFirmSettings", "createTeam", "updateTeam", "deleteTeam", "revokeFirmDevice",
+        "switchOnFirmMicrosoft365", "switchOffFirmMicrosoft365",
         "bffPasskeyOptions", "bffPasskeyAdd", "bffPasskeyRemove",
     ];
 

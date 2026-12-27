@@ -274,6 +274,43 @@ namespace Maentl.SQL.Model
     }
 
     /// <summary>
+    /// The firm switched Microsoft 365 on, for this one directory of theirs. Everyone's connection hangs
+    /// on this row: deleting it withdraws them all.
+    /// </summary>
+    public class MicrosoftDirectory : ITenantOwned, IAuditLogged
+    {
+        public Guid TenantId { get; set; }
+
+        /// <summary>The directory ("tenant") id at Microsoft.</summary>
+        public Guid DirectoryId { get; set; }
+
+        public DateTime SwitchedOnAt { get; set; }
+    }
+
+    /// <summary>One person's connection with their own Microsoft 365 account. Exists only while they want it.</summary>
+    public class MicrosoftConnection : TenantEntityBase<Guid>, IAuditLogged
+    {
+        public Guid UserId { get; set; }
+
+        public Guid DirectoryId { get; set; }
+
+        /// <summary>The account's fixed id at Microsoft.</summary>
+        public Guid MicrosoftUserId { get; set; }
+
+        /// <summary>The address of the account, to show the person which one it is.</summary>
+        [Required, MaxLength(256)]
+        public string AccountName { get; set; } = string.Empty;
+
+        /// <summary>Opens the calendar and mail details: encrypted, never in the audit log (BL.Microsoft365).</summary>
+        [Required]
+        public string Tokens { get; set; } = string.Empty;
+
+        public bool ReconnectNeeded { get; set; }
+
+        public DateTime ConnectedAt { get; set; }
+    }
+
+    /// <summary>
     /// What a user taught the inbox by booking time: "work with this (hashed) title or address was
     /// for this client", with how often. Personal like activity, and only a SHA-256 hash of the title
     /// or address is kept, never the text, so it can outlive the raw activity it came from.

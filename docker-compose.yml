@@ -44,12 +44,18 @@ services:
       # Development only: owner role, used to apply migrations and seed demo data at startup.
       ConnectionStrings__MigrationConnection: "Host=db;Port=5432;Database=${POSTGRES_DB:-maentl};Username=${POSTGRES_USER:-maentl};Password=${POSTGRES_PASSWORD}"
       Seed__DemoPassword: ${DEMO_USER_PASSWORD:-}
+      # Off while the client id is empty (README, Microsoft 365).
+      Microsoft365__ClientId: ${MICROSOFT365_CLIENT_ID:-}
+      Microsoft365__RedirectUri: http://localhost:8080/microsoft365
+      Microsoft365__Certificate__Path: /certs/microsoft365.pfx
+      Microsoft365__Certificate__Password: ${MICROSOFT365_CERTIFICATE_PASSWORD:-}
       # Hashes of the audit log, kept apart from the database.
       Audit__AnchorFile: /data/audit-anchors.jsonl
     ports:
       - "127.0.0.1:8080:8080"
     volumes:
       - anchors:/data
+      - ./certs:/certs:ro
     read_only: true
     tmpfs:
       - /tmp

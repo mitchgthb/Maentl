@@ -6,6 +6,7 @@ using Maentl.SQL.Repository;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
@@ -62,6 +63,9 @@ public sealed class TestApp : IAsyncLifetime
 
     /// <summary>Encrypts the keys in the database, as outside development.</summary>
     public CertificateFile KeyCertificate { get; } = new();
+
+    /// <summary>What answers instead of Microsoft's sign-in.</summary>
+    public FakeMicrosoft Microsoft { get; } = new();
 
     public bool Available { get; private set; }
     public string OwnerConnection { get; private set; } = "";
@@ -142,7 +146,12 @@ public sealed class TestApp : IAsyncLifetime
             b.UseSetting("Audit:AnchorFile", AnchorFile);
             b.UseSetting("DataProtection:Certificate:Path", KeyCertificate.Path);
             b.UseSetting("DataProtection:Certificate:Password", KeyCertificate.Password);
+            b.UseSetting("Microsoft365:ClientId", "c1111111-1111-4111-8111-111111111111");
+            b.UseSetting("Microsoft365:RedirectUri", "https://localhost/microsoft365");
+            b.UseSetting("Microsoft365:Certificate:Path", KeyCertificate.Path);
+            b.UseSetting("Microsoft365:Certificate:Password", KeyCertificate.Password);
             b.ConfigureServices(s => s.AddSingleton<TimeProvider>(Clock));
+            b.ConfigureTestServices(s => s.AddSingleton<global::Microsoft.Identity.Client.IMsalHttpClientFactory>(new Maentl.Auth.MicrosoftHttp(Microsoft)));
         });
 
         using var scope = _factory.Services.CreateScope();

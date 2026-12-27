@@ -24,6 +24,12 @@ namespace DTO
 
         /// <summary>The pairing code shown in the web app: letters, digits and a dash.</summary>
         public const string PairingCode = @"^[A-Za-z0-9-]{8,20}$";
+
+        /// <summary>Microsoft's one-time code: only the characters an address can hold as they are.</summary>
+        public const string MicrosoftCode = @"^[A-Za-z0-9._~!$*()+,;=:@/-]+$";
+
+        /// <summary>Our own random value that comes back with it.</summary>
+        public const string MicrosoftState = @"^[A-Za-z0-9_-]{43}$";
     }
 
     /// <summary>

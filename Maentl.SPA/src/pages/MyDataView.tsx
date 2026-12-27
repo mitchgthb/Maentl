@@ -15,6 +15,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { ErrorText, PageHeader } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import Microsoft365Card from "@/components/Microsoft365Card"
 import { useAuth } from "@/context/AuthContext"
 import { addDays, errorMessage, formatDay, formatTime, isoDate } from "@/lib/forms"
 import { refreshMyData, useMyData } from "@/lib/myData"
@@ -247,6 +248,7 @@ const MyDataView: React.FC = () => {
       {data && works && (
         <>
           <PauseCard pause={data.pause} />
+          <Microsoft365Card />
           <Captured data={data} />
           <WhoSawMyTime data={data} />
         </>

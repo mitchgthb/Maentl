@@ -72,7 +72,7 @@ dotnet run --project Maentl
 - **Tenant isolation**: every business table has `TenantId`; EF Core query filters add it to every
   query, and PostgreSQL row-level security enforces it again underneath. The API connects as the
   restricted role `maentl_app`, which cannot bypass RLS or change the schema.
-- **Personal rows**: activity, suggestions, pauses and what the inbox learned open only for their owner, also in
+- **Personal rows**: activity, suggestions, pauses, the Microsoft 365 connection and what the inbox learned open only for their owner, also in
   the database: row-level security compares `UserId` with the signed-in user (`app.user_id`). Nothing is
   exempt; the retention job works as each person in turn. Time entries: your own, plus others' confirmed
   time if you lead them or are a partner. You change only your own drafts and returned entries. What anyone does to
@@ -287,6 +287,41 @@ the inbox rebuilds the day on screen after 5 quiet seconds. Messages go to a per
 whole firm. The hub needs a full browser session (MFA); device tokens and unfinished sign-ins are
 refused, and a connection closes when the session it was opened with expires. A suggestion becomes at most
 one time entry (unique index), and changes to one user's inbox are serialised with an advisory lock.
+
+### Microsoft 365
+
+A firm's own Microsoft 365 can be connected for calendar and sent mail details (`BL/Microsoft365`,
+`Maentl/Auth/MicrosoftIdentity.cs`, with Microsoft's library MSAL). **So far only the connection exists; nothing is
+read yet.**
+
+1. A **firm admin** switches it on under Firm settings, for one directory (tenant) id: the firm's own (step-up).
+2. The **firm's IT** opens the approval link once. Microsoft's default no longer lets people approve calendar or mail
+   access themselves. Approving gives Midiora no token.
+3. **Each person** connects their own account on My data and privacy, or doesn't. A stolen token opens one person's data.
+
+- **Permissions**: `Calendars.ReadBasic` and `Mail.ReadBasic`, delegated. A token that can do less *or more* is refused.
+- **Sign-in**: only at the firm's own directory, never `common`. Authorization code with PKCE; Midiora proves itself with a
+  certificate, not a secret. The code comes back after the `#`, so it reaches no log, and counts only in the browser of
+  the person who started, within 10 minutes, once.
+- **Tokens** are encrypted per person with the keys of `DataProtection:Certificate`; the database refuses a value that is not
+  encrypted. They are never in the audit log or in an answer of the API.
+- **Withdrawing**: every connection hangs on the firm's row in `MicrosoftDirectories`. Switching off deletes that row, and
+  the database deletes all connections with it. Someone who disconnects, is deactivated or only configures the firm from now
+  on loses theirs at once too. Microsoft offers no way for an app to end its own token there; the firm's IT can remove Midiora
+  under Enterprise applications.
+- Firm admins do not see on the settings page who connected. The audit log does show it.
+
+Register Midiora once at Microsoft (Entra admin center, App registrations):
+
+- Supported accounts: any organizational directory (multitenant). Platform **Web**, with redirect addresses
+  `https://<web app>/microsoft365` and `https://<web app>/microsoft365/approved`
+  (locally `http://localhost:8080/...`).
+- API permissions: Microsoft Graph, delegated, `Calendars.ReadBasic` and `Mail.ReadBasic`. Remove `User.Read`.
+- Certificates & secrets: upload the `.crt`; no client secret. Make it like the one below, with its own name.
+
+Then set `Microsoft365:ClientId`, `Microsoft365:RedirectUri` (the first address) and
+`Microsoft365:Certificate:Path/Password`. Without a `ClientId` the feature is off; with a wrong setting the API does not
+start. In Docker: put `microsoft365.pfx` in `certs/` and fill in `.env`.
 
 ## Charging
 

@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { ErrorText, PageHeader, Textarea } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
+import FirmMicrosoft365Card from "@/components/FirmMicrosoft365Card"
 import { errorMessage } from "@/lib/forms"
 import { constrain, rules } from "@/lib/inputRules"
 
@@ -154,6 +155,7 @@ const FirmSettingsView: React.FC = () => {
               <SitesEditor key={data.browserDomains.join(",")} settings={data} />
             </CardContent>
           </Card>
+          <FirmMicrosoft365Card />
           <Card>
             <CardHeader>
               <CardTitle>Approval in a firm with one partner</CardTitle>

@@ -101,6 +101,9 @@ export const rules = {
     inputMode: "email",
   }),
 
+  /** An id as Microsoft shows it: 36 characters, 0-9, a-f and dashes. */
+  id: (): InputRule => ({ clean: (t) => keep(t.toLowerCase(), (ch) => /[0-9a-f-]/.test(ch)).slice(0, 36), maxLength: 36 }),
+
   /** A password: anything a person can type, up to what the server will look at. */
   password: (): InputRule => ({ clean: (t) => t.slice(0, 512), maxLength: 512 }),
 

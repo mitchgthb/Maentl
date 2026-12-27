@@ -1015,6 +1015,7 @@
           "Enums": "[1.0.0, )",
           "Maentl.SQL.Repository": "[1.0.0, )",
           "Microsoft.AspNetCore.OpenApi": "[10.0.15, )",
+          "Microsoft.Identity.Client": "[4.94.0, )",
           "Microsoft.VisualStudio.Azure.Containers.Tools.Targets": "[1.23.0, )",
           "OpenIddict.AspNetCore": "[7.9.0, )"
         }
@@ -1093,6 +1094,16 @@
           "Microsoft.Extensions.Caching.Abstractions": "10.0.16",
           "Microsoft.Extensions.Identity.Core": "10.0.16",
           "Microsoft.Extensions.Logging": "10.0.16"
+        }
+      },
+      "Microsoft.Identity.Client": {
+        "type": "CentralTransitive",
+        "requested": "[4.94.0, )",
+        "resolved": "4.94.0",
+        "contentHash": "o3+yOmUZ+cIN40eUiOntyJHR0ZWRYCXOfnHJ2pgLKLPpZ97Ih4PcH1KzM8TZpE+Nx+//zQC70zatM3LLNYbrjA==",
+        "dependencies": {
+          "Microsoft.Bcl.Cryptography": "10.0.16",
+          "Microsoft.IdentityModel.Abstractions": "8.14.0"
         }
       },
       "Microsoft.VisualStudio.Azure.Containers.Tools.Targets": {

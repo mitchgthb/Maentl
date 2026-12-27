@@ -703,6 +703,91 @@ namespace Maentl.SQL.Repository.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Maentl.SQL.Model.MicrosoftConnection", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("AccountName")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<DateTime>("ConnectedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<Guid>("DirectoryId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("MicrosoftUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ModifiedBy")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<bool>("ReconnectNeeded")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Tokens")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "DirectoryId");
+
+                    b.HasIndex("TenantId", "MicrosoftUserId")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId", "UserId")
+                        .IsUnique();
+
+                    b.ToTable("MicrosoftConnections", t =>
+                        {
+                            t.HasCheckConstraint("CK_MicrosoftConnections_AccountName", "btrim(\"AccountName\") <> '' AND \"AccountName\" !~ '[\\u0001-\\u001F\\u007F]' AND \"AccountName\" !~ '[\\u200B-\\u200F\\u202A-\\u202E\\u2060-\\u2069\\uFEFF]'");
+
+                            t.HasCheckConstraint("CK_MicrosoftConnections_Tokens", "char_length(\"Tokens\") <= 200000 AND \"Tokens\" ~ '^CfDJ8[A-Za-z0-9_-]+$'");
+                        });
+                });
+
+            modelBuilder.Entity("Maentl.SQL.Model.MicrosoftDirectory", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("DirectoryId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("SwitchedOnAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("TenantId");
+
+                    b.ToTable("MicrosoftDirectories", t =>
+                        {
+                            t.HasCheckConstraint("CK_MicrosoftDirectories_DirectoryId", "\"DirectoryId\" NOT IN ('00000000-0000-0000-0000-000000000000', '9188040d-6c67-4c5b-b112-36a304b66dad')");
+                        });
+                });
+
             modelBuilder.Entity("Maentl.SQL.Model.ServicePrice", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1741,6 +1826,38 @@ namespace Maentl.SQL.Repository.Migrations
                         .HasForeignKey("TenantId", "TimeEntryId")
                         .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Maentl.SQL.Model.MicrosoftConnection", b =>
+                {
+                    b.HasOne("Maentl.SQL.Model.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Maentl.SQL.Model.MicrosoftDirectory", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "DirectoryId")
+                        .HasPrincipalKey("TenantId", "DirectoryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Maentl.SQL.Model.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "UserId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Maentl.SQL.Model.MicrosoftDirectory", b =>
+                {
+                    b.HasOne("Maentl.SQL.Model.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 

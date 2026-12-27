@@ -497,6 +497,36 @@ namespace DTO
         string FirmName, int ActivityRetentionDays, int MinRetentionDays, int MaxRetentionDays, IReadOnlyList<string> BrowserDomains,
         bool PartnerSelfApproval);
 
+    // ---------- Microsoft 365 ----------
+
+    public sealed class FirmMicrosoft365Request
+    {
+        /// <summary>The firm's own directory (tenant) id, from the Microsoft Entra admin center.</summary>
+        [Required]
+        public Guid? DirectoryId { get; init; }
+    }
+
+    /// <param name="Available">This installation of Midiora can connect to Microsoft 365.</param>
+    /// <param name="DirectoryId">Null: the firm has not switched it on.</param>
+    /// <param name="ApprovalUrl">For the firm's IT, who approves Midiora there once.</param>
+    public sealed record FirmMicrosoft365Response(bool Available, Guid? DirectoryId, DateTime? SwitchedOnAt, string? ApprovalUrl);
+
+    /// <param name="Account">The Microsoft account that is connected.</param>
+    public sealed record MyMicrosoft365Response(MicrosoftStatus Status, string? Account, DateTime? ConnectedAt);
+
+    /// <param name="Url">The sign-in page at Microsoft.</param>
+    public sealed record Microsoft365StartResponse(string Url);
+
+    /// <summary>What Microsoft sent back to the browser.</summary>
+    public sealed class Microsoft365CompleteRequest
+    {
+        [Required, StringLength(8000, MinimumLength = 1), RegularExpression(TextPatterns.MicrosoftCode)]
+        public required string Code { get; init; }
+
+        [Required, StringLength(43, MinimumLength = 43), RegularExpression(TextPatterns.MicrosoftState)]
+        public required string State { get; init; }
+    }
+
     // ---------- Users ----------
 
     public sealed class UserRequest

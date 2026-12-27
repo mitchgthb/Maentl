@@ -10,6 +10,8 @@ export const auditTypes: Record<string, string> = {
   TeamMember: "Team member",
   Device: "Device",
   Tenant: "Firm settings",
+  MicrosoftDirectory: "Microsoft 365 for the firm",
+  MicrosoftConnection: "Microsoft 365 connection",
   AuditExport: "Audit log export",
   Client: "Client",
   ClientContact: "Client contact",
@@ -74,6 +76,8 @@ export const describeAudit = (e: AuditEventResponse, names: ReadonlyMap<string, 
   else if (e.entityType === "User" && changed("TwoFactorEnabled")) what = after.TwoFactorEnabled ? "MFA set up" : "MFA reset"
   else if (e.entityType === "User" && changed("HasPassword")) what = "First password set"
   else if (e.entityType === "Device" && changed("RevokedAt")) what = "Device revoked"
+  else if (e.entityType === "MicrosoftDirectory") what = `Microsoft 365 switched ${e.action === "Deleted" ? "off" : "on"} for the firm`
+  else if (e.entityType === "MicrosoftConnection") what = e.action === "Deleted" ? "Microsoft 365 disconnected" : "Microsoft 365 connected"
   else if (e.entityType === "AuditExport") what = "Audit log exported"
   else if (e.entityType === "TimeExport") what = "Approved time exported"
   else if (e.entityType === "TimeSelfApproval") what = "Partner approved their own time"
@@ -81,6 +85,6 @@ export const describeAudit = (e: AuditEventResponse, names: ReadonlyMap<string, 
   const person = typeof all.UserId === "string" ? names.get(all.UserId) : undefined
   const own = all.DisplayName ?? all.Name ?? all.Title
   const label = [person, names.get(e.entityId) ?? (typeof own === "string" ? own : undefined)].filter(Boolean).join(" · ")
-  const speaksForItself = ["Tenant", "AuditExport", "TimeExport", "TimeSelfApproval"].includes(e.entityType)
+  const speaksForItself = ["Tenant", "MicrosoftDirectory", "AuditExport", "TimeExport", "TimeSelfApproval"].includes(e.entityType)
   return { what, record: label || (speaksForItself ? "" : e.entityId.slice(0, 8)), changes }
 }

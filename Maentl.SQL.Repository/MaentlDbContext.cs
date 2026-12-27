@@ -40,6 +40,8 @@ namespace Maentl.SQL.Repository
         public DbSet<Suggestion> Suggestions => Set<Suggestion>();
         public DbSet<CapturePause> CapturePauses => Set<CapturePause>();
         public DbSet<AttributionMemory> AttributionMemories => Set<AttributionMemory>();
+        public DbSet<MicrosoftDirectory> MicrosoftDirectories => Set<MicrosoftDirectory>();
+        public DbSet<MicrosoftConnection> MicrosoftConnections => Set<MicrosoftConnection>();
         public DbSet<TimeEntry> TimeEntries => Set<TimeEntry>();
         public DbSet<FeeUse> FeeUses => Set<FeeUse>();
         public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
@@ -54,14 +56,14 @@ namespace Maentl.SQL.Repository
         /// Tables whose rows only their owner can read or change, whatever the query: row-level security
         /// compares UserId with the signed-in user. No role and no background job is exempt.
         /// </summary>
-        public static readonly string[] PersonalTables = ["ActivityEvents", "Suggestions", "AttributionMemories", "CapturePauses"];
+        public static readonly string[] PersonalTables = ["ActivityEvents", "Suggestions", "AttributionMemories", "CapturePauses", "MicrosoftConnections"];
 
         /// <summary>Tables protected by row-level security. A new tenant table must be added here and get a policy in its migration.</summary>
         public static readonly string[] TenantTables =
         [
             "Clients", "ClientContacts", "ServiceTypes", "ServicePrices", "Dossiers",
             "ActivityEvents", "Suggestions", "TimeEntries", "FeeUses", "AuditEvents", "Devices", "AttributionMemories", "CapturePauses",
-            "Teams", "TeamMembers",
+            "MicrosoftDirectories", "MicrosoftConnections", "Teams", "TeamMembers",
         ];
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -172,6 +174,27 @@ namespace Maentl.SQL.Repository
                 e.HasOne<AppUser>().WithMany()
                     .HasForeignKey(p => new { p.TenantId, p.UserId })
                     .HasPrincipalKey(u => new { u.TenantId, u.Id })
+                    .OnDelete(DeleteBehavior.Cascade);
+            });
+
+            modelBuilder.Entity<MicrosoftDirectory>(e =>
+            {
+                e.HasKey(d => d.TenantId);
+                e.HasAlternateKey(d => new { d.TenantId, d.DirectoryId });
+            });
+
+            modelBuilder.Entity<MicrosoftConnection>(e =>
+            {
+                e.HasIndex(c => new { c.TenantId, c.UserId }).IsUnique();
+                e.HasIndex(c => new { c.TenantId, c.MicrosoftUserId }).IsUnique(); // one account, one person
+                e.HasOne<AppUser>().WithMany()
+                    .HasForeignKey(c => new { c.TenantId, c.UserId })
+                    .HasPrincipalKey(u => new { u.TenantId, u.Id })
+                    .OnDelete(DeleteBehavior.Cascade);
+                // Withdrawing for the firm is deleting its row: the database deletes these with it.
+                e.HasOne<MicrosoftDirectory>().WithMany()
+                    .HasForeignKey(c => new { c.TenantId, c.DirectoryId })
+                    .HasPrincipalKey(d => new { d.TenantId, d.DirectoryId })
                     .OnDelete(DeleteBehavior.Cascade);
             });
 
@@ -377,6 +400,7 @@ namespace Maentl.SQL.Repository
             nameof(IAuditable.ModifiedAt), nameof(IAuditable.ModifiedBy),
             nameof(ITenantOwned.TenantId),
             nameof(Device.SecretHash), // never in the audit log
+            nameof(MicrosoftConnection.Tokens), // never in the audit log, encrypted or not
             nameof(Device.LastSeenAt), // a heartbeat, not a change
         ];
 

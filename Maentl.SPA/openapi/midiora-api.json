@@ -760,6 +760,186 @@
         }
       }
     },
+    "/api/firm/microsoft365": {
+      "get": {
+        "tags": [
+          "FirmMicrosoft365"
+        ],
+        "operationId": "getFirmMicrosoft365",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FirmMicrosoft365Response"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "FirmMicrosoft365"
+        ],
+        "operationId": "switchOnFirmMicrosoft365",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FirmMicrosoft365Request"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FirmMicrosoft365Request"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/FirmMicrosoft365Request"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FirmMicrosoft365Response"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "FirmMicrosoft365"
+        ],
+        "operationId": "switchOffFirmMicrosoft365",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/microsoft365": {
+      "get": {
+        "tags": [
+          "Microsoft365"
+        ],
+        "operationId": "getMyMicrosoft365",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyMicrosoft365Response"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Microsoft365"
+        ],
+        "operationId": "disconnectMyMicrosoft365",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/microsoft365/start": {
+      "post": {
+        "tags": [
+          "Microsoft365"
+        ],
+        "operationId": "startMyMicrosoft365",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft365StartResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/microsoft365/complete": {
+      "post": {
+        "tags": [
+          "Microsoft365"
+        ],
+        "operationId": "completeMyMicrosoft365",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Microsoft365CompleteRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Microsoft365CompleteRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/Microsoft365CompleteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyMicrosoft365Response"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/microsoft365/check": {
+      "post": {
+        "tags": [
+          "Microsoft365"
+        ],
+        "operationId": "checkMyMicrosoft365",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyMicrosoft365Response"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/firm/settings": {
       "get": {
         "tags": [
@@ -3708,6 +3888,55 @@
           }
         }
       },
+      "FirmMicrosoft365Request": {
+        "required": [
+          "directoryId"
+        ],
+        "type": "object",
+        "properties": {
+          "directoryId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "FirmMicrosoft365Response": {
+        "required": [
+          "available",
+          "directoryId",
+          "switchedOnAt",
+          "approvalUrl"
+        ],
+        "type": "object",
+        "properties": {
+          "available": {
+            "type": "boolean"
+          },
+          "directoryId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "switchedOnAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "approvalUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "FirmOverviewResponse": {
         "required": [
           "total",
@@ -3895,6 +4124,46 @@
           }
         }
       },
+      "Microsoft365CompleteRequest": {
+        "required": [
+          "code",
+          "state"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "maxLength": 8000,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9._~!$*()+,;=:@/-]+$",
+            "type": "string"
+          },
+          "state": {
+            "maxLength": 43,
+            "minLength": 43,
+            "pattern": "^[A-Za-z0-9_-]{43}$",
+            "type": "string"
+          }
+        }
+      },
+      "Microsoft365StartResponse": {
+        "required": [
+          "url"
+        ],
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string"
+          }
+        }
+      },
+      "MicrosoftStatus": {
+        "enum": [
+          "Off",
+          "NotConnected",
+          "Connected",
+          "ReconnectNeeded"
+        ]
+      },
       "MyDataResponse": {
         "required": [
           "retentionDays",
@@ -3928,6 +4197,32 @@
             "items": {
               "$ref": "#/components/schemas/TimeViewer"
             }
+          }
+        }
+      },
+      "MyMicrosoft365Response": {
+        "required": [
+          "status",
+          "account",
+          "connectedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/MicrosoftStatus"
+          },
+          "account": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "connectedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           }
         }
       },
@@ -5067,6 +5362,12 @@
     },
     {
       "name": "Ingest"
+    },
+    {
+      "name": "FirmMicrosoft365"
+    },
+    {
+      "name": "Microsoft365"
     },
     {
       "name": "FirmSettings"

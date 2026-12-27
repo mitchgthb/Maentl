@@ -70,6 +70,14 @@ builder.Services.AddScoped<ITimeOverviewService, TimeOverviewService>();
 builder.Services.AddScoped<ITimeExportService, TimeExportService>();
 builder.Services.AddScoped<BL.Privacy.ICapturePauseService, BL.Privacy.CapturePauseService>();
 builder.Services.AddScoped<BL.Privacy.IMyDataService, BL.Privacy.MyDataService>();
+
+// The firm's own Microsoft 365. A half-finished configuration stops the start, not the first person who connects.
+var microsoftApp = generatingOpenApi ? null : MicrosoftApp.Load(builder.Configuration, OpenIddictSetup.IsLocal(builder.Environment));
+builder.Services.AddSingleton<Microsoft.Identity.Client.IMsalHttpClientFactory>(_ => new MicrosoftHttp());
+builder.Services.AddSingleton<BL.Microsoft365.IMicrosoftIdentity>(sp => new MicrosoftIdentity(microsoftApp,
+    sp.GetRequiredService<Microsoft.Identity.Client.IMsalHttpClientFactory>(), sp.GetRequiredService<ILogger<MicrosoftIdentity>>()));
+builder.Services.AddScoped<BL.Microsoft365.IMicrosoft365Service, BL.Microsoft365.Microsoft365Service>();
+
 builder.Services.AddScoped<BL.Audit.IAuditService, BL.Audit.AuditService>();
 builder.Services.AddScoped<BL.Devices.IDeviceService, BL.Devices.DeviceService>();
 builder.Services.AddScoped<BL.Retention.IFirmSettingsService, BL.Retention.FirmSettingsService>();

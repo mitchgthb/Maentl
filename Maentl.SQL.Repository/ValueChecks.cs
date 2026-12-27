@@ -111,6 +111,15 @@ namespace Maentl.SQL.Repository
             Table<CapturePause>(
                 ("EndsAt", "\"EndsAt\" >= \"StartedAt\""));
 
+            // Not empty, and not the directory of personal accounts.
+            Table<MicrosoftDirectory>(
+                ("DirectoryId", "\"DirectoryId\" NOT IN ('00000000-0000-0000-0000-000000000000', '9188040d-6c67-4c5b-b112-36a304b66dad')"));
+
+            // Every value ASP.NET Data Protection encrypts starts with these characters: a readable token does not fit.
+            Table<MicrosoftConnection>(
+                ("AccountName", Name("AccountName")),
+                ("Tokens", $"char_length(\"Tokens\") <= 200000 AND {Like("Tokens", "^CfDJ8[A-Za-z0-9_-]+$")}"));
+
             Table<AttributionMemory>(
                 ("KeyHash", Like("KeyHash", Sha256)),
                 ("Count", "\"Count\" >= 1"));

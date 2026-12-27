@@ -21,6 +21,7 @@ import LoginView from "@/pages/LoginView"
 import MyDataView from "@/pages/MyDataView"
 import SecurityView from "@/pages/SecurityView"
 import StepUpDialog from "@/components/StepUpDialog"
+import Microsoft365View, { Microsoft365ApprovedView } from "@/pages/Microsoft365View"
 import MfaSetupView from "@/pages/MfaSetupView"
 import Sidebar from "@/components/Sidebar"
 import Header from "@/components/Header"
@@ -78,6 +79,7 @@ const AppRoutes: React.FC = () => (
     <Route path="/login" element={<LoginView />} />
     <Route path="/invitation" element={<InvitationView />} />
     <Route path="/mfa-setup" element={<MfaSetupView />} />
+    <Route path="/microsoft365/approved" element={<Microsoft365ApprovedView />} />
 
     <Route element={<ProtectedLayout />}>
       <Route path="/" element={<Home />} />
@@ -85,6 +87,7 @@ const AppRoutes: React.FC = () => (
         <Route path="/inbox" element={<InboxView />} />
         <Route path="/time" element={<TimeView />} />
         <Route path="/devices" element={<DevicesView />} />
+        <Route path="/microsoft365" element={<Microsoft365View />} />
       </Route>
       <Route element={<Needs permission="TimeApprove" />}>
         <Route path="/approvals" element={<ApprovalsView />} />

@@ -66,6 +66,18 @@ public sealed class DatabaseRulesTests(TestApp app) : IClassFixture<TestApp>
         VALUES ('{id}', '{TestApp.FirmA}', '{user}', now() - interval '1 hour', now(), now(), 'test')
         """;
 
+    private static readonly Guid Directory = Guid.Parse("d1111111-1111-4111-8111-111111111111");
+
+    private static string InsertDirectory => $"""
+        INSERT INTO "MicrosoftDirectories" ("TenantId", "DirectoryId", "SwitchedOnAt") VALUES ('{TestApp.FirmA}', '{Directory}', now()) ON CONFLICT DO NOTHING;
+        """;
+
+    // As two statements in one: the count returned is that of both.
+    private static string InsertConnection(Guid id, Guid user) => $"""
+        INSERT INTO "MicrosoftConnections" ("Id", "TenantId", "UserId", "DirectoryId", "MicrosoftUserId", "AccountName", "Tokens", "ReconnectNeeded", "ConnectedAt", "CreatedAt", "CreatedBy")
+        VALUES ('{id}', '{TestApp.FirmA}', '{user}', '{Directory}', '{id}', 'a@b.test', 'CfDJ8abc', false, now(), now(), 'test')
+        """;
+
     private static string InsertTime(Guid id, Guid user, TimeEntryStatus status, Guid? approver = null) => $"""
         INSERT INTO "TimeEntries" ("Id", "TenantId", "UserId", "WorkDate", "ActualMinutes", "ChargeBasis", "ChargedAmount", "IsBillable", "Status", "ConfirmedAt", "ApprovedByUserId", "ApprovedAt", "CreatedAt", "CreatedBy")
         VALUES ('{id}', '{TestApp.FirmA}', '{user}', '2026-09-01', 30, 0, 50, true, {(int)status}, {(status == TimeEntryStatus.Draft ? "NULL" : "now()")},
@@ -80,8 +92,9 @@ public sealed class DatabaseRulesTests(TestApp app) : IClassFixture<TestApp>
         app.SkipIfUnavailable();
         Guid alice = await IdAsync(TestApp.AliceA), bob = await IdAsync(TestApp.BobA), paula = await IdAsync(TestApp.PaulaA), adam = await IdAsync(TestApp.AdamA);
 
+        await using (var admin = await AsAsync(adam)) await RunAsync(admin, InsertDirectory);
         foreach (var (table, insert) in new (string, Func<Guid, Guid, string>)[]
-                 { ("ActivityEvents", InsertActivity), ("Suggestions", InsertSuggestion), ("AttributionMemories", InsertMemory), ("CapturePauses", InsertPause) })
+                 { ("ActivityEvents", InsertActivity), ("Suggestions", InsertSuggestion), ("AttributionMemories", InsertMemory), ("CapturePauses", InsertPause), ("MicrosoftConnections", InsertConnection) })
         {
             var row = Guid.NewGuid();
             await using (var own = await AsAsync(alice))
@@ -140,7 +153,7 @@ public sealed class DatabaseRulesTests(TestApp app) : IClassFixture<TestApp>
         var personal = typeof(ITenantOwned).Assembly.GetTypes()
             .Where(t => t is { IsClass: true, IsAbstract: false } && typeof(ITenantOwned).IsAssignableFrom(t) && t.GetProperty("UserId") is not null && !shared.Contains(t.Name))
             .Select(t => t.Name).Order().ToArray();
-        Assert.Equal(["ActivityEvent", "AttributionMemory", "CapturePause", "Suggestion", "TimeEntry"], personal);
+        Assert.Equal(["ActivityEvent", "AttributionMemory", "CapturePause", "MicrosoftConnection", "Suggestion", "TimeEntry"], personal);
 
         foreach (var table in MaentlDbContext.PersonalTables)
             Assert.Equal(1L, await app.ScalarAsync<long>($"SELECT count(*) FROM pg_policies WHERE tablename = '{table}' AND policyname = 'owner_only' AND permissive = 'RESTRICTIVE' AND cmd = 'ALL'"));
@@ -362,6 +375,8 @@ public sealed class DatabaseRulesTests(TestApp app) : IClassFixture<TestApp>
     [InlineData("Clients", "\"FolderPatterns\" = ARRAY['C:\\Users']")]
     [InlineData("ServiceTypes", "\"ChargeBasis\" = 5")]
     [InlineData("FeeUses", "\"Minutes\" = 0")]
+    [InlineData("MicrosoftDirectories", "\"DirectoryId\" = '9188040d-6c67-4c5b-b112-36a304b66dad'")]
+    [InlineData("MicrosoftConnections", "\"Tokens\" = 'eyJhbGciOiJSUzI1NiJ9'")] // a readable token
     [InlineData("ServicePrices", "\"HourlyRate\" = -1")]
     [InlineData("ServicePrices", "\"FixedFee\" = 1000001")]
     [InlineData("ServicePrices", "\"StandardMinutes\" = 0")]
@@ -394,13 +409,15 @@ public sealed class DatabaseRulesTests(TestApp app) : IClassFixture<TestApp>
             "Suggestions" => InsertSuggestion(id, alice),
             "AttributionMemories" => InsertMemory(id, alice),
             "CapturePauses" => InsertPause(id, alice),
+            "MicrosoftConnections" => InsertConnection(id, alice),
+            "MicrosoftDirectories" => InsertDirectory,
             "FeeUses" => InsertTime(id, alice, TimeEntryStatus.Draft) + $"""
                 ; INSERT INTO "FeeUses" ("TenantId", "TimeEntryId", "DossierId", "ServiceTypeId", "Minutes", "HasFee")
                 VALUES ('{TestApp.FirmA}', '{id}', '{app.DossierAId}', '{app.ServiceTypeAId}', 30, true)
                 """,
             _ => null,
         };
-        var row = insert is not null ? $"\"{(table == "FeeUses" ? "TimeEntryId" : "Id")}\" = '{id}'" : table switch
+        var row = table == "MicrosoftDirectories" ? "true" : insert is not null ? $"\"{(table == "FeeUses" ? "TimeEntryId" : "Id")}\" = '{id}'" : table switch
         {
             "Clients" => $"\"Id\" = '{app.ClientAId}'",
             "ServiceTypes" => $"\"Id\" = '{app.ServiceTypeAId}'",
@@ -415,6 +432,7 @@ public sealed class DatabaseRulesTests(TestApp app) : IClassFixture<TestApp>
         await using var owner = new NpgsqlConnection(app.OwnerConnection);
         await owner.OpenAsync(Ct);
         await using var transaction = await owner.BeginTransactionAsync(Ct);
+        if (table == "MicrosoftConnections") await RunAsync(owner, InsertDirectory);
         if (insert is not null) await RunAsync(owner, insert);
         Assert.Equal(1, await CountAsync(owner, $"(SELECT 1 FROM \"{table}\" WHERE {row} LIMIT 1) AS r")); // there is a row to refuse
         await RefusedAsync(PostgresErrorCodes.CheckViolation, owner, $"UPDATE \"{table}\" SET {set} WHERE {row}");
