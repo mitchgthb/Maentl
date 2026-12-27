@@ -132,6 +132,29 @@ public sealed class SegmenterTests
         Assert.Matches("^[0-9a-f]{64}$", first.ContentHash!);
     }
 
+    [Theory]
+    [InlineData("chrome")]
+    [InlineData("MSEDGE")]
+    [InlineData("firefox")]
+    [InlineData("unknownbrowser")] // registered with Windows, not on the built-in list
+    public void Browsers_keep_only_the_app_and_time(string app)
+    {
+        var s = new ActivitySegmenter(new CaptureOptions { BrowserApps = ["UnknownBrowser"] });
+        s.Add(At(0, app, "Mijn bloeduitslag - huisarts.nl"));
+        Assert.Null(s.Current!.Title); // gone before the document lookup sees the block
+
+        Assert.Null(s.Add(At(30, app, "Vacatures"))); // another page is the same block: not even the switch shows
+        var closed = s.Add(At(60, "EXCEL", "A.xlsx - Excel"));
+
+        var request = ActivitySegmenter.ToRequest(closed!, Guid.NewGuid());
+        Assert.Equal(app, request.App);
+        Assert.Equal(TimeSpan.FromSeconds(60), request.EndedAt - request.StartedAt);
+        Assert.Null(request.Title);
+        Assert.Null(request.Reference);
+        Assert.Null(request.Signals);
+        Assert.Equal("A.xlsx - Excel", s.Current!.Title); // other programs keep their title
+    }
+
     [Fact]
     public void Private_windows_keep_only_the_app_and_time()
     {

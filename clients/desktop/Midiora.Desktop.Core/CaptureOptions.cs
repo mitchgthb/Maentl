@@ -26,6 +26,14 @@ namespace Midiora.Desktop.Core
         /// <summary>Process names (without .exe) never recorded at all, e.g. private apps.</summary>
         public List<string> ExcludedApps { get; set; } = [];
 
+        /// <summary>
+        /// Browsers (process names) on top of the built-in list. The tray app adds the ones registered with
+        /// Windows; a firm can add more. Only the program and the time are recorded for a browser.
+        /// </summary>
+        public List<string> BrowserApps { get; set; } = [];
+
+        public bool IsBrowser(string? app) => DTO.Browsers.IsBrowser(app) || BrowserApps.Contains(app, StringComparer.OrdinalIgnoreCase);
+
         /// <summary>How often queued activity is sent.</summary>
         public TimeSpan SyncInterval { get; set; } = TimeSpan.FromSeconds(60);
     }

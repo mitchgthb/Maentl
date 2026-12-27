@@ -307,6 +307,11 @@ code. The address defaults to `http://localhost:8080` (plain HTTP is only accept
 
 What it captures, once per second, with no hooks:
 - the foreground app and window title, and idle time (2 minutes without input ends a block);
+- for a **browser** only the app and the time, never the title: that is the page title, of any site, and
+  the tray app cannot see the address. Page titles come only from the browser extension, which follows
+  the firm's business sites. Browsers are known from `DTO/Browsers.cs`, plus the ones registered with
+  Windows and `Capture:BrowserApps`. The server drops browser titles from a tray app too, for the
+  browsers in `DTO/Browsers.cs`. A PDF opened in a browser is therefore not linked to a client;
 - the document behind the window, found through Windows' recent-files shortcuts (no COM, no hooks);
 - identifiers in the document's first pages (default 2, `Capture:DocumentPages` 1–3): client number and
   name from folder names, labelled KvK numbers, VAT numbers, e-mail addresses and domains. The text

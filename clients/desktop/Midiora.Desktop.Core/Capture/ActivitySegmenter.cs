@@ -7,7 +7,7 @@ namespace Midiora.Desktop.Core.Capture
 {
     /// <summary>One sample of what is in front of the user.</summary>
     /// <param name="App">Process name without .exe, e.g. "EXCEL".</param>
-    /// <param name="Title">Raw window title (cleaned later).</param>
+    /// <param name="Title">Raw window title (cleaned later; dropped at once for browsers).</param>
     /// <param name="Idle">Time since the last keyboard or mouse input.</param>
     public sealed record ForegroundSample(DateTime At, string? App, string? Title, TimeSpan Idle);
 
@@ -54,6 +54,10 @@ namespace Midiora.Desktop.Core.Capture
         /// <summary>Feeds a sample. Returns the block that was just closed, if any; a new one may have started.</summary>
         public WorkBlock? Add(ForegroundSample sample)
         {
+            // A browser's window title is the page title, of any site. It is dropped here, before the block,
+            // the document lookup, the local queue or the network can see it.
+            if (options.IsBrowser(sample.App)) sample = sample with { Title = null };
+
             var excluded = sample.App is null || options.ExcludedApps.Contains(sample.App, StringComparer.OrdinalIgnoreCase);
             var idle = sample.Idle >= options.IdleThreshold;
 

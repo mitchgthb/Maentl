@@ -192,10 +192,8 @@ namespace BL.Suggestions
                 return activity.Title.Trim();
             }
             // The tray app sees the browser window; when the extension reported nothing for that moment it was no business site.
-            return Browsers.Contains(activity.App ?? "") ? "other browsing" : activity.App ?? activity.Source.ToString();
+            return DTO.Browsers.IsBrowser(activity.App) ? "other browsing" : activity.App ?? activity.Source.ToString();
         }
-
-        private static readonly HashSet<string> Browsers = new(["firefox", "chrome", "msedge", "brave", "opera", "vivaldi"], StringComparer.OrdinalIgnoreCase);
 
         private static int Round(double minutes) => Math.Max(1, (int)Math.Round(minutes, MidpointRounding.AwayFromZero));
 

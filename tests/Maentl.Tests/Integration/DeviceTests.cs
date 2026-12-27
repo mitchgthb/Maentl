@@ -188,6 +188,35 @@ public sealed class DeviceTests(TestApp app) : IClassFixture<TestApp>
     }
 
     [Fact]
+    public async Task A_browser_window_from_the_tray_app_is_stored_without_its_page_title()
+    {
+        app.SkipIfUnavailable();
+        var device = await DeviceClientAsync(await PairAsync(await app.SignInAsync(TestApp.AliceA)));
+        var start = DateTime.UtcNow.AddMinutes(-15);
+        string Hash(string text) => Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(text)));
+        string browser = Hash($"browser {start.Ticks}"), excel = Hash($"excel {start.Ticks}");
+
+        // An older tray app that still sends the page title.
+        var sent = await device.PostAsJsonAsync("/api/ingest/activities", new
+        {
+            activities = new[]
+            {
+                new { source = "Desktop", startedAt = start, endedAt = start.AddMinutes(5), app = "MSEDGE.exe", title = "Mijn bloeduitslag",
+                    reference = "https://huisarts.example/uitslag", signals = new[] { "domain:huisarts.example" }, contentHash = browser },
+                new { source = "Desktop", startedAt = start.AddMinutes(5), endedAt = start.AddMinutes(10), app = "EXCEL", title = "Jansen.xlsx",
+                    reference = @"K:\Klanten\Jansen.xlsx", signals = new[] { "client:1001" }, contentHash = excel },
+            },
+        }, Json, Ct);
+        Assert.Equal(HttpStatusCode.OK, sent.StatusCode);
+        Assert.Equal(2, (await sent.Content.ReadFromJsonAsync<BatchBody>(Ct))!.Accepted); // the time still counts
+
+        Task<long> Stored(string hash, string rest) => app.ScalarAsync<long>(
+            $"SELECT count(*) FROM \"ActivityEvents\" WHERE \"ContentHash\" = '{hash}' AND {rest}");
+        Assert.Equal(1, await Stored(browser, "\"App\" = 'MSEDGE.exe' AND \"Title\" IS NULL AND \"Reference\" IS NULL AND cardinality(\"Signals\") = 0"));
+        Assert.Equal(1, await Stored(excel, "\"Title\" = 'Jansen.xlsx' AND \"Reference\" IS NOT NULL AND cardinality(\"Signals\") = 1"));
+    }
+
+    [Fact]
     public async Task Internal_time_is_never_billed_or_put_on_a_dossier()
     {
         app.SkipIfUnavailable();

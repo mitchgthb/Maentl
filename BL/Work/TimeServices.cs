@@ -81,6 +81,9 @@ namespace BL.Work
                 if (a.ContentHash is not null && !known.Add(a.ContentHash)) { duplicates++; continue; }
                 var parts = Privacy.PausedTime.Outside(a.StartedAt, a.EndedAt, pauses);
                 if (parts.Count == 0) { paused++; continue; }
+
+                // The tray app never sends page titles; an older version might. Only the extension knows which sites are business sites.
+                var browserWindow = a.Source == ActivitySource.Desktop && Browsers.IsBrowser(a.App);
                 foreach (var (start, end) in parts)
                     db.ActivityEvents.Add(new ActivityEvent
                     {
@@ -91,11 +94,11 @@ namespace BL.Work
                         EndedAt = end,
                         App = OneLine(a.App),
                         // Clients strip BSNs before sending; this is the second line of defence.
-                        Title = Clients.ClientRules.RedactBsns(OneLine(a.Title)),
-                        Reference = Clients.ClientRules.RedactBsns(OneLine(a.Reference)),
+                        Title = browserWindow ? null : Clients.ClientRules.RedactBsns(OneLine(a.Title)),
+                        Reference = browserWindow ? null : Clients.ClientRules.RedactBsns(OneLine(a.Reference)),
                         // One part carries the hash, so a block sent twice is still recognised as a whole.
                         ContentHash = start == parts[0].Start ? a.ContentHash : null,
-                        Signals = a.Signals?.Distinct().ToList() ?? [],
+                        Signals = browserWindow ? [] : a.Signals?.Distinct().ToList() ?? [],
                     });
                 accepted++;
             }

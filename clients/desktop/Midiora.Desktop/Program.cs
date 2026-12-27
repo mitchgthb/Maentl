@@ -34,6 +34,7 @@ namespace Midiora.Desktop
             var recentFolder = Environment.GetFolderPath(Environment.SpecialFolder.Recent);
 
             builder.Services.Configure<CaptureOptions>(builder.Configuration.GetSection(CaptureOptions.Section));
+            builder.Services.PostConfigure<CaptureOptions>(o => o.BrowserApps.AddRange(InstalledBrowsers.ProcessNames()));
             builder.Services.AddSingleton<IDataProtector, DpapiProtector>();
             builder.Services.AddSingleton(sp => new LocalStore(dataFolder, sp.GetRequiredService<IDataProtector>()));
             builder.Services.AddSingleton<AgentState>();

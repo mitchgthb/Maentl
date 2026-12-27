@@ -27,9 +27,9 @@ namespace Midiora.Desktop.UI
 
             var intro = new Label
             {
-                Dock = DockStyle.Top, AutoSize = false, Height = 56, Padding = new Padding(8),
-                Text = "Midiora records the app and window in front of you, the document path, and identifiers it finds in the first pages " +
-                       "of open documents (client number, KvK, VAT number, e-mail domain). It never records keystrokes, screenshots or " +
+                Dock = DockStyle.Top, AutoSize = false, Height = 64, Padding = new Padding(8),
+                Text = "Midiora records the app and window in front of you (for a browser only the app and the time), the document path, " +
+                       "and identifiers it finds in the first pages of open documents (client number, KvK, VAT number, e-mail domain). It never records keystrokes, screenshots or " +
                        "document text. Only you see this list; your time entries are made from it after you confirm them.",
             };
 
@@ -64,7 +64,7 @@ namespace Midiora.Desktop.UI
                     activity.StartedAt.ToLocalTime().ToString("HH:mm:ss"),
                     length.TotalMinutes >= 1 ? $"{(int)length.TotalMinutes}m {length.Seconds:00}s" : $"{length.Seconds}s",
                     activity.App ?? "",
-                    activity.Title ?? "(private window: not recorded)",
+                    activity.Title ?? "(browser or private window: title not recorded)",
                     activity.Reference ?? "",
                     string.Join(", ", activity.Signals ?? []),
                     status,
