@@ -85,6 +85,7 @@ export const AcceptSuggestionResponse = zod.object({
   "actualMinutes": zod.int(),
   "chargeBasis": zod.enum(['Hourly', 'Standard', 'AtLeastStandard', 'StandardPlusExtra', 'Included']),
   "chargedAmount": zod.number().nullable(),
+  "feeAlreadyCharged": zod.boolean(),
   "isBillable": zod.boolean(),
   "status": zod.enum(['Draft', 'Confirmed', 'Approved', 'Exported', 'Returned']),
   "description": zod.string().nullable(),

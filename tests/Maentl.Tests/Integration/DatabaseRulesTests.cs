@@ -104,6 +104,34 @@ public sealed class DatabaseRulesTests(TestApp app) : IClassFixture<TestApp>
     }
 
     [Fact]
+    public async Task What_a_dossiers_fee_was_used_for_is_read_by_the_firm_and_written_only_with_your_own_time()
+    {
+        app.SkipIfUnavailable();
+        var (alice, sam, id) = (await IdAsync(TestApp.AliceA), await IdAsync(TestApp.SamA), Guid.NewGuid());
+        var insert = $"""
+            INSERT INTO "FeeUses" ("TenantId", "TimeEntryId", "DossierId", "ServiceTypeId", "Minutes", "HasFee")
+            VALUES ('{TestApp.FirmA}', '{id}', '{app.DossierAId}', '{app.ServiceTypeAId}', 30, true)
+            """;
+        var row = $"\"FeeUses\" WHERE \"TimeEntryId\" = '{id}'";
+        await using var own = await AsAsync(alice);
+        await RunAsync(own, InsertTime(id, alice, TimeEntryStatus.Draft));
+        await using (var colleague = await AsAsync(sam)) await RefusedAsync(PostgresErrorCodes.InsufficientPrivilege, colleague, insert);
+        await RunAsync(own, insert);
+        Assert.Equal(0, await RunAsync(own, $"UPDATE \"FeeUses\" SET \"Minutes\" = 1 WHERE \"TimeEntryId\" = '{id}'"));
+
+        await using (var colleague = await AsAsync(sam))
+        {
+            Assert.Equal(1, await CountAsync(colleague, row));
+            Assert.Equal(0, await RunAsync(colleague, "DELETE FROM " + row));
+        }
+        await using (var otherFirm = await AsAsync(await IdAsync(TestApp.CarolB), TestApp.FirmB)) Assert.Equal(0, await CountAsync(otherFirm, row));
+
+        // It goes with the entry.
+        await RunAsync(own, $"DELETE FROM \"TimeEntries\" WHERE \"Id\" = '{id}'");
+        Assert.Equal(0, await CountAsync(own, row));
+    }
+
+    [Fact]
     public async Task Every_table_with_a_persons_rows_has_a_rule_for_them()
     {
         app.SkipIfUnavailable();
@@ -333,6 +361,7 @@ public sealed class DatabaseRulesTests(TestApp app) : IClassFixture<TestApp>
     [InlineData("Clients", "\"EmailDomains\" = ARRAY[NULL]::text[]")]
     [InlineData("Clients", "\"FolderPatterns\" = ARRAY['C:\\Users']")]
     [InlineData("ServiceTypes", "\"ChargeBasis\" = 5")]
+    [InlineData("FeeUses", "\"Minutes\" = 0")]
     [InlineData("ServicePrices", "\"HourlyRate\" = -1")]
     [InlineData("ServicePrices", "\"FixedFee\" = 1000001")]
     [InlineData("ServicePrices", "\"StandardMinutes\" = 0")]
@@ -365,9 +394,13 @@ public sealed class DatabaseRulesTests(TestApp app) : IClassFixture<TestApp>
             "Suggestions" => InsertSuggestion(id, alice),
             "AttributionMemories" => InsertMemory(id, alice),
             "CapturePauses" => InsertPause(id, alice),
+            "FeeUses" => InsertTime(id, alice, TimeEntryStatus.Draft) + $"""
+                ; INSERT INTO "FeeUses" ("TenantId", "TimeEntryId", "DossierId", "ServiceTypeId", "Minutes", "HasFee")
+                VALUES ('{TestApp.FirmA}', '{id}', '{app.DossierAId}', '{app.ServiceTypeAId}', 30, true)
+                """,
             _ => null,
         };
-        var row = insert is not null ? $"\"Id\" = '{id}'" : table switch
+        var row = insert is not null ? $"\"{(table == "FeeUses" ? "TimeEntryId" : "Id")}\" = '{id}'" : table switch
         {
             "Clients" => $"\"Id\" = '{app.ClientAId}'",
             "ServiceTypes" => $"\"Id\" = '{app.ServiceTypeAId}'",

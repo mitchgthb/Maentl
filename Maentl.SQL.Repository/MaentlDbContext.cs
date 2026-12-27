@@ -41,6 +41,7 @@ namespace Maentl.SQL.Repository
         public DbSet<CapturePause> CapturePauses => Set<CapturePause>();
         public DbSet<AttributionMemory> AttributionMemories => Set<AttributionMemory>();
         public DbSet<TimeEntry> TimeEntries => Set<TimeEntry>();
+        public DbSet<FeeUse> FeeUses => Set<FeeUse>();
         public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
         public DbSet<Device> Devices => Set<Device>();
         public DbSet<Team> Teams => Set<Team>();
@@ -59,7 +60,7 @@ namespace Maentl.SQL.Repository
         public static readonly string[] TenantTables =
         [
             "Clients", "ClientContacts", "ServiceTypes", "ServicePrices", "Dossiers",
-            "ActivityEvents", "Suggestions", "TimeEntries", "AuditEvents", "Devices", "AttributionMemories", "CapturePauses",
+            "ActivityEvents", "Suggestions", "TimeEntries", "FeeUses", "AuditEvents", "Devices", "AttributionMemories", "CapturePauses",
             "Teams", "TeamMembers",
         ];
 
@@ -218,6 +219,25 @@ namespace Maentl.SQL.Repository
                 e.HasOne<AppUser>().WithMany()
                     .HasForeignKey(t => new { t.TenantId, t.ApprovedByUserId })
                     .HasPrincipalKey(u => new { u.TenantId, u.Id })
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
+            modelBuilder.Entity<TimeEntry>().HasAlternateKey(t => new { t.TenantId, t.Id });
+
+            modelBuilder.Entity<FeeUse>(e =>
+            {
+                e.HasKey(f => new { f.TenantId, f.TimeEntryId });
+                e.HasIndex(f => new { f.TenantId, f.DossierId, f.ServiceTypeId });
+                e.HasOne<TimeEntry>().WithMany()
+                    .HasForeignKey(f => new { f.TenantId, f.TimeEntryId })
+                    .HasPrincipalKey(t => new { t.TenantId, t.Id })
+                    .OnDelete(DeleteBehavior.Cascade);
+                e.HasOne<Dossier>().WithMany()
+                    .HasForeignKey(f => new { f.TenantId, f.DossierId })
+                    .HasPrincipalKey(d => new { d.TenantId, d.Id })
+                    .OnDelete(DeleteBehavior.Restrict);
+                e.HasOne<ServiceType>().WithMany()
+                    .HasForeignKey(f => new { f.TenantId, f.ServiceTypeId })
+                    .HasPrincipalKey(s => new { s.TenantId, s.Id })
                     .OnDelete(DeleteBehavior.Restrict);
             });
             modelBuilder.Entity<Suggestion>().HasAlternateKey(s => new { s.TenantId, s.Id });

@@ -4122,6 +4122,9 @@
             ],
             "format": "double"
           },
+          "feeOncePerDossier": {
+            "type": "boolean"
+          },
           "isInternal": {
             "type": "boolean"
           },
@@ -4140,6 +4143,7 @@
           "fixedFee",
           "isInternal",
           "isActive",
+          "feeOncePerDossier",
           "prices"
         ],
         "type": "object",
@@ -4178,6 +4182,9 @@
           "isActive": {
             "type": "boolean"
           },
+          "feeOncePerDossier": {
+            "type": "boolean"
+          },
           "prices": {
             "type": "array",
             "items": {
@@ -4200,6 +4207,9 @@
           },
           "chargeBasis": {
             "$ref": "#/components/schemas/ChargeBasis"
+          },
+          "feeOncePerDossier": {
+            "type": "boolean"
           },
           "isActive": {
             "type": "boolean"
@@ -4697,6 +4707,7 @@
           "actualMinutes",
           "chargeBasis",
           "chargedAmount",
+          "feeAlreadyCharged",
           "isBillable",
           "status",
           "description",
@@ -4766,6 +4777,9 @@
               "number"
             ],
             "format": "double"
+          },
+          "feeAlreadyCharged": {
+            "type": "boolean"
           },
           "isBillable": {
             "type": "boolean"

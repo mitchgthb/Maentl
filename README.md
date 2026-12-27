@@ -302,7 +302,14 @@ one time entry (unique index), and changes to one user's inbox are serialised wi
 
 - Without a standard fee, the standard minutes at the hourly rate are used.
 - Minutes are never rounded or changed; the amount is rounded to the cent, half a cent up.
-- **Each time entry is charged on its own**: two entries on a Standard dossier give the fee twice.
+- **The standard fee counts for every time entry, or once per dossier** (`FeeOncePerDossier`, per service). Once: the
+  first entry that is confirmed carries the fee, whoever made it. Extra time is counted over all the work together,
+  so several sittings add up to what one long one would cost. Per dossier *and* service; a dossier covers a year, so
+  a return per quarter needs the fee for every entry.
+- **`FeeUses`** (`BL/Work/DossierFees.cs`) holds what confirmed entries used of a fee. People cannot see each other's
+  time, so this table says that the fee was charged and for how many minutes, not by whom. Confirming takes a lock per
+  dossier. When the entry with the fee is returned and then changed or deleted, the next entry that is confirmed gets
+  the fee; amounts that were already confirmed stay.
 - **Prices start on a date** (`ServicePrices`). Work is charged at the price of its work date. A date in the past is
   allowed and a date that already has a price corrects it; only a planned price can be taken back.
 - **Confirming fixes the amount.** Drafts follow a price change until then. A returned entry that is confirmed

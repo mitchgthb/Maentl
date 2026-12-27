@@ -107,6 +107,9 @@ namespace DTO
         [Range(0, 1_000_000), MaxDecimals(2)]
         public decimal? FixedFee { get; init; }
 
+        /// <summary>The standard fee counts once per dossier instead of for every time entry.</summary>
+        public bool FeeOncePerDossier { get; init; }
+
         /// <summary>Internal category (training, office work...): not billed, not used on dossiers, no rate needed.</summary>
         public bool IsInternal { get; init; }
 
@@ -120,6 +123,9 @@ namespace DTO
         public required string Name { get; init; }
 
         public ChargeBasis ChargeBasis { get; init; }
+
+        /// <summary>The standard fee counts once per dossier instead of for every time entry.</summary>
+        public bool FeeOncePerDossier { get; init; }
 
         public bool IsActive { get; init; } = true;
     }
@@ -142,7 +148,7 @@ namespace DTO
     /// <summary>Standard minutes, rate and fee are those of today.</summary>
     /// <param name="Prices">Earlier, current and planned prices, oldest first.</param>
     public sealed record ServiceTypeResponse(
-        Guid Id, string Name, int StandardMinutes, ChargeBasis ChargeBasis, decimal? HourlyRate, decimal? FixedFee, bool IsInternal, bool IsActive,
+        Guid Id, string Name, int StandardMinutes, ChargeBasis ChargeBasis, decimal? HourlyRate, decimal? FixedFee, bool IsInternal, bool IsActive, bool FeeOncePerDossier,
         IReadOnlyList<ServicePriceResponse> Prices);
 
     // ---------- Dossiers ----------
@@ -314,6 +320,7 @@ namespace DTO
     }
 
     /// <param name="CanApprove">The reader may approve this entry now.</param>
+    /// <param name="FeeAlreadyCharged">The dossier's standard fee is on another entry, so this one has at most the extra time.</param>
     public sealed record TimeEntryResponse(
         Guid Id,
         Guid UserId,
@@ -326,6 +333,7 @@ namespace DTO
         int ActualMinutes,
         ChargeBasis ChargeBasis,
         decimal? ChargedAmount,
+        bool FeeAlreadyCharged,
         bool IsBillable,
         TimeEntryStatus Status,
         string? Description,

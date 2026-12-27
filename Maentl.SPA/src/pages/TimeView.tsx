@@ -275,7 +275,10 @@ const TimeView: React.FC = () => {
               </TableCell>
               <TableCell>{e.description ?? ""}</TableCell>
               <TableCell className="whitespace-nowrap">{formatMinutes(e.actualMinutes)}</TableCell>
-              <TableCell>{e.isBillable ? formatMoney(e.chargedAmount) : "not billable"}</TableCell>
+              <TableCell>
+                {e.isBillable ? formatMoney(e.chargedAmount) : "not billable"}
+                {e.isBillable && e.feeAlreadyCharged && <span className="block text-xs text-muted-foreground">fee already charged on this dossier</span>}
+              </TableCell>
               <TableCell>
                 <TimeStatusBadge status={e.status} />
                 <TimeHistory entry={e} />

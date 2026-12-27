@@ -671,6 +671,38 @@ namespace Maentl.SQL.Repository.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Maentl.SQL.Model.FeeUse", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("TimeEntryId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("DossierId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("HasFee")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("Minutes")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("ServiceTypeId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("TenantId", "TimeEntryId");
+
+                    b.HasIndex("TenantId", "ServiceTypeId");
+
+                    b.HasIndex("TenantId", "DossierId", "ServiceTypeId");
+
+                    b.ToTable("FeeUses", t =>
+                        {
+                            t.HasCheckConstraint("CK_FeeUses_Minutes", "\"Minutes\" BETWEEN 1 AND 1440");
+                        });
+                });
+
             modelBuilder.Entity("Maentl.SQL.Model.ServicePrice", b =>
                 {
                     b.Property<Guid>("Id")
@@ -745,6 +777,9 @@ namespace Maentl.SQL.Repository.Migrations
                         .IsRequired()
                         .HasMaxLength(256)
                         .HasColumnType("character varying(256)");
+
+                    b.Property<bool>("FeeOncePerDossier")
+                        .HasColumnType("boolean");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean");
@@ -1677,6 +1712,36 @@ namespace Maentl.SQL.Repository.Migrations
                     b.Navigation("Client");
 
                     b.Navigation("ServiceType");
+                });
+
+            modelBuilder.Entity("Maentl.SQL.Model.FeeUse", b =>
+                {
+                    b.HasOne("Maentl.SQL.Model.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Maentl.SQL.Model.Dossier", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "DossierId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Maentl.SQL.Model.ServiceType", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ServiceTypeId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Maentl.SQL.Model.TimeEntry", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "TimeEntryId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Maentl.SQL.Model.ServicePrice", b =>

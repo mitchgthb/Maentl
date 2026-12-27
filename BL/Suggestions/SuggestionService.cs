@@ -90,6 +90,8 @@ namespace BL.Suggestions
                 var dossierIds = planned.Where(p => p.Dossier is not null).Select(p => p.Dossier!.Id).Distinct().ToList();
                 var dossiers = await db.Dossiers.Include(d => d.ServiceType!.Prices).Where(d => dossierIds.Contains(d.Id)).ToDictionaryAsync(d => d.Id);
 
+                var fees = await DossierFees.LoadAsync(db, dossierIds);
+
                 var replaceable = existing.Where(s => s.Status == SuggestionStatus.Open && !s.EditedByUser).ToList();
                 int created = 0, kept = 0;
                 foreach (var p in planned)
@@ -105,7 +107,7 @@ namespace BL.Suggestions
                     suggestion.ClientId = p.ClientId;
                     suggestion.DossierId = dossier?.Id;
                     suggestion.ServiceTypeId = dossier?.ServiceTypeId;
-                    suggestion.SuggestedCharge = Charge.ForSuggestion(dossier, p.Minutes, FirmClock.LocalDate(p.Start));
+                    suggestion.SuggestedCharge = Charge.ForSuggestion(dossier, p.Minutes, FirmClock.LocalDate(p.Start), fees);
                     suggestion.Confidence = p.Confidence;
                     suggestion.Reason = p.Reason;
 
@@ -175,7 +177,8 @@ namespace BL.Suggestions
                 original.Minutes -= minutes;
                 original.EditedByUser = true;
                 var dossier = await db.Dossiers.AsNoTracking().Include(d => d.ServiceType!.Prices).FirstOrDefaultAsync(d => d.Id == original.DossierId);
-                original.SuggestedCharge = Charge.ForSuggestion(dossier, original.Minutes, FirmClock.LocalDate(original.StartedAt));
+                original.SuggestedCharge = Charge.ForSuggestion(dossier, original.Minutes, FirmClock.LocalDate(original.StartedAt),
+                    await DossierFees.LoadAsync(db, dossier is null ? [] : [dossier.Id]));
                 db.Suggestions.Add(rest);
                 await db.SaveChangesAsync();
                 return new List<Suggestion> { original, rest };

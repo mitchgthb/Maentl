@@ -130,6 +130,9 @@ namespace Maentl.SQL.Repository
                 ("Returned", "num_nonnulls(\"ReturnNote\", \"ReturnedByUserId\", \"ReturnedAt\") = CASE WHEN \"ReturnedAt\" IS NULL THEN 0 ELSE 3 END AND (\"Status\" <> 4 OR \"ReturnedAt\" IS NOT NULL)"),
                 ("Exported", "(\"Status\" = 3) = (\"ExportId\" IS NOT NULL)"));
 
+            Table<FeeUse>(
+                ("Minutes", "\"Minutes\" BETWEEN 1 AND 1440"));
+
             Table<Device>(
                 ("Name", Name("Name")),
                 ("Kind", Enum<Enums.DeviceKind>("Kind")),

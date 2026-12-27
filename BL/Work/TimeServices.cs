@@ -170,7 +170,7 @@ namespace BL.Work
             var userId = CurrentUser.Id(tenant);
             return await ToResponsesAsync(await Entries.AsNoTracking()
                 .Where(t => t.UserId == userId && t.WorkDate >= from && t.WorkDate <= to)
-                .OrderBy(t => t.WorkDate).ToListAsync());
+                .OrderBy(t => t.WorkDate).ThenBy(t => t.CreatedAt).ToListAsync());
         }
 
         public async Task<IReadOnlyList<TimeEntryResponse>> ListReturnedAsync()
@@ -227,12 +227,8 @@ namespace BL.Work
             if (request.ActualMinutes is < 1 or > 1440) throw DomainException.Invalid("Time must be between 1 minute and 24 hours.");
             var entry = new TimeEntry { UserId = CurrentUser.Id(tenant), SuggestionId = suggestionId };
             await ApplyAsync(entry, request);
-            if (confirm)
-            {
-                entry.Status = TimeEntryStatus.Confirmed;
-                entry.ConfirmedAt = DateTime.UtcNow;
-            }
             db.TimeEntries.Add(entry);
+            if (confirm) await FinishAsync(entry);
             await db.SaveChangesAsync();
             return await ToResponseAsync(await LoadAsync(entry.Id));
         }
@@ -242,6 +238,7 @@ namespace BL.Work
             var entry = await LoadOwnAsync(id);
             RequireOpen(entry, "Only draft entries can be changed. Confirmed time is final.");
             var before = entry.Dossier?.ClientId;
+            if (entry.Status == TimeEntryStatus.Returned) await DossierFees.ReleaseAsync(db, entry);
             await ApplyAsync(entry, request);
             entry.Status = TimeEntryStatus.Draft; // a returned entry is the owner's own business again
             var after = await db.Dossiers.Where(d => d.Id == request.DossierId).Select(d => (Guid?)d.ClientId).FirstOrDefaultAsync();
@@ -250,19 +247,35 @@ namespace BL.Work
             return await ToResponseAsync(await LoadAsync(id));
         });
 
-        public async Task<TimeEntryResponse> ConfirmAsync(Guid id)
+        public Task<TimeEntryResponse> ConfirmAsync(Guid id) => db.InUserLockAsync(CurrentUser.Id(tenant), async () =>
         {
             var entry = await LoadOwnAsync(id);
             RequireOpen(entry, "This entry is already confirmed.");
-            // A draft is charged at the price that is known now for its work date; from here on the amount is final.
-            // A returned entry confirmed again as it is keeps the amount it was confirmed with before.
-            if (entry.Status == TimeEntryStatus.Draft)
-                entry.ChargedAmount = DraftCharge(entry, await PricesAsync([entry]));
-            entry.Status = TimeEntryStatus.Confirmed;
-            entry.ConfirmedAt = DateTime.UtcNow;
+            await FinishAsync(entry);
             await db.SaveChangesAsync();
             return await ToResponseAsync(entry);
+        });
+
+        /// <summary>
+        /// Confirms the entry, inside a transaction. A draft is charged at the price that is known now for its work date,
+        /// with the dossier's fee if that is still open; from here on the amount is final. A returned entry confirmed
+        /// again as it is keeps the amount, and the fee, it was confirmed with before.
+        /// </summary>
+        private async Task FinishAsync(TimeEntry entry)
+        {
+            if (entry.Status == TimeEntryStatus.Draft)
+            {
+                await DossierFees.LockAsync(db, entry.DossierId);
+                var used = (await FeesAsync([entry])).Of(entry);
+                entry.ChargedAmount = DraftCharge(entry, await PricesAsync([entry]), used);
+                DossierFees.Record(db, entry, used);
+            }
+            entry.Status = TimeEntryStatus.Confirmed;
+            entry.ConfirmedAt = DateTime.UtcNow;
         }
+
+        private Task<Dictionary<(Guid, Guid), FeeState>> FeesAsync(IEnumerable<TimeEntry> entries) =>
+            DossierFees.LoadAsync(db, entries.Select(t => t.DossierId).OfType<Guid>());
 
         public async Task<TimeEntryResponse> ApproveAsync(Guid id)
         {
@@ -345,6 +358,7 @@ namespace BL.Work
         {
             var entry = await LoadOwnAsync(id);
             RequireOpen(entry, "Only draft entries can be deleted.");
+            if (entry.Status == TimeEntryStatus.Returned) await DossierFees.ReleaseAsync(db, entry);
             // A draft made from a suggestion: the suggestion goes back to the inbox, and what the booking taught is taken back.
             if (await SuggestionOfAsync(entry) is { } suggestion)
             {
@@ -397,13 +411,14 @@ namespace BL.Work
             entry.ChargeBasis = r.ChargeBasis;
             entry.IsBillable = billable;
             entry.Description = string.IsNullOrWhiteSpace(r.Description) ? null : r.Description.Trim();
-            entry.ChargedAmount = billable ? Charge.Suggest(r.ChargeBasis, r.ActualMinutes, serviceType?.Prices, r.WorkDate) : null;
+            var used = dossier is null ? default : (await DossierFees.LoadAsync(db, [dossier.Id], except: entry.Id)).Of(entry);
+            entry.ChargedAmount = billable ? Charge.Suggest(r.ChargeBasis, r.ActualMinutes, serviceType?.Prices, r.WorkDate, used) : null;
         }
 
         /// <summary>What a draft is charged if it is confirmed now: a price may have changed since it was saved.</summary>
-        private static decimal? DraftCharge(TimeEntry entry, ILookup<Guid, ServicePrice> prices) =>
+        private static decimal? DraftCharge(TimeEntry entry, ILookup<Guid, ServicePrice> prices, FeeState used) =>
             entry.IsBillable && entry.ServiceTypeId is { } service
-                ? Charge.Suggest(entry.ChargeBasis, entry.ActualMinutes, prices[service], entry.WorkDate)
+                ? Charge.Suggest(entry.ChargeBasis, entry.ActualMinutes, prices[service], entry.WorkDate, used)
                 : null;
 
         private async Task<ILookup<Guid, ServicePrice>> PricesAsync(IEnumerable<TimeEntry> entries)
@@ -426,13 +441,33 @@ namespace BL.Work
                 .Concat(exports.Values.Select(e => e.By)).OfType<Guid>().Distinct().ToList();
             var names = people.Count == 0 ? [] : await db.Users.AsNoTracking()
                 .Where(u => u.TenantId == tenant.TenantId && people.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.DisplayName);
-            var prices = await PricesAsync(entries.Where(t => t.Status == TimeEntryStatus.Draft));
-            return entries.Select(t => ToResponse(t, t.Status == TimeEntryStatus.Draft ? DraftCharge(t, prices) : t.ChargedAmount, scope, names, t.ExportId is { } id && exports.TryGetValue(id.ToString(), out var export) ? export : null)).ToList();
+
+            var drafts = entries.Where(t => t.Status == TimeEntryStatus.Draft).ToList();
+            var prices = await PricesAsync(drafts);
+            var fees = await FeesAsync(drafts);
+            var final = entries.Where(t => t.Status != TimeEntryStatus.Draft && DossierFees.Uses(t.ChargeBasis)).Select(t => t.Id).ToList();
+            var withoutFee = final.Count == 0 ? [] :
+                (await db.FeeUses.AsNoTracking().Where(f => final.Contains(f.TimeEntryId) && !f.HasFee).Select(f => f.TimeEntryId).ToListAsync()).ToHashSet();
+            var once = drafts.Count == 0 ? [] :
+                (await db.ServiceTypes.Where(s => s.FeeOncePerDossier).Select(s => s.Id).ToListAsync()).ToHashSet();
+
+            (decimal? Amount, bool FeeAlreadyCharged) Charged(TimeEntry t)
+            {
+                if (t.Status != TimeEntryStatus.Draft) return (t.ChargedAmount, withoutFee.Contains(t.Id));
+                var used = fees.Of(t);
+                var amount = DraftCharge(t, prices, used);
+                // As if the drafts are confirmed in this order: several on one dossier do not each show its fee.
+                if (amount is not null && t is { DossierId: { } d, ServiceTypeId: { } s } && DossierFees.Uses(t.ChargeBasis) && once.Contains(s))
+                    fees[(d, s)] = used.With(t.ActualMinutes);
+                return (amount, used.FeeCharged);
+            }
+
+            return entries.Select(t => ToResponse(t, Charged(t), scope, names, t.ExportId is { } id && exports.TryGetValue(id.ToString(), out var export) ? export : null)).ToList();
         }
 
-        private static TimeEntryResponse ToResponse(TimeEntry t, decimal? amount, TimeScope? scope, Dictionary<Guid, string> names, (Guid? By, DateTime At)? export) => new(
+        private static TimeEntryResponse ToResponse(TimeEntry t, (decimal? Amount, bool FeeAlreadyCharged) charged, TimeScope? scope, Dictionary<Guid, string> names, (Guid? By, DateTime At)? export) => new(
             t.Id, t.UserId, t.DossierId, t.Dossier is null ? null : DossierService.Title(t.Dossier), t.ServiceTypeId,
-            t.ServiceType?.Name, t.ServiceType?.IsInternal == true, t.WorkDate, t.ActualMinutes, t.ChargeBasis, amount, t.IsBillable, t.Status, t.Description,
+            t.ServiceType?.Name, t.ServiceType?.IsInternal == true, t.WorkDate, t.ActualMinutes, t.ChargeBasis, charged.Amount, charged.FeeAlreadyCharged, t.IsBillable, t.Status, t.Description,
             t.ConfirmedAt, t.ApprovedAt, t.Status == TimeEntryStatus.Confirmed && scope?.MayApprove(t.UserId) == true,
             t.ReturnNote, Name(names, t.ReturnedByUserId), t.ReturnedAt, Name(names, t.ApprovedByUserId), Name(names, export?.By), export?.At);
 
@@ -445,8 +480,20 @@ namespace BL.Work
     /// </summary>
     public static class Charge
     {
-        public static decimal? Suggest(ChargeBasis basis, int actualMinutes, IEnumerable<ServicePrice>? prices, DateOnly workDate) =>
-            prices is null ? null : Amount(basis, actualMinutes, PriceOn(prices, workDate));
+        public static decimal? Suggest(ChargeBasis basis, int actualMinutes, IEnumerable<ServicePrice>? prices, DateOnly workDate, FeeState used = default) =>
+            prices is null ? null : Amount(basis, actualMinutes, PriceOn(prices, workDate), used);
+
+        /// <summary>
+        /// The amount after earlier work on the same dossier: the fee only if it was not charged yet, and extra time
+        /// counted over all the work together. So the entries add up to what one long entry would cost.
+        /// </summary>
+        public static decimal? Amount(ChargeBasis basis, int actualMinutes, ServicePrice price, FeeState used)
+        {
+            if (!DossierFees.Uses(basis) || used == default) return Amount(basis, actualMinutes, price);
+            var fee = Amount(ChargeBasis.Standard, 0, price);
+            decimal? Extra(int minutes) => Amount(basis, minutes, price) - fee;
+            return (used.FeeCharged ? 0 : fee) + Extra(used.Minutes + actualMinutes) - Extra(used.Minutes);
+        }
 
         /// <summary>Null when the price lacks the rate or fee this basis needs.</summary>
         public static decimal? Amount(ChargeBasis basis, int actualMinutes, ServicePrice price)
@@ -466,8 +513,9 @@ namespace BL.Work
         }
 
         /// <summary>What accepting this stretch of work would charge. A standard fee belongs to the task, not to each stretch of time.</summary>
-        public static decimal? ForSuggestion(Dossier? dossier, int minutes, DateOnly workDate) =>
-            dossier is null or { ChargeBasis: ChargeBasis.Standard } ? null : Suggest(dossier.ChargeBasis, minutes, dossier.ServiceType!.Prices, workDate);
+        public static decimal? ForSuggestion(Dossier? dossier, int minutes, DateOnly workDate, Dictionary<(Guid, Guid), FeeState> fees) =>
+            dossier is null or { ChargeBasis: ChargeBasis.Standard } ? null
+                : Suggest(dossier.ChargeBasis, minutes, dossier.ServiceType!.Prices, workDate, fees.GetValueOrDefault((dossier.Id, dossier.ServiceTypeId)));
 
         /// <summary>The price that holds on this day. Every service has one from the beginning, so none means they were not loaded.</summary>
         public static ServicePrice PriceOn(IEnumerable<ServicePrice> prices, DateOnly day) =>

@@ -22,6 +22,7 @@ export const ListServiceTypesResponseItem = zod.object({
   "fixedFee": zod.number().nullable(),
   "isInternal": zod.boolean(),
   "isActive": zod.boolean(),
+  "feeOncePerDossier": zod.boolean(),
   "prices": zod.array(zod.object({
   "id": zod.uuid(),
   "validFrom": zod.iso.date(),
@@ -54,6 +55,7 @@ export const CreateServiceTypeBody = zod.object({
   "chargeBasis": zod.enum(['Hourly', 'Standard', 'AtLeastStandard', 'StandardPlusExtra', 'Included']).optional(),
   "hourlyRate": zod.number().min(createServiceTypeBodyHourlyRateMin).max(createServiceTypeBodyHourlyRateMax).nullish(),
   "fixedFee": zod.number().min(createServiceTypeBodyFixedFeeMin).max(createServiceTypeBodyFixedFeeMax).nullish(),
+  "feeOncePerDossier": zod.boolean().optional(),
   "isInternal": zod.boolean().optional(),
   "isActive": zod.boolean().optional()
 })
@@ -67,6 +69,7 @@ export const CreateServiceTypeResponse = zod.object({
   "fixedFee": zod.number().nullable(),
   "isInternal": zod.boolean(),
   "isActive": zod.boolean(),
+  "feeOncePerDossier": zod.boolean(),
   "prices": zod.array(zod.object({
   "id": zod.uuid(),
   "validFrom": zod.iso.date(),
@@ -90,6 +93,7 @@ export const updateServiceTypeBodyNameRegExp = new RegExp('^[^\\x00-\\x1F\\x7F]*
 export const UpdateServiceTypeBody = zod.object({
   "name": zod.string().min(updateServiceTypeBodyNameMin).max(updateServiceTypeBodyNameMax).regex(updateServiceTypeBodyNameRegExp),
   "chargeBasis": zod.enum(['Hourly', 'Standard', 'AtLeastStandard', 'StandardPlusExtra', 'Included']).optional(),
+  "feeOncePerDossier": zod.boolean().optional(),
   "isActive": zod.boolean().optional()
 })
 
@@ -102,6 +106,7 @@ export const UpdateServiceTypeResponse = zod.object({
   "fixedFee": zod.number().nullable(),
   "isInternal": zod.boolean(),
   "isActive": zod.boolean(),
+  "feeOncePerDossier": zod.boolean(),
   "prices": zod.array(zod.object({
   "id": zod.uuid(),
   "validFrom": zod.iso.date(),
@@ -142,6 +147,7 @@ export const SetServicePriceResponse = zod.object({
   "fixedFee": zod.number().nullable(),
   "isInternal": zod.boolean(),
   "isActive": zod.boolean(),
+  "feeOncePerDossier": zod.boolean(),
   "prices": zod.array(zod.object({
   "id": zod.uuid(),
   "validFrom": zod.iso.date(),
@@ -165,6 +171,7 @@ export const CancelServicePriceResponse = zod.object({
   "fixedFee": zod.number().nullable(),
   "isInternal": zod.boolean(),
   "isActive": zod.boolean(),
+  "feeOncePerDossier": zod.boolean(),
   "prices": zod.array(zod.object({
   "id": zod.uuid(),
   "validFrom": zod.iso.date(),

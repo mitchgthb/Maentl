@@ -60,6 +60,12 @@ namespace Maentl.SQL.Model
 
         public ChargeBasis ChargeBasis { get; set; } = ChargeBasis.Hourly;
 
+        /// <summary>
+        /// The standard fee is charged once per dossier (a tax return worked on in several sittings) instead of
+        /// for every time entry (each mail or meeting).
+        /// </summary>
+        public bool FeeOncePerDossier { get; set; }
+
         /// <summary>What it costs and from when. Always at least one, valid from <see cref="ServicePrice.Beginning"/>.</summary>
         public List<ServicePrice> Prices { get; set; } = [];
 
@@ -335,6 +341,25 @@ namespace Maentl.SQL.Model
 
         /// <summary>The export this entry went out with: the EntityId of its event in the audit log.</summary>
         public Guid? ExportId { get; set; }
+    }
+
+    /// <summary>
+    /// What a confirmed time entry used of a dossier's standard fee: whether it carries the fee, and its minutes.
+    /// Readable in the whole firm, unlike the entry itself, so it does not say whose it is: no user, no "created by".
+    /// </summary>
+    public class FeeUse : ITenantOwned
+    {
+        public Guid TenantId { get; set; }
+
+        public Guid TimeEntryId { get; set; }
+
+        public Guid DossierId { get; set; }
+
+        public Guid ServiceTypeId { get; set; }
+
+        public int Minutes { get; set; }
+
+        public bool HasFee { get; set; }
     }
 
     /// <summary>

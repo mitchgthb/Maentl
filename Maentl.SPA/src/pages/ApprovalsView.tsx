@@ -199,6 +199,7 @@ const ApprovalsView: React.FC = () => {
                 <TableCell className="whitespace-nowrap text-right tabular-nums">{formatMinutes(e.actualMinutes)}</TableCell>
                 <TableCell className="whitespace-nowrap text-right tabular-nums">
                   {e.isBillable ? formatMoney(e.chargedAmount) : "not billable"}
+                  {e.isBillable && e.feeAlreadyCharged && <span className="block text-xs text-muted-foreground">fee already charged on this dossier</span>}
                 </TableCell>
                 <TableCell>
                   <TimeStatusBadge status={e.status} />

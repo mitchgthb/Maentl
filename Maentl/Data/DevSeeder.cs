@@ -143,17 +143,17 @@ namespace Maentl.Data
         // A typical Dutch tax firm catalogue: standard time and fee per recurring task.
         private static void SeedFirm(MaentlDbContext db, Guid tenant, (string Number, string Name, string? Kvk, string? Domain)[] clients)
         {
-            ServiceType Service(string name, int minutes, ChargeBasis basis, decimal? rate, decimal? fee) => new()
+            ServiceType Service(string name, int minutes, ChargeBasis basis, decimal? rate, decimal? fee, bool once = false) => new()
             {
-                TenantId = tenant, Name = name, ChargeBasis = basis, CreatedBy = "seed",
+                TenantId = tenant, Name = name, ChargeBasis = basis, FeeOncePerDossier = once, CreatedBy = "seed",
                 Prices = [new ServicePrice { TenantId = tenant, StandardMinutes = minutes, HourlyRate = rate, FixedFee = fee, CreatedBy = "seed" }],
             };
 
-            var ib = Service("IB-aangifte", 120, ChargeBasis.Standard, 125, 275);
-            var vaVa = Service("Voorlopige aanslag", 30, ChargeBasis.Standard, 125, null); // 30 min × €125 = €62.50
+            var ib = Service("IB-aangifte", 120, ChargeBasis.Standard, 125, 275, once: true);
+            var vaVa = Service("Voorlopige aanslag", 30, ChargeBasis.Standard, 125, null, once: true); // 30 min × €125 = €62.50
             var btw = Service("Btw-aangifte (kwartaal)", 60, ChargeBasis.Standard, 125, 150);
             var jaarrekening = Service("Jaarrekening", 600, ChargeBasis.Hourly, 125, null);
-            var vpb = Service("Vpb-aangifte", 240, ChargeBasis.Standard, 125, 650);
+            var vpb = Service("Vpb-aangifte", 240, ChargeBasis.Standard, 125, 650, once: true);
             var advies = Service("Adviesgesprek", 60, ChargeBasis.Hourly, 140, null);
             var mail = Service("Cliëntmail", 2, ChargeBasis.AtLeastStandard, 125, 5);
             var overleg = Service("Bespreking", 30, ChargeBasis.StandardPlusExtra, 125, 75);

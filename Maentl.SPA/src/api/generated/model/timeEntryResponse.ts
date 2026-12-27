@@ -24,6 +24,7 @@ export interface TimeEntryResponse {
   chargeBasis: ChargeBasis;
   /** @nullable */
   chargedAmount: number | null;
+  feeAlreadyCharged: boolean;
   isBillable: boolean;
   status: TimeEntryStatus;
   /** @nullable */

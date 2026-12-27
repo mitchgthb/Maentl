@@ -42,6 +42,7 @@ namespace BL.Work
                 Name = request.Name.Trim(),
                 IsInternal = request.IsInternal,
                 ChargeBasis = request.IsInternal ? ChargeBasis.Hourly : request.ChargeBasis,
+                FeeOncePerDossier = !request.IsInternal && request.FeeOncePerDossier,
                 IsActive = request.IsActive,
                 Prices = [price],
             };
@@ -57,6 +58,7 @@ namespace BL.Work
             await EnsureUniqueNameAsync(request.Name, id);
             serviceType.Name = request.Name.Trim();
             serviceType.IsActive = request.IsActive;
+            serviceType.FeeOncePerDossier = !serviceType.IsInternal && request.FeeOncePerDossier;
             if (!serviceType.IsInternal && serviceType.ChargeBasis != request.ChargeBasis)
             {
                 Charge.RequirePrices(request.ChargeBasis, serviceType);
@@ -116,7 +118,7 @@ namespace BL.Work
         internal static ServiceTypeResponse ToResponse(ServiceType s)
         {
             var today = Charge.PriceOn(s.Prices, FirmClock.Today);
-            return new(s.Id, s.Name, today.StandardMinutes, s.ChargeBasis, today.HourlyRate, today.FixedFee, s.IsInternal, s.IsActive,
+            return new(s.Id, s.Name, today.StandardMinutes, s.ChargeBasis, today.HourlyRate, today.FixedFee, s.IsInternal, s.IsActive, s.FeeOncePerDossier,
                 s.Prices.OrderBy(p => p.ValidFrom)
                     .Select(p => new ServicePriceResponse(p.Id, p.ValidFrom, p.StandardMinutes, p.HourlyRate, p.FixedFee)).ToList());
         }

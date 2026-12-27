@@ -39,6 +39,35 @@ public class ChargeTests
     public void Each_basis_has_its_amount(ChargeBasis basis, int actual, int standard, double? rate, double? fee, double? expected) =>
         Assert.Equal((decimal?)expected, Charge.Amount(basis, actual, Price(standard, rate, fee)));
 
+    [Theory]
+    [InlineData(ChargeBasis.Standard, new[] { 90, 60, 30 }, new[] { 75.0, 0, 0 })]
+    // €75 covers 30 minutes: 20 fit, then 15 of the next 25 are extra, then all 60
+    [InlineData(ChargeBasis.StandardPlusExtra, new[] { 20, 25, 60 }, new[] { 75.0, 31.25, 125 })]
+    // €75 is 36 minutes at €125: 20 fit, then 9 of the next 25 are more, then all 60
+    [InlineData(ChargeBasis.AtLeastStandard, new[] { 20, 25, 60 }, new[] { 75.0, 18.75, 125 })]
+    [InlineData(ChargeBasis.Hourly, new[] { 30, 30 }, new[] { 62.5, 62.5 })]
+    [InlineData(ChargeBasis.Included, new[] { 30, 30 }, new[] { 0.0, 0 })]
+    public void Work_in_several_sittings_costs_as_much_as_in_one(ChargeBasis basis, int[] sittings, double[] expected)
+    {
+        var used = default(FeeState);
+        var amounts = new List<decimal>();
+        foreach (var minutes in sittings)
+        {
+            amounts.Add(Charge.Amount(basis, minutes, Price(30, 125, 75), used)!.Value);
+            used = used.With(minutes);
+        }
+        Assert.Equal(expected.Select(e => (decimal)e), amounts);
+        Assert.Equal(Charge.Amount(basis, sittings.Sum(), Price(30, 125, 75)), amounts.Sum());
+    }
+
+    [Fact]
+    public void A_higher_price_later_does_not_reopen_the_fee()
+    {
+        var used = new FeeState(true, 60);
+        Assert.Equal(0m, Charge.Amount(ChargeBasis.Standard, 60, Price(30, 125, 300), used));
+        Assert.Equal(150m, Charge.Amount(ChargeBasis.StandardPlusExtra, 60, Price(30, 150, 300), used)); // only the time, at the new rate
+    }
+
     [Fact]
     public void Every_basis_can_be_charged()
     {

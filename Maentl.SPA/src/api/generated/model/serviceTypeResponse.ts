@@ -18,5 +18,6 @@ export interface ServiceTypeResponse {
   fixedFee: number | null;
   isInternal: boolean;
   isActive: boolean;
+  feeOncePerDossier: boolean;
   prices: ServicePriceResponse[];
 }

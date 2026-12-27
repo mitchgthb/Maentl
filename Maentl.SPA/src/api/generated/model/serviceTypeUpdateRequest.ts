@@ -14,5 +14,6 @@ export interface ServiceTypeUpdateRequest {
      */
   name: string;
   chargeBasis?: ChargeBasis;
+  feeOncePerDossier?: boolean;
   isActive?: boolean;
 }

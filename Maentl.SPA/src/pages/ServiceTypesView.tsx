@@ -24,7 +24,7 @@ import { Badge, ErrorText, Field, PageHeader, Select } from "@/components/ui/fie
 import { Input } from "@/components/ui/input"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { useAuth } from "@/context/AuthContext"
-import { chargeBases, chargeBasisExplains, chargeBasisLabel } from "@/lib/chargeBasis"
+import { chargeBases, chargeBasisExplains, chargeBasisLabel, usesFee } from "@/lib/chargeBasis"
 import { errorMessage, formatDay, formatMinutes, formatMoney, isoDate, payloadResolver, toNumberOrNull } from "@/lib/forms"
 import { constrain, rules } from "@/lib/inputRules"
 import { can } from "@/lib/roles"
@@ -37,6 +37,7 @@ interface ServiceTypeForm {
   fixedFee: string
   isInternal: boolean
   isActive: boolean
+  feeOncePerDossier: boolean
 }
 
 const noService: ServiceTypeForm = {
@@ -47,6 +48,7 @@ const noService: ServiceTypeForm = {
   fixedFee: "",
   isInternal: false,
   isActive: true,
+  feeOncePerDossier: false,
 }
 
 const BasisSelect = ({ registration, basis, disabled, error }: { registration: UseFormRegisterReturn; basis: ChargeBasis; disabled?: boolean; error?: string }) => (
@@ -76,6 +78,7 @@ const NewService: React.FC<{ onDone: () => void }> = ({ onDone }) => {
       fixedFee: v.isInternal ? null : toNumberOrNull(v.fixedFee),
       isInternal: v.isInternal,
       isActive: v.isActive,
+      feeOncePerDossier: !v.isInternal && v.feeOncePerDossier,
     })),
   })
   const { errors } = form.formState
@@ -113,6 +116,18 @@ const NewService: React.FC<{ onDone: () => void }> = ({ onDone }) => {
             <Input {...constrain(form.register("fixedFee"), rules.money(7))} placeholder="450.00" disabled={internal} autoComplete="off" />
           </Field>
           {!internal && <p className="text-xs text-muted-foreground md:col-span-3">{feeHint}</p>}
+          {!internal && usesFee(basis) && (
+            <label className="flex items-start gap-2 text-sm md:col-span-3">
+              <input type="checkbox" className="mt-1" {...form.register("feeOncePerDossier")} />
+              <span>
+                Charge the standard fee once per dossier
+                <span className="block text-xs text-muted-foreground">
+                  On: for a tax return worked on in several sittings, by anyone. Extra time is counted over all of it. Off: every time entry gets the
+                  fee, as for a mail, a meeting or a return per quarter.
+                </span>
+              </span>
+            </label>
+          )}
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" {...form.register("isActive")} /> Active
           </label>
@@ -243,14 +258,20 @@ interface ServiceForm {
   name: string
   chargeBasis: ChargeBasis
   isActive: boolean
+  feeOncePerDossier: boolean
 }
 
 const EditService: React.FC<{ service: ServiceTypeResponse; onDone: () => void }> = ({ service, onDone }) => {
   const queryClient = useQueryClient()
   const update = useUpdateServiceType()
   const form = useForm<ServiceForm, unknown, ServiceTypeUpdateRequest>({
-    defaultValues: { name: service.name, chargeBasis: service.chargeBasis, isActive: service.isActive },
-    resolver: payloadResolver(UpdateServiceTypeBody, (v: ServiceForm) => ({ name: v.name.trim(), chargeBasis: v.chargeBasis, isActive: v.isActive })),
+    defaultValues: { name: service.name, chargeBasis: service.chargeBasis, isActive: service.isActive, feeOncePerDossier: service.feeOncePerDossier },
+    resolver: payloadResolver(UpdateServiceTypeBody, (v: ServiceForm) => ({
+      name: v.name.trim(),
+      chargeBasis: v.chargeBasis,
+      isActive: v.isActive,
+      feeOncePerDossier: v.feeOncePerDossier,
+    })),
   })
   const { errors } = form.formState
   const basis = useWatch({ control: form.control, name: "chargeBasis" })
@@ -278,6 +299,18 @@ const EditService: React.FC<{ service: ServiceTypeResponse; onDone: () => void }
                 New dossiers start with this basis. Dossiers that already exist keep their own.
               </p>
             </>
+          )}
+          {!service.isInternal && (
+            <label className="flex items-start gap-2 text-sm md:col-span-3">
+              <input type="checkbox" className="mt-1" {...form.register("feeOncePerDossier")} />
+              <span>
+                Charge the standard fee once per dossier
+                <span className="block text-xs text-muted-foreground">
+                  On: for a tax return worked on in several sittings, by anyone. Extra time is counted over all of it. Off: every time entry gets the
+                  fee, as for a mail, a meeting or a return per quarter.
+                </span>
+              </span>
+            </label>
           )}
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" {...form.register("isActive")} /> Active
@@ -348,7 +381,7 @@ const ServiceTypesView: React.FC = () => {
               <TableCell>{formatMinutes(s.standardMinutes)}</TableCell>
               <TableCell>{formatMoney(s.hourlyRate)}</TableCell>
               <TableCell>
-                {formatMoney(s.fixedFee)} {s.prices.some((p) => p.validFrom > today) && <Badge tone="blue">change planned</Badge>}
+                {formatMoney(s.fixedFee)} {s.feeOncePerDossier && <Badge>once per dossier</Badge>} {s.prices.some((p) => p.validFrom > today) && <Badge tone="blue">change planned</Badge>}
               </TableCell>
               {canEdit && (
                 <TableCell className="text-right">
