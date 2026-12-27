@@ -311,7 +311,10 @@ What it captures, once per second, with no hooks:
   the tray app cannot see the address. Page titles come only from the browser extension, which follows
   the firm's business sites. Browsers are known from `DTO/Browsers.cs`, plus the ones registered with
   Windows and `Capture:BrowserApps`. The server drops browser titles from a tray app too, for the
-  browsers in `DTO/Browsers.cs`. A PDF opened in a browser is therefore not linked to a client;
+  browsers in `DTO/Browsers.cs`. One exception (`BrowserPdfs.cs`): when the title holds the name of a PDF
+  in Windows' list of recently opened files, that file is recorded by its name and path, as in a PDF
+  reader. Never for private windows or for files in the download and temporary folders (browsers list
+  downloads by themselves). It needs Windows' recent files to be on and the file name in the title;
 - the document behind the window, found through Windows' recent-files shortcuts (no COM, no hooks);
 - identifiers in the document's first pages (default 2, `Capture:DocumentPages` 1–3): client number and
   name from folder names, labelled KvK numbers, VAT numbers, e-mail addresses and domains. The text

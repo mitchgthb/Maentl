@@ -21,6 +21,7 @@ namespace Midiora.Desktop.Services
         LocalStore store,
         ForegroundSampler sampler,
         DocumentScanner scanner,
+        BrowserPdfs browserPdfs,
         ILogger<CaptureService> logger) : BackgroundService
     {
         private static readonly TimeSpan ScanTimeout = TimeSpan.FromSeconds(10);
@@ -28,7 +29,7 @@ namespace Midiora.Desktop.Services
 
         protected override async Task ExecuteAsync(CancellationToken stoppingToken)
         {
-            var segmenter = new ActivitySegmenter(options.Value);
+            var segmenter = new ActivitySegmenter(options.Value, browserPdfs.Find);
             SystemEvents.SessionSwitch += OnSessionSwitch;
             try
             {
@@ -73,7 +74,7 @@ namespace Midiora.Desktop.Services
             timeout.CancelAfter(ScanTimeout);
             try
             {
-                var scan = scanner.Scan(block.Title, timeout.Token);
+                var scan = block.DocumentPath is { } known ? scanner.ScanFile(known, timeout.Token) : scanner.Scan(block.Title, timeout.Token);
                 block.DocumentPath = scan.Path;
                 block.AddSignals(scan.Signals);
             }

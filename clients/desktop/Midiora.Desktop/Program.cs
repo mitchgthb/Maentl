@@ -55,6 +55,8 @@ namespace Midiora.Desktop
                 sp.GetRequiredService<IDocumentLocator>(),
                 sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<CaptureOptions>>().Value));
 
+            builder.Services.AddSingleton(_ => new BrowserPdfs(new RecentDocuments(recentFolder), DownloadFolders.All()));
+
             builder.Services.AddSingleton<SyncService>();
             builder.Services.AddHostedService(sp => sp.GetRequiredService<SyncService>());
             builder.Services.AddHostedService<CaptureService>();

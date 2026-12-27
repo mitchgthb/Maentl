@@ -28,7 +28,13 @@ namespace Midiora.Desktop.Core.Documents
             var name = TitleParser.DocumentName(title);
             var path = name is null ? null : documents.Find(name);
             if (path is null) return new DocumentScan(null, signals);
+            return new DocumentScan(path, [.. signals, .. ScanFile(path, ct).Signals]);
+        }
 
+        /// <summary>The same for a document whose path is already known.</summary>
+        public DocumentScan ScanFile(string path, CancellationToken ct)
+        {
+            var signals = new List<string>();
             signals.AddRange(SignalExtractor.FromPath(path));
             signals.AddRange(ContentSignals(path, ct));
             return new DocumentScan(path, signals);

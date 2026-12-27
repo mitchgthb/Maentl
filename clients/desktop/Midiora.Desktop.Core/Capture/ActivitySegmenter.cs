@@ -9,7 +9,8 @@ namespace Midiora.Desktop.Core.Capture
     /// <param name="App">Process name without .exe, e.g. "EXCEL".</param>
     /// <param name="Title">Raw window title (cleaned later; dropped at once for browsers).</param>
     /// <param name="Idle">Time since the last keyboard or mouse input.</param>
-    public sealed record ForegroundSample(DateTime At, string? App, string? Title, TimeSpan Idle);
+    /// <param name="DocumentPath">The document, when it is known at once (a local PDF in a browser); else it is looked up later.</param>
+    public sealed record ForegroundSample(DateTime At, string? App, string? Title, TimeSpan Idle, string? DocumentPath = null);
 
     /// <summary>A block of continuous work on one window, ready to become an activity.</summary>
     public sealed class WorkBlock
@@ -45,7 +46,7 @@ namespace Midiora.Desktop.Core.Capture
     /// Turns per-second samples into work blocks: a block ends when the window changes, the user is
     /// idle, capture is paused, or it reaches the maximum length. Pure logic, no Windows calls.
     /// </summary>
-    public sealed class ActivitySegmenter(CaptureOptions options)
+    public sealed class ActivitySegmenter(CaptureOptions options, Func<string?, string?>? findBrowserPdf = null)
     {
         private WorkBlock? _current;
 
@@ -55,8 +56,13 @@ namespace Midiora.Desktop.Core.Capture
         public WorkBlock? Add(ForegroundSample sample)
         {
             // A browser's window title is the page title, of any site. It is dropped here, before the block,
-            // the document lookup, the local queue or the network can see it.
-            if (options.IsBrowser(sample.App)) sample = sample with { Title = null };
+            // the local queue or the network can see it. A PDF from the computer or the firm's network that is
+            // open in the browser is recorded by its file name.
+            if (options.IsBrowser(sample.App))
+            {
+                var pdf = findBrowserPdf?.Invoke(sample.Title);
+                sample = sample with { Title = pdf?[(pdf.LastIndexOf('\\') + 1)..], DocumentPath = pdf };
+            }
 
             var excluded = sample.App is null || options.ExcludedApps.Contains(sample.App, StringComparer.OrdinalIgnoreCase);
             var idle = sample.Idle >= options.IdleThreshold;
@@ -90,7 +96,7 @@ namespace Midiora.Desktop.Core.Capture
         public WorkBlock? Flush(DateTime at) => _current is null ? null : Close(at);
 
         private void Start(ForegroundSample s) =>
-            _current = new WorkBlock { App = s.App!, Title = s.Title, StartedAt = s.At, EndedAt = s.At };
+            _current = new WorkBlock { App = s.App!, Title = s.Title, StartedAt = s.At, EndedAt = s.At, DocumentPath = s.DocumentPath };
 
         private WorkBlock? Close(DateTime at)
         {

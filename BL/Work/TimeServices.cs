@@ -82,8 +82,9 @@ namespace BL.Work
                 var parts = Privacy.PausedTime.Outside(a.StartedAt, a.EndedAt, pauses);
                 if (parts.Count == 0) { paused++; continue; }
 
-                // The tray app never sends page titles; an older version might. Only the extension knows which sites are business sites.
-                var browserWindow = a.Source == ActivitySource.Desktop && Browsers.IsBrowser(a.App);
+                // The tray app never sends page titles; an older version might. Only the extension
+                // knows which sites are business sites. A PDF file from the computer or network is kept.
+                var browserWindow = a.Source == ActivitySource.Desktop && Browsers.IsBrowser(a.App) && !Browsers.IsLocalPdf(a.Title, a.Reference);
                 foreach (var (start, end) in parts)
                     db.ActivityEvents.Add(new ActivityEvent
                     {

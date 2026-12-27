@@ -28,7 +28,7 @@ namespace Midiora.Desktop.UI
             var intro = new Label
             {
                 Dock = DockStyle.Top, AutoSize = false, Height = 64, Padding = new Padding(8),
-                Text = "Midiora records the app and window in front of you (for a browser only the app and the time), the document path, " +
+                Text = "Midiora records the app and window in front of you (for a browser only the app and the time, or a PDF file from this computer or the network), the document path, " +
                        "and identifiers it finds in the first pages of open documents (client number, KvK, VAT number, e-mail domain). It never records keystrokes, screenshots or " +
                        "document text. Only you see this list; your time entries are made from it after you confirm them.",
             };

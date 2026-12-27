@@ -192,7 +192,8 @@ namespace BL.Suggestions
                 return activity.Title.Trim();
             }
             // The tray app sees the browser window; when the extension reported nothing for that moment it was no business site.
-            return DTO.Browsers.IsBrowser(activity.App) ? "other browsing" : activity.App ?? activity.Source.ToString();
+            if (DTO.Browsers.IsBrowser(activity.App)) return DTO.Browsers.IsLocalPdf(activity.Title, activity.Reference) ? "PDF" : "other browsing";
+            return activity.App ?? activity.Source.ToString();
         }
 
         private static int Round(double minutes) => Math.Max(1, (int)Math.Round(minutes, MidpointRounding.AwayFromZero));
