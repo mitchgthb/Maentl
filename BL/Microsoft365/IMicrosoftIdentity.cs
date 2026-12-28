@@ -26,7 +26,8 @@ namespace BL.Microsoft365
         /// <summary>Exchanges the code Microsoft sent back. Fails with a DomainException that says why.</summary>
         Task<MicrosoftAccount> RedeemAsync(Guid directoryId, string code, string codeVerifier, CancellationToken ct = default);
 
-        /// <summary>A new access token, or null when Microsoft wants the person to connect again.</summary>
-        Task<MicrosoftAccess?> RefreshAsync(Guid directoryId, MicrosoftTokens tokens, CancellationToken ct = default);
+        /// <summary>An access token, or null when Microsoft wants the person to connect again.</summary>
+        /// <param name="renew">Asks Microsoft for a new one, also when the last one has not run out.</param>
+        Task<MicrosoftAccess?> RefreshAsync(Guid directoryId, MicrosoftTokens tokens, bool renew, CancellationToken ct = default);
     }
 }

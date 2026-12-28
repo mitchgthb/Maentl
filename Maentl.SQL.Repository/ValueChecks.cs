@@ -120,6 +120,9 @@ namespace Maentl.SQL.Repository
                 ("AccountName", Name("AccountName")),
                 ("Tokens", $"char_length(\"Tokens\") <= 200000 AND {Like("Tokens", "^CfDJ8[A-Za-z0-9_-]+$")}"));
 
+            Table<ForgottenAppointment>(
+                ("KeyHash", Like("KeyHash", Sha256)));
+
             Table<AttributionMemory>(
                 ("KeyHash", Like("KeyHash", Sha256)),
                 ("Count", "\"Count\" >= 1"));

@@ -291,8 +291,8 @@ one time entry (unique index), and changes to one user's inbox are serialised wi
 ### Microsoft 365
 
 A firm's own Microsoft 365 can be connected for calendar and sent mail details (`BL/Microsoft365`,
-`Maentl/Auth/MicrosoftIdentity.cs`, with Microsoft's library MSAL). **So far only the connection exists; nothing is
-read yet.**
+`Maentl/Auth/MicrosoftIdentity.cs`, with Microsoft's library MSAL). The calendar is read (`BL/Microsoft365/Calendar.cs`,
+`Maentl/Auth/MicrosoftCalendar.cs`); **mail is not read yet.**
 
 1. A **firm admin** switches it on under Firm settings, for one directory (tenant) id: the firm's own (step-up).
 2. The **firm's IT** opens the approval link once. Microsoft's default no longer lets people approve calendar or mail
@@ -309,6 +309,11 @@ read yet.**
   the database deletes all connections with it. Someone who disconnects, is deactivated or only configures the firm from now
   on loses theirs at once too. Microsoft offers no way for an app to end its own token there; the firm's IT can remove Midiora
   under Enterprise applications.
+- **Calendar**: read when someone opens a day in their own inbox, never by a background job, and at most once per half minute.
+  Counted: finished appointments they organised or accepted. Private ones are left out by Microsoft (filter) and again by
+  us. Stored: time, title, and only those addresses that belong to a client. One without other people is stored only when it
+  names a client. Deleting one leaves a hash (`ForgottenAppointments`), so it does not come back. When Microsoft is away
+  the inbox still works and says that meetings may be missing.
 - Firm admins do not see on the settings page who connected. The audit log does show it.
 
 Register Midiora once at Microsoft (Entra admin center, App registrations):

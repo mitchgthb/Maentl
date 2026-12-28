@@ -52,7 +52,12 @@ const Microsoft365Card: React.FC = () => {
         <ul className="list-disc space-y-1 pl-5 text-sm">
           <li>May read: time, subject and attendees of your appointments, and recipients, subject and time of your mail.</li>
           <li>Never the text of a mail, notes or attachments, and it cannot send or change anything.</li>
-          <li>Right now nothing is read yet: suggestions from your calendar and sent mail come later.</li>
+          <li>
+            Your calendar is read only when you open a day in your inbox. Kept: finished appointments you organised or accepted, with their time and title, and
+            attendees who belong to a client. Appointments with nobody else in them only when they are clearly for a client.
+          </li>
+          <li>Never kept: what you marked private, all-day, free and out of office. Your mail is not read yet.</li>
+          <li>You can delete each appointment below. Disconnecting stops the reading; what was read stays until you delete it or it expires.</li>
         </ul>
         <div className="flex flex-wrap items-center gap-2">
           {!connected && (

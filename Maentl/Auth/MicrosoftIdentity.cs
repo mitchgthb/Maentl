@@ -132,14 +132,14 @@ namespace Maentl.Auth
             return new MicrosoftAccount(directory, user, string.IsNullOrWhiteSpace(name) || name.Length > 256 ? "Microsoft account" : name, new MicrosoftTokens(account, cache));
         }
 
-        public async Task<MicrosoftAccess?> RefreshAsync(Guid directoryId, MicrosoftTokens tokens, CancellationToken ct = default)
+        public async Task<MicrosoftAccess?> RefreshAsync(Guid directoryId, MicrosoftTokens tokens, bool renew, CancellationToken ct = default)
         {
             var cache = tokens.Cache;
             var client = Client(directoryId, tokens.Cache, c => cache = c);
             try
             {
                 if (await client.GetAccountAsync(tokens.AccountId) is not { } account) return null;
-                var result = await client.AcquireTokenSilent(Scopes, account).WithForceRefresh(true).ExecuteAsync(ct);
+                var result = await client.AcquireTokenSilent(Scopes, account).WithForceRefresh(renew).ExecuteAsync(ct);
                 RequireExactly(result.Scopes);
                 return new MicrosoftAccess(result.AccessToken, tokens with { Cache = cache });
             }

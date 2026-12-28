@@ -42,6 +42,7 @@ namespace Maentl.SQL.Repository
         public DbSet<AttributionMemory> AttributionMemories => Set<AttributionMemory>();
         public DbSet<MicrosoftDirectory> MicrosoftDirectories => Set<MicrosoftDirectory>();
         public DbSet<MicrosoftConnection> MicrosoftConnections => Set<MicrosoftConnection>();
+        public DbSet<ForgottenAppointment> ForgottenAppointments => Set<ForgottenAppointment>();
         public DbSet<TimeEntry> TimeEntries => Set<TimeEntry>();
         public DbSet<FeeUse> FeeUses => Set<FeeUse>();
         public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
@@ -56,14 +57,14 @@ namespace Maentl.SQL.Repository
         /// Tables whose rows only their owner can read or change, whatever the query: row-level security
         /// compares UserId with the signed-in user. No role and no background job is exempt.
         /// </summary>
-        public static readonly string[] PersonalTables = ["ActivityEvents", "Suggestions", "AttributionMemories", "CapturePauses", "MicrosoftConnections"];
+        public static readonly string[] PersonalTables = ["ActivityEvents", "Suggestions", "AttributionMemories", "CapturePauses", "MicrosoftConnections", "ForgottenAppointments"];
 
         /// <summary>Tables protected by row-level security. A new tenant table must be added here and get a policy in its migration.</summary>
         public static readonly string[] TenantTables =
         [
             "Clients", "ClientContacts", "ServiceTypes", "ServicePrices", "Dossiers",
             "ActivityEvents", "Suggestions", "TimeEntries", "FeeUses", "AuditEvents", "Devices", "AttributionMemories", "CapturePauses",
-            "MicrosoftDirectories", "MicrosoftConnections", "Teams", "TeamMembers",
+            "MicrosoftDirectories", "MicrosoftConnections", "ForgottenAppointments", "Teams", "TeamMembers",
         ];
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -195,6 +196,15 @@ namespace Maentl.SQL.Repository
                 e.HasOne<MicrosoftDirectory>().WithMany()
                     .HasForeignKey(c => new { c.TenantId, c.DirectoryId })
                     .HasPrincipalKey(d => new { d.TenantId, d.DirectoryId })
+                    .OnDelete(DeleteBehavior.Cascade);
+            });
+
+            modelBuilder.Entity<ForgottenAppointment>(e =>
+            {
+                e.HasIndex(f => new { f.TenantId, f.UserId, f.KeyHash }).IsUnique();
+                e.HasOne<AppUser>().WithMany()
+                    .HasForeignKey(f => new { f.TenantId, f.UserId })
+                    .HasPrincipalKey(u => new { u.TenantId, u.Id })
                     .OnDelete(DeleteBehavior.Cascade);
             });
 

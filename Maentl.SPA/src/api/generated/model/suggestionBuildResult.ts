@@ -4,10 +4,12 @@
  * Midiora API
  * OpenAPI spec version: v1
  */
+import type { CalendarRead } from './calendarRead';
 
 export interface SuggestionBuildResult {
   day: string;
   created: number;
   kept: number;
   removed: number;
+  calendar?: CalendarRead;
 }

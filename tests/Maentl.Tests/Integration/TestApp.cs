@@ -151,7 +151,13 @@ public sealed class TestApp : IAsyncLifetime
             b.UseSetting("Microsoft365:Certificate:Path", KeyCertificate.Path);
             b.UseSetting("Microsoft365:Certificate:Password", KeyCertificate.Password);
             b.ConfigureServices(s => s.AddSingleton<TimeProvider>(Clock));
-            b.ConfigureTestServices(s => s.AddSingleton<global::Microsoft.Identity.Client.IMsalHttpClientFactory>(new Maentl.Auth.MicrosoftHttp(Microsoft)));
+            b.ConfigureTestServices(s =>
+            {
+                s.AddSingleton<global::Microsoft.Identity.Client.IMsalHttpClientFactory>(new Maentl.Auth.MicrosoftHttp(Microsoft));
+                s.AddSingleton<BL.Microsoft365.ICalendarSource>(
+                    new Maentl.Auth.MicrosoftCalendar(global::Microsoft.Extensions.Logging.Abstractions.NullLogger<Maentl.Auth.MicrosoftCalendar>.Instance, Microsoft));
+                s.AddSingleton(new BL.Microsoft365.CalendarReads(Clock, TimeSpan.Zero)); // every look asks again
+            });
         });
 
         using var scope = _factory.Services.CreateScope();

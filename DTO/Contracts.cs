@@ -262,7 +262,7 @@ namespace DTO
         IReadOnlyList<SuggestionActivity> Activities);
 
     /// <summary>Removed: open suggestions that no longer fit the activity; Kept: unchanged.</summary>
-    public sealed record SuggestionBuildResult(DateOnly Day, int Created, int Kept, int Removed);
+    public sealed record SuggestionBuildResult(DateOnly Day, int Created, int Kept, int Removed, CalendarRead Calendar = CalendarRead.NotConnected);
 
     /// <summary>
     /// Accepting a suggestion makes a time entry from it, as the user decides: dossier or internal

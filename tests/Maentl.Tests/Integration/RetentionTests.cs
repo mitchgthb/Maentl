@@ -88,6 +88,8 @@ public sealed class RetentionTests(TestApp app) : IClassFixture<TestApp>
         var openOld = await InsertSuggestionAsync(TestApp.FirmA, alice, daysAgo: 100, SuggestionStatus.Open, oldA);
         var acceptedOld = await InsertSuggestionAsync(TestApp.FirmA, alice, daysAgo: 100, SuggestionStatus.Accepted, oldA);
         var openRecent = await InsertSuggestionAsync(TestApp.FirmA, alice, daysAgo: 10, SuggestionStatus.Open, recentA);
+        foreach (var (hash, days) in new[] { ('a', 100), ('b', 10) }) // appointments Alice deleted
+            await app.ScalarAsync<int>($"INSERT INTO \"ForgottenAppointments\" (\"Id\", \"TenantId\", \"UserId\", \"KeyHash\", \"StartedAt\", \"CreatedAt\", \"CreatedBy\") VALUES ('{Guid.NewGuid()}', '{TestApp.FirmA}', '{alice}', '{new string(hash, 64)}', now() - interval '{days} days', now(), 'test') RETURNING 1");
 
         RetentionResult result;
         using (var scope = app.Factory.Services.CreateScope())
@@ -107,6 +109,8 @@ public sealed class RetentionTests(TestApp app) : IClassFixture<TestApp>
         Assert.True(await ExistsAsync("Suggestions", acceptedOld)); // kept as the record of what was accepted...
         Assert.Equal(0, await app.ScalarAsync<int>($"SELECT cardinality(\"ActivityEventIds\") FROM \"Suggestions\" WHERE \"Id\" = '{acceptedOld}'")); // ...without links
         Assert.True(await ExistsAsync("Suggestions", openRecent));
+
+        Assert.Equal(new string('b', 64), await app.ScalarAsync<string>("SELECT string_agg(\"KeyHash\", ' ') FROM \"ForgottenAppointments\""));
 
         // Counts in the audit log, nothing of the deleted content.
         var logged = await app.ScalarAsync<string>(

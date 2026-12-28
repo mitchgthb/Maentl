@@ -42,11 +42,14 @@ export const BuildMySuggestionsQueryParams = zod.object({
   "day": zod.iso.date().optional()
 })
 
+export const buildMySuggestionsResponseCalendarDefault = `NotConnected`;
+
 export const BuildMySuggestionsResponse = zod.object({
   "day": zod.iso.date(),
   "created": zod.int(),
   "kept": zod.int(),
-  "removed": zod.int()
+  "removed": zod.int(),
+  "calendar": zod.enum(['NotConnected', 'Read', 'Unavailable', 'ReconnectNeeded']).default(buildMySuggestionsResponseCalendarDefault)
 })
 
 export const AcceptSuggestionParams = zod.object({

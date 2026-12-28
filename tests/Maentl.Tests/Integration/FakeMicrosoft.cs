@@ -7,7 +7,7 @@ namespace Maentl.Tests.Integration;
 
 /// <summary>
 /// Stands in for login.microsoftonline.com behind the real library (MSAL) and our own HTTP client, so
-/// the tests see exactly what Midiora sends. Only the token endpoint exists here.
+/// the tests see exactly what Midiora sends. The token endpoint and the calendar view exist here.
 /// </summary>
 public sealed class FakeMicrosoft : HttpMessageHandler
 {
@@ -30,13 +30,65 @@ public sealed class FakeMicrosoft : HttpMessageHandler
     /// <summary>Runs while Microsoft "thinks": what happens in the firm in the meantime.</summary>
     public Func<Task>? Meanwhile { get; set; }
 
+    /// <summary>One appointment, organised by the owner of the calendar unless said otherwise.</summary>
+    public sealed class Event
+    {
+        public string Id { get; } = Guid.NewGuid().ToString("N");
+        public string Subject { get; set; } = "";
+        public DateTime Start { get; set; }
+        public DateTime End { get; set; }
+        public string[] Others { get; set; } = [];
+        public bool Organizer { get; set; } = true;
+        public string Response { get; set; } = "organizer";
+        public string Sensitivity { get; set; } = "normal";
+        public string ShowAs { get; set; } = "busy";
+        public bool Cancelled { get; set; }
+        public bool AllDay { get; set; }
+    }
+
+    /// <summary>What is in the calendar. The filter in the request is ignored: Midiora must not depend on it.</summary>
+    public List<Event> Calendar { get; } = [];
+
+    public List<(Uri Url, string Authorization)> Reads { get; } = [];
+    public HttpStatusCode GraphStatus { get; set; } = HttpStatusCode.OK;
+    public bool Garbled { get; set; }
+    public Func<Task>? WhileReading { get; set; }
+
     private readonly Dictionary<string, Person> _refresh = [];
+
+    private async Task<HttpResponseMessage> CalendarViewAsync(HttpRequestMessage request)
+    {
+        lock (Reads) Reads.Add((request.RequestUri!, request.Headers.Authorization!.ToString()));
+        if (WhileReading is { } meanwhile) await meanwhile();
+        if (GraphStatus != HttpStatusCode.OK) return Json(GraphStatus, new { error = new { code = "secret-detail" } });
+        if (Garbled) return Json(HttpStatusCode.OK, new { value = new[] { new { id = "1", subject = "half" } } });
+
+        var query = QueryHelpers.ParseQuery(request.RequestUri!.Query);
+        int top = int.Parse(query["$top"]!), skip = int.Parse(query["$skip"]!);
+        DateTime from = DateTime.Parse(query["startDateTime"]!).ToUniversalTime(), to = DateTime.Parse(query["endDateTime"]!).ToUniversalTime();
+        var found = Calendar.Where(e => e.End > from && e.Start < to).OrderBy(e => e.Start).ToList();
+        static object Time(DateTime t) => new { dateTime = t.ToString("yyyy-MM-ddTHH:mm:ss.fffffff"), timeZone = "UTC" };
+        static object Mail(string address) => new { name = address, address };
+        var answer = new Dictionary<string, object>
+        {
+            ["value"] = found.Skip(skip).Take(top).Select(e => new
+            {
+                id = e.Id, subject = e.Subject, start = Time(e.Start), end = Time(e.End), isAllDay = e.AllDay, isCancelled = e.Cancelled,
+                isOrganizer = e.Organizer, sensitivity = e.Sensitivity, showAs = e.ShowAs, responseStatus = new { response = e.Response },
+                attendees = e.Others.Select(o => new { type = "required", emailAddress = Mail(o) }).Append(new { type = "resource", emailAddress = Mail("room@jansen.test") }),
+                organizer = new { emailAddress = Mail(e.Organizer ? "me@firm-a.example" : e.Others[0]) },
+            }).ToList(),
+        };
+        if (skip + top < found.Count) answer["@odata.nextLink"] = "https://evil.example/next";
+        return Json(HttpStatusCode.OK, answer);
+    }
 
     private static string Part(object o) => WebEncoders.Base64UrlEncode(JsonSerializer.SerializeToUtf8Bytes(o));
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
     {
         if (Down) throw new HttpRequestException("No connection.");
+        if (request.RequestUri is { Host: "graph.microsoft.com" } && request.Method == HttpMethod.Get) return await CalendarViewAsync(request);
         var form = QueryHelpers.ParseQuery(await request.Content!.ReadAsStringAsync(ct)).ToDictionary(p => p.Key, p => p.Value.ToString());
         lock (Requests) Requests.Add((request.RequestUri!, form));
         if (Meanwhile is { } meanwhile) await meanwhile();

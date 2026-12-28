@@ -3275,6 +3275,15 @@
           }
         }
       },
+      "CalendarRead": {
+        "enum": [
+          "NotConnected",
+          "Read",
+          "Unavailable",
+          "ReconnectNeeded"
+        ],
+        "default": "NotConnected"
+      },
       "CapturePauseRequest": {
         "type": "object",
         "properties": {
@@ -4583,6 +4592,9 @@
           "removed": {
             "type": "integer",
             "format": "int32"
+          },
+          "calendar": {
+            "$ref": "#/components/schemas/CalendarRead"
           }
         }
       },

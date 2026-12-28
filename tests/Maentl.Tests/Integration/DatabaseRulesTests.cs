@@ -61,6 +61,11 @@ public sealed class DatabaseRulesTests(TestApp app) : IClassFixture<TestApp>
         VALUES ('{id}', '{TestApp.FirmA}', '{user}', '{id:N}{id:N}', '{app.ClientAId}', 1, now(), now(), 'test')
         """;
 
+    private static string InsertForgotten(Guid id, Guid user) => $"""
+        INSERT INTO "ForgottenAppointments" ("Id", "TenantId", "UserId", "KeyHash", "StartedAt", "CreatedAt", "CreatedBy")
+        VALUES ('{id}', '{TestApp.FirmA}', '{user}', '{id:N}{id:N}', now(), now(), 'test')
+        """;
+
     private static string InsertPause(Guid id, Guid user) => $"""
         INSERT INTO "CapturePauses" ("Id", "TenantId", "UserId", "StartedAt", "EndsAt", "CreatedAt", "CreatedBy")
         VALUES ('{id}', '{TestApp.FirmA}', '{user}', now() - interval '1 hour', now(), now(), 'test')
@@ -94,7 +99,7 @@ public sealed class DatabaseRulesTests(TestApp app) : IClassFixture<TestApp>
 
         await using (var admin = await AsAsync(adam)) await RunAsync(admin, InsertDirectory);
         foreach (var (table, insert) in new (string, Func<Guid, Guid, string>)[]
-                 { ("ActivityEvents", InsertActivity), ("Suggestions", InsertSuggestion), ("AttributionMemories", InsertMemory), ("CapturePauses", InsertPause), ("MicrosoftConnections", InsertConnection) })
+                 { ("ActivityEvents", InsertActivity), ("Suggestions", InsertSuggestion), ("AttributionMemories", InsertMemory), ("CapturePauses", InsertPause), ("MicrosoftConnections", InsertConnection), ("ForgottenAppointments", InsertForgotten) })
         {
             var row = Guid.NewGuid();
             await using (var own = await AsAsync(alice))
@@ -153,7 +158,7 @@ public sealed class DatabaseRulesTests(TestApp app) : IClassFixture<TestApp>
         var personal = typeof(ITenantOwned).Assembly.GetTypes()
             .Where(t => t is { IsClass: true, IsAbstract: false } && typeof(ITenantOwned).IsAssignableFrom(t) && t.GetProperty("UserId") is not null && !shared.Contains(t.Name))
             .Select(t => t.Name).Order().ToArray();
-        Assert.Equal(["ActivityEvent", "AttributionMemory", "CapturePause", "MicrosoftConnection", "Suggestion", "TimeEntry"], personal);
+        Assert.Equal(["ActivityEvent", "AttributionMemory", "CapturePause", "ForgottenAppointment", "MicrosoftConnection", "Suggestion", "TimeEntry"], personal);
 
         foreach (var table in MaentlDbContext.PersonalTables)
             Assert.Equal(1L, await app.ScalarAsync<long>($"SELECT count(*) FROM pg_policies WHERE tablename = '{table}' AND policyname = 'owner_only' AND permissive = 'RESTRICTIVE' AND cmd = 'ALL'"));
@@ -396,6 +401,7 @@ public sealed class DatabaseRulesTests(TestApp app) : IClassFixture<TestApp>
     [InlineData("Suggestions", "\"Minutes\" = 0")]
     [InlineData("Suggestions", "\"Confidence\" = 'NaN'")]
     [InlineData("AttributionMemories", "\"KeyHash\" = 'the title itself'")]
+    [InlineData("ForgottenAppointments", "\"KeyHash\" = 'Tandarts'")]
     [InlineData("CapturePauses", "\"EndsAt\" = \"StartedAt\" - interval '1 minute'")]
     public async Task The_database_refuses_values_that_make_no_sense(string table, string set)
     {
@@ -409,6 +415,7 @@ public sealed class DatabaseRulesTests(TestApp app) : IClassFixture<TestApp>
             "Suggestions" => InsertSuggestion(id, alice),
             "AttributionMemories" => InsertMemory(id, alice),
             "CapturePauses" => InsertPause(id, alice),
+            "ForgottenAppointments" => InsertForgotten(id, alice),
             "MicrosoftConnections" => InsertConnection(id, alice),
             "MicrosoftDirectories" => InsertDirectory,
             "FeeUses" => InsertTime(id, alice, TimeEntryStatus.Draft) + $"""

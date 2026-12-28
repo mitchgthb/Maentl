@@ -27,15 +27,25 @@ namespace BL.Suggestions
         /// <summary>Suggestions shorter than this are left out.</summary>
         public const double MinMinutes = 1;
 
+        /// <summary>The most a meeting can score: below the inbox's "sure" (0.8), because a calendar holds planned time.</summary>
+        public const double PlannedCap = 0.7;
+
+        public const string PlannedReason = "planned time, please check";
+
+        /// <summary>What is left of an appointment with only yourself, between measured work, counts from this length.</summary>
+        public static readonly TimeSpan OwnAppointmentMin = TimeSpan.FromMinutes(5);
+
         public static List<PlannedSuggestion> Plan(IReadOnlyList<TimelineSegment> timeline, AttributionRules rules)
         {
-            var attributed = timeline.Select(s => (Segment: s, Attribution: rules.Attribute(s.Activity))).ToList();
+            var attributed = timeline
+                .Where(s => !Microsoft365.Meetings.IsOwn(s.Activity) || s.End - s.Start >= OwnAppointmentMin)
+                .Select(s => (Segment: s, Attribution: rules.Attribute(s.Activity))).ToList();
 
             // A quick look elsewhere (under 2 minutes, no client) between work for the same client stays with that client.
             for (var i = 1; i + 1 < attributed.Count; i++)
             {
                 var (segment, attribution) = attributed[i];
-                if (attribution.ClientId is not null || segment.End - segment.Start >= ShortInterruption) continue;
+                if (attribution.ClientId is not null || segment.End - segment.Start >= ShortInterruption || IsPlanned(segment)) continue;
                 var (before, after) = (attributed[i - 1].Attribution, attributed[i + 1].Attribution);
                 if (before.ClientId is { } client && after.ClientId == client
                     && attributed[i + 1].Segment.Start - attributed[i - 1].Segment.End <= MergeGap + ShortInterruption)
@@ -52,7 +62,9 @@ namespace BL.Suggestions
             {
                 var item = attributed[i];
                 var last = groups.Count > 0 ? groups[^1] : null;
-                if (last is not null && last[^1].Attribution.ClientId == item.Attribution.ClientId
+                // A meeting is a suggestion of its own: it is planned time, and often charged differently.
+                var apart = last is not null && (IsPlanned(item.Segment) || IsPlanned(last[^1].Segment)) && last[^1].Segment.Activity.Id != item.Segment.Activity.Id;
+                if (last is not null && !apart && last[^1].Attribution.ClientId == item.Attribution.ClientId
                     && (item.Attribution.ClientId is not null || kinds[i] == kinds[i - 1])
                     && item.Segment.Start - last[^1].Segment.End <= MergeGap)
                     last.Add(item);
@@ -74,7 +86,7 @@ namespace BL.Suggestions
                 if (clientId is null)
                 {
                     planned.Add(new PlannedSuggestion(start, end, Round(minutes), activityIds, null, null, 0,
-                        Limit("No client found. " + Describe(group.Select(g => g.Segment)))));
+                        Limit("No client found. " + Describe(group.Select(g => g.Segment)) + (IsPlanned(group[0].Segment) ? "; " + PlannedReason : ""))));
                     continue;
                 }
 
@@ -96,6 +108,12 @@ namespace BL.Suggestions
                     if (!reasons.Contains(guess[0])) reasons = [.. reasons.Take(2), guess[0]];
                 }
 
+                if (IsPlanned(group[0].Segment))
+                {
+                    confidence = Math.Min(confidence, PlannedCap);
+                    reasons.Add(PlannedReason);
+                }
+
                 var (dossier, certainty, dossierReason) = rules.PickDossier(clientId.Value, group.Select(g => g.Segment.Activity));
                 if (dossierReason is not null) reasons.Add(dossierReason);
 
@@ -113,6 +131,8 @@ namespace BL.Suggestions
 
         /// <summary>The most a stretch with a context guess in it can score: below the inbox's "sure" (0.8).</summary>
         public const double ContextCap = 0.7;
+
+        private static bool IsPlanned(TimelineSegment segment) => segment.Activity.Source == Enums.ActivitySource.Calendar;
 
         private const string ContextReason = "Business site between work for ";
 

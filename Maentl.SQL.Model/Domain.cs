@@ -311,6 +311,21 @@ namespace Maentl.SQL.Model
     }
 
     /// <summary>
+    /// An appointment someone deleted from what Midiora keeps: only a hash, so that reading their calendar
+    /// again does not bring it back. Kept as long as the activity itself would have been.
+    /// </summary>
+    public class ForgottenAppointment : TenantEntityBase<Guid>
+    {
+        public Guid UserId { get; set; }
+
+        [Required, MaxLength(64)]
+        public string KeyHash { get; set; } = string.Empty;
+
+        /// <summary>When it was, for the retention period.</summary>
+        public DateTime StartedAt { get; set; }
+    }
+
+    /// <summary>
     /// What a user taught the inbox by booking time: "work with this (hashed) title or address was
     /// for this client", with how often. Personal like activity, and only a SHA-256 hash of the title
     /// or address is kept, never the text, so it can outlive the raw activity it came from.

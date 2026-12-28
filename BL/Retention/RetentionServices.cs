@@ -205,6 +205,8 @@ namespace BL.Retention
 
                 await db.CapturePauses.Where(p => p.EndsAt != null && p.EndsAt < cutoff).ExecuteDeleteAsync();
 
+                await db.ForgottenAppointments.Where(f => f.StartedAt < cutoff).ExecuteDeleteAsync();
+
                 var memoryCutoff = now - MemoryLifetime;
                 var memories = await db.AttributionMemories.Where(m => m.LastSeenAt < memoryCutoff).ExecuteDeleteAsync();
 

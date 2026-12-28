@@ -73,6 +73,7 @@ namespace BL.Suggestions
             void Add(IEnumerable<ClientFacts> matches, double confidence, string reason) =>
                 evidence.AddRange(matches.Select(c => new Evidence(c.Id, confidence, reason)));
 
+            var planned = activity.Source == ActivitySource.Calendar;
             foreach (var signal in activity.Signals)
             {
                 var parts = signal.Split(':', 2);
@@ -83,8 +84,8 @@ namespace BL.Suggestions
                     case "client": Add(Find(_byNumber, value), ClientNumber, $"Client number {value} in the file or folder"); break;
                     case "kvk": Add(Find(_byKvk, value), Kvk, $"KvK number {value}"); break;
                     case "vat": Add(Find(_byVat, value), Vat, $"VAT number {value}"); break;
-                    case "email": Add(Find(_byContact, value), Contact, $"Contact {value}"); break;
-                    case "domain": Add(Find(_byDomain, value), Domain, $"Domain {value}"); break;
+                    case "email": Add(Find(_byContact, value), Contact, planned ? $"Meeting with {value}" : $"Contact {value}"); break;
+                    case "domain": Add(Find(_byDomain, value), Domain, planned ? $"Meeting with {value}" : $"Domain {value}"); break;
                     case "name": Add(Find(_byName, NormalizeName(value)), Name, $"Name \"{value}\" in the file or folder"); break;
                 }
             }
@@ -125,6 +126,25 @@ namespace BL.Suggestions
                     evidence.Add(new Evidence(clientId, confidence, $"You booked this to {ClientName(clientId)} before ({count}x)"));
 
             return Decide(evidence);
+        }
+
+        /// <summary>
+        /// The signals in a list of e-mail addresses: contacts and domains of the firm's clients. Any other
+        /// address says nothing about a client and is left out, so it is not stored.
+        /// </summary>
+        public IEnumerable<string> SignalsOf(IEnumerable<string> addresses)
+        {
+            var signals = new SortedSet<string>(StringComparer.Ordinal);
+            foreach (var address in addresses.Select(a => a.Trim().ToLowerInvariant()))
+            {
+                if (address.Length is 0 or > 120) continue;
+                if (_byContact.ContainsKey(address)) signals.Add("email:" + address);
+                var host = address[(address.LastIndexOf('@') + 1)..];
+                foreach (var domain in _byDomain.Keys)
+                    if (domain.Length <= 120 && (host.Equals(domain, StringComparison.OrdinalIgnoreCase) || host.EndsWith("." + domain, StringComparison.OrdinalIgnoreCase)))
+                        signals.Add("domain:" + domain.ToLowerInvariant());
+            }
+            return signals;
         }
 
         /// <summary>

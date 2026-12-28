@@ -248,4 +248,58 @@ public sealed class SuggestionEngineTests
     }
 
     private static (Guid?, double) Pick(Attribution a) => (a.ClientId, a.Confidence);
+
+    [Fact]
+    public void A_meeting_stays_apart_from_other_work_for_the_same_client()
+    {
+        var before = Act(ActivitySource.Desktop, 0, 30, signals: "client:1042");
+        var meeting = Act(ActivitySource.Calendar, 30, 60, "Overleg", app: BL.Microsoft365.Meetings.Meeting, signals: "email:piet@jansen.nl");
+        var next = Act(ActivitySource.Calendar, 60, 90, "Vervolg", app: BL.Microsoft365.Meetings.Meeting, signals: "email:piet@jansen.nl");
+        var after = Act(ActivitySource.Desktop, 90, 120, signals: "client:1042");
+
+        var planned = SuggestionPlanner.Plan(Timeline.Build([before, meeting, next, after], T0, T0.AddHours(3)), Rules());
+        Assert.Equal([30, 30, 30, 30], planned.Select(p => p.Minutes));
+        Assert.All(planned, p => Assert.Equal(Jansen.Id, p.ClientId));
+        Assert.Equal([false, true, true, false], planned.Select(p => p.Reason.Contains(SuggestionPlanner.PlannedReason)));
+        Assert.Equal([0.95, 0.7, 0.7, 0.95], planned.Select(p => p.Confidence));
+        Assert.Contains("Meeting with piet@jansen.nl", planned[1].Reason);
+    }
+
+    [Fact]
+    public void An_appointment_with_yourself_fills_real_gaps_only()
+    {
+        var own = Act(ActivitySource.Calendar, 0, 60, "1042", app: BL.Microsoft365.Meetings.Own);
+        var work = new[] { Act(ActivitySource.Desktop, 0, 20), Act(ActivitySource.Desktop, 23, 40) };
+        var planned = SuggestionPlanner.Plan(Timeline.Build([own, .. work], T0, T0.AddHours(1)), Rules());
+        Assert.Equal([(null, 37), ((Guid?)Jansen.Id, 20)], planned.Select(p => (p.ClientId, p.Minutes)));
+    }
+
+    [Fact]
+    public void Only_addresses_of_clients_become_signals()
+    {
+        Assert.Equal(["domain:demolen.nl", "domain:jansen.nl", "email:piet@jansen.nl"],
+            Rules().SignalsOf(["Piet@Jansen.nl", "x@mail.demolen.nl", "mama@example.com", "x@notjansen.nl", "/o=exchange/cn=x", ""]));
+    }
+
+    private sealed class TestClock : TimeProvider
+    {
+        public DateTimeOffset Now { get; set; } = T0;
+        public override DateTimeOffset GetUtcNow() => Now;
+    }
+
+    [Fact]
+    public void The_calendar_is_not_asked_again_within_half_a_minute()
+    {
+        var clock = new TestClock();
+        var reads = new BL.Microsoft365.CalendarReads(clock);
+        var account = new BL.Microsoft365.MicrosoftAccount365(Guid.NewGuid(), T0, false);
+        var day = new DateOnly(2026, 12, 2);
+        Assert.Null(reads.Recent(account, day));
+        reads.Remember(account, day, CalendarRead.Read);
+        Assert.Equal(CalendarRead.Read, reads.Recent(account, day));
+        Assert.Null(reads.Recent(account, day.AddDays(1)));
+        Assert.Null(reads.Recent(account with { ConnectedAt = T0.AddDays(1) }, day)); // connected again
+        clock.Now += TimeSpan.FromSeconds(31);
+        Assert.Null(reads.Recent(account, day));
+    }
 }

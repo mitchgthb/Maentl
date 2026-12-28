@@ -141,7 +141,7 @@ namespace Maentl.WebApi.Controllers
     [Route("api/suggestions")]
     [ApiController]
     [RequirePermission(Permission.OwnWork)]
-    public sealed class SuggestionsController(ISuggestionService suggestions) : ControllerBase
+    public sealed class SuggestionsController(ISuggestionService suggestions, BL.Microsoft365.ICalendarService calendar) : ControllerBase
     {
         /// <param name="day">A day in the firm's time (Europe/Amsterdam); all days when left out.</param>
         [HttpGet(Name = "listMySuggestions")]
@@ -151,11 +151,13 @@ namespace Maentl.WebApi.Controllers
             return Ok(await suggestions.ListMineAsync(day, status));
         }
 
+        /// <summary>Reads the user's own calendar for that day first, when they connected one.</summary>
         [HttpPost("build", Name = "buildMySuggestions")]
-        public async Task<ActionResult<SuggestionBuildResult>> Build([FromQuery] DateOnly day)
+        public async Task<ActionResult<SuggestionBuildResult>> Build([FromQuery] DateOnly day, CancellationToken ct)
         {
             BL.DateRange.Check(day, day); // also refuses a missing day
-            return Ok(await suggestions.BuildMineAsync(day));
+            var read = await calendar.ReadDayAsync(day, ct);
+            return Ok(await suggestions.BuildMineAsync(day) with { Calendar = read });
         }
 
         [HttpPost("{id:guid}/accept", Name = "acceptSuggestion")]

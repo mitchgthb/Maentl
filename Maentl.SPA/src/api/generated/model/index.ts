@@ -16,6 +16,7 @@ export * from './auditEventResponse';
 export * from './auditFilter';
 export * from './auditVerificationResponse';
 export * from './buildMySuggestionsParams';
+export * from './calendarRead';
 export * from './capturePauseRequest';
 export * from './capturePauseResponse';
 export * from './chargeBasis';

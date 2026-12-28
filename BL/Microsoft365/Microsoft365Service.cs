@@ -13,6 +13,9 @@ using Npgsql;
 
 namespace BL.Microsoft365
 {
+    /// <summary>The signed-in user's own connection, without its tokens. Connecting again gives another ConnectedAt.</summary>
+    public sealed record MicrosoftAccount365(Guid Id, DateTime ConnectedAt, bool ReconnectNeeded);
+
     public interface IMicrosoft365Service
     {
         Task<FirmMicrosoft365Response> GetFirmAsync();
@@ -33,6 +36,15 @@ namespace BL.Microsoft365
 
         /// <summary>Opts out: the stored connection is deleted.</summary>
         Task DisconnectAsync();
+
+        /// <summary>Null when this person has no connection. For use inside Midiora only.</summary>
+        Task<MicrosoftAccount365?> GetAccountAsync(CancellationToken ct = default);
+
+        /// <summary>
+        /// An access token for the signed-in user's own account; null when there is none (any more), and then the
+        /// connection is marked. For use inside Midiora only: it must never reach an answer or a log.
+        /// </summary>
+        Task<string?> AccessAsync(bool renew, CancellationToken ct = default);
     }
 
     /// <summary>
@@ -161,20 +173,33 @@ namespace BL.Microsoft365
         public async Task<MyMicrosoft365Response> CheckAsync(CancellationToken ct = default)
         {
             RequireConfigured();
-            var mine = await Mine.AsNoTracking().SingleOrDefaultAsync(ct) ?? throw DomainException.NotFound("Connection");
-            if (mine.ReconnectNeeded) return await GetMineAsync();
+            if (await GetAccountAsync(ct) is null) throw DomainException.NotFound("Connection");
+            await AccessAsync(renew: true, ct);
+            return await GetMineAsync();
+        }
 
-            var access = Unprotect(mine.Tokens) is { } tokens ? await microsoft.RefreshAsync(mine.DirectoryId, tokens, ct) : null;
+        public async Task<MicrosoftAccount365?> GetAccountAsync(CancellationToken ct = default) =>
+            microsoft.IsConfigured
+                ? await Mine.AsNoTracking().Select(c => new MicrosoftAccount365(c.Id, c.ConnectedAt, c.ReconnectNeeded)).SingleOrDefaultAsync(ct)
+                : null;
+
+        public async Task<string?> AccessAsync(bool renew, CancellationToken ct = default)
+        {
+            var mine = await Mine.AsNoTracking().SingleOrDefaultAsync(ct);
+            if (mine is null || mine.ReconnectNeeded) return null;
+
+            var tokens = Unprotect(mine.Tokens);
+            var access = tokens is null ? null : await microsoft.RefreshAsync(mine.DirectoryId, tokens, renew, ct);
             // Only the row that was read: one that was deleted or replaced meanwhile stays as it is.
             var same = Mine.Where(c => c.Id == mine.Id && c.Tokens == mine.Tokens);
             if (access is null)
                 await same.ExecuteUpdateAsync(set => set.SetProperty(c => c.ReconnectNeeded, true), ct);
-            else
+            else if (!access.Tokens.Cache.AsSpan().SequenceEqual(tokens!.Cache))
             {
                 var renewed = Protect(access.Tokens);
                 await same.ExecuteUpdateAsync(set => set.SetProperty(c => c.Tokens, renewed), ct);
             }
-            return await GetMineAsync();
+            return access?.AccessToken;
         }
 
         public async Task DisconnectAsync()

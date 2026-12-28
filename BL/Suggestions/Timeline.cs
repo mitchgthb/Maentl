@@ -12,18 +12,19 @@ namespace BL.Suggestions
     /// <summary>
     /// Merges the capture sources of one user into one timeline without overlaps. When sources
     /// overlap, the most specific one wins: a call or meeting over the screen, the browser
-    /// extension's page over the tray app's "Chrome is in front". Mail has no measured length
-    /// and is not on the timeline.
+    /// extension's page over the tray app's "Chrome is in front". An appointment with nobody else in
+    /// it is only a plan: anything measured wins from it. Mail has no measured length and is not on
+    /// the timeline.
     /// </summary>
     public static class Timeline
     {
-        public static int Priority(ActivitySource source) => source switch
+        public static int Priority(ActivityEvent activity) => activity.Source switch
         {
-            ActivitySource.Call => 5,
-            ActivitySource.Calendar => 4,
-            ActivitySource.Manual => 3,
-            ActivitySource.Browser => 2,
-            ActivitySource.Desktop => 1,
+            ActivitySource.Call => 6,
+            ActivitySource.Calendar => Microsoft365.Meetings.IsOwn(activity) ? 1 : 5,
+            ActivitySource.Manual => 4,
+            ActivitySource.Browser => 3,
+            ActivitySource.Desktop => 2,
             _ => 0, // Mail: not on the timeline
         };
 
@@ -31,7 +32,7 @@ namespace BL.Suggestions
         public static List<TimelineSegment> Build(IEnumerable<ActivityEvent> activities, DateTime from, DateTime to)
         {
             var events = activities
-                .Where(a => Priority(a.Source) > 0 && a.EndedAt is { } end && end > a.StartedAt && end > from && a.StartedAt < to)
+                .Where(a => Priority(a) > 0 && a.EndedAt is { } end && end > a.StartedAt && end > from && a.StartedAt < to)
                 .Select(a => (Activity: a, Start: Max(a.StartedAt, from), End: Min(a.EndedAt!.Value, to)))
                 .OrderBy(e => e.Start)
                 .ToList();
@@ -89,7 +90,7 @@ namespace BL.Suggestions
 
         private static bool Wins((ActivityEvent Activity, DateTime Start, DateTime End) e, (ActivityEvent Activity, DateTime Start, DateTime End) best)
         {
-            var (pe, pb) = (Priority(e.Activity.Source), Priority(best.Activity.Source));
+            var (pe, pb) = (Priority(e.Activity), Priority(best.Activity));
             if (pe != pb) return pe > pb;
             if (e.Activity.StartedAt != best.Activity.StartedAt) return e.Activity.StartedAt > best.Activity.StartedAt;
             return e.Activity.Id.CompareTo(best.Activity.Id) > 0;
