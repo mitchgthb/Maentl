@@ -10,6 +10,8 @@ import {
 import type { DeviceResponse } from "@/api/generated/model"
 import { DeviceTable } from "@/components/DeviceTable"
 import { ErrorText, PageHeader } from "@/components/ui/field"
+import { ShowMore } from "@/components/ui/show-more"
+import { useShowMore } from "@/lib/showMore"
 import { Input } from "@/components/ui/input"
 import { errorMessage } from "@/lib/forms"
 import { constrain, rules } from "@/lib/inputRules"
@@ -33,6 +35,7 @@ const FirmDevicesView: React.FC = () => {
   const devices = (firm.data?.data ?? []).filter(
     (d) => (showRevoked || !d.revokedAt) && `${d.userName ?? ""} ${d.name}`.toLowerCase().includes(query),
   )
+  const shown = useShowMore(devices, `${query} ${showRevoked}`)
   const confirmRevoke = (d: DeviceResponse) => {
     if (window.confirm(`Revoke "${d.name}" of ${d.userName ?? "this person"}? It stops sending activity at once and must be paired again.`))
       revoke.mutate({ id: d.id })
@@ -57,7 +60,10 @@ const FirmDevicesView: React.FC = () => {
       </div>
       <ErrorText>{revoke.error ? errorMessage(revoke.error) : firm.error ? errorMessage(firm.error) : null}</ErrorText>
       {firm.data && (
-        <DeviceTable devices={devices} showOwner onRevoke={confirmRevoke} busy={revoke.isPending} />
+        <>
+          <DeviceTable devices={shown.visible} showOwner onRevoke={confirmRevoke} busy={revoke.isPending} />
+          <ShowMore list={shown} />
+        </>
       )}
     </div>
   )

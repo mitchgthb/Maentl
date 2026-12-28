@@ -12,6 +12,8 @@ import {
 } from "@/api/generated/endpoints/suggestions/suggestions"
 import { MicrosoftRead, ChargeBasis, SuggestionStatus, type SuggestionResponse } from "@/api/generated/model"
 import { Button } from "@/components/ui/button"
+import { ShowMore } from "@/components/ui/show-more"
+import { useShowMore } from "@/lib/showMore"
 import { Card, CardContent } from "@/components/ui/card"
 import { Combobox } from "@/components/ui/combobox"
 import { Badge, ErrorText, PageHeader } from "@/components/ui/field"
@@ -229,6 +231,7 @@ const InboxView: React.FC = () => {
   const all = list.data?.data ?? []
   const open = all.filter((s) => s.status === SuggestionStatus.Open)
   const decided = all.filter((s) => s.status !== SuggestionStatus.Open)
+  const done = useShowMore(decided, day, 10)
   const sure = open.filter((s) => s.confidence >= HIGH && s.dossierId)
   const booked = decided.filter((s) => s.status === SuggestionStatus.Accepted).reduce((sum, s) => sum + s.minutes, 0)
 
@@ -312,7 +315,7 @@ const InboxView: React.FC = () => {
         <>
           <h2 className="mb-2 mt-8 text-lg font-semibold">Done</h2>
           <ul className="grid gap-1 text-sm">
-            {decided.map((s) => (
+            {done.visible.map((s) => (
               <li key={s.id} className="flex gap-3 text-muted-foreground">
                 <span className="font-mono">
                   {timeFormat.format(new Date(s.startedAt))}–{timeFormat.format(new Date(s.endedAt))}
@@ -325,6 +328,7 @@ const InboxView: React.FC = () => {
               </li>
             ))}
           </ul>
+          <ShowMore list={done} />
         </>
       )}
     </div>

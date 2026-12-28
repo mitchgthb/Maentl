@@ -464,6 +464,9 @@ listed with its permissions in `Maentl.SPA/src/lib/pages.ts`:
 A new setting or report is a new tab: one line in `pages.ts` and one route. Moved a page? Add its old address to `moved`.
 Tabs only decide what is shown; the API checks every permission itself.
 
+A list that can get long uses `useShowMore` with `<ShowMore>` under it: the first 25 rows, then a button. Anything that
+acts on "all" rows acts on the visible ones only, or names the total first.
+
 ## API contract and web client
 
 The API's OpenAPI document is generated at build time, and the web app's typed client is generated

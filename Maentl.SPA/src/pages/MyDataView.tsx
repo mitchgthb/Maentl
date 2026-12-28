@@ -12,6 +12,8 @@ import { useGetFirmSettings } from "@/api/generated/endpoints/firm-settings/firm
 import { useListMyTimeDecisions, usePauseMyCapture, useResumeMyCapture } from "@/api/generated/endpoints/my-data/my-data"
 import type { ActivityResponse, CapturePauseResponse, MyDataResponse } from "@/api/generated/model"
 import { Button } from "@/components/ui/button"
+import { ShowMore } from "@/components/ui/show-more"
+import { useShowMore } from "@/lib/showMore"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { ErrorText, PageHeader } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
@@ -77,7 +79,8 @@ const Captured: React.FC<{ data: MyDataResponse }> = ({ data }) => {
   const remove = useDeleteMyActivity(done)
   const removeAll = useDeleteMyActivities(done)
   const busy = remove.isPending || removeAll.isPending
-  const blocks = list.data?.data ?? []
+  const blocks = [...(list.data?.data ?? [])].reverse() // newest first
+  const shown = useShowMore(blocks, day)
   const error = list.error ?? remove.error ?? removeAll.error
 
   const confirmOne = (a: ActivityResponse) => {
@@ -127,7 +130,7 @@ const Captured: React.FC<{ data: MyDataResponse }> = ({ data }) => {
           </TableRow>
         </TableHeader>
         <TableBody>
-          {blocks.map((a) => (
+          {shown.visible.map((a) => (
             <TableRow key={a.id}>
               <TableCell className="whitespace-nowrap align-top tabular-nums">
                 {clock(a.startedAt)}
@@ -160,6 +163,7 @@ const Captured: React.FC<{ data: MyDataResponse }> = ({ data }) => {
           )}
         </TableBody>
       </Table>
+      <ShowMore list={shown} />
     </section>
   )
 }
@@ -173,6 +177,7 @@ const WhoSawMyTime: React.FC<{ data: MyDataResponse }> = ({ data }) => {
   })
   const decisions = useListMyTimeDecisions(period)
   const rows = decisions.data?.data ?? []
+  const shown = useShowMore(rows, "", 10)
   const names = (approves: boolean) => data.viewers.filter((v) => v.approves === approves).map((v) => v.name).join(", ")
 
   return (
@@ -206,7 +211,7 @@ const WhoSawMyTime: React.FC<{ data: MyDataResponse }> = ({ data }) => {
           </TableRow>
         </TableHeader>
         <TableBody>
-          {rows.map((d) => (
+          {shown.visible.map((d) => (
             <TableRow key={`${d.day} ${d.by} ${d.what}`}>
               <TableCell className="whitespace-nowrap">{formatDay(d.day)}</TableCell>
               <TableCell>{d.by}</TableCell>
@@ -225,6 +230,7 @@ const WhoSawMyTime: React.FC<{ data: MyDataResponse }> = ({ data }) => {
           )}
         </TableBody>
       </Table>
+      <ShowMore list={shown} />
       <p className="mt-2 text-sm text-muted-foreground">
         Midiora records decisions and exports, not who only looked. Per entry you find them in{" "}
         <Link className="underline" to="/time">

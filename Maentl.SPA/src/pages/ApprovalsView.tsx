@@ -10,6 +10,8 @@ import {
 } from "@/api/generated/endpoints/time-entries/time-entries"
 import { TimeEntryStatus } from "@/api/generated/model"
 import { Button } from "@/components/ui/button"
+import { ShowMore } from "@/components/ui/show-more"
+import { useShowMore } from "@/lib/showMore"
 import { Combobox } from "@/components/ui/combobox"
 import { ErrorText, Field, PageHeader, Textarea } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
@@ -57,8 +59,9 @@ const ApprovalsView: React.FC = () => {
 
   const names = new Map(users.data?.data.map((u) => [u.id, u.displayName]))
   const rows = (entries.data?.data ?? []).filter((e) => !onlyOpen || e.status === TimeEntryStatus.Confirmed)
-  const open = rows.filter((e) => e.canApprove)
-  // Only what is on the screen: a filter never leaves something selected out of sight.
+  const shown = useShowMore(rows, `${from} ${to} ${userId} ${onlyOpen}`)
+  // Only what is on the screen: neither a filter nor a long list leaves something selected out of sight.
+  const open = shown.visible.filter((e) => e.canApprove)
   const chosen = open.filter((e) => picked.has(e.id))
   const ids = chosen.map((e) => e.id)
   const tooMany = ids.length > maxAtOnce
@@ -161,7 +164,8 @@ const ApprovalsView: React.FC = () => {
             <TableHead className="w-10">
               <input
                 type="checkbox"
-                aria-label="Select everything you may approve"
+                aria-label="Select everything on the screen that you may approve"
+                title="Selects what is on the screen"
                 disabled={open.length === 0}
                 checked={open.length > 0 && chosen.length === open.length}
                 onChange={(e) => setPicked(e.target.checked ? new Set(open.map((o) => o.id)) : new Set())}
@@ -176,7 +180,7 @@ const ApprovalsView: React.FC = () => {
           </TableRow>
         </TableHeader>
         <TableBody>
-          {rows.map((e) => {
+          {shown.visible.map((e) => {
             const name = names.get(e.userId) ?? "—"
             return (
               <TableRow key={e.id}>
@@ -217,6 +221,7 @@ const ApprovalsView: React.FC = () => {
           )}
         </TableBody>
       </Table>
+      <ShowMore list={shown} serverMax={5000} />
     </div>
   )
 }

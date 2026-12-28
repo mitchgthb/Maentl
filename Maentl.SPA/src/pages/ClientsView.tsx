@@ -11,6 +11,8 @@ import {
 import { CreateClientBody } from "@/api/generated/zod/clients/clients.zod"
 import type { ClientRequest, ClientResponse } from "@/api/generated/model"
 import { Button } from "@/components/ui/button"
+import { ShowMore } from "@/components/ui/show-more"
+import { useShowMore } from "@/lib/showMore"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge, ErrorText, Field, PageHeader } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
@@ -123,6 +125,7 @@ const ClientsView: React.FC = () => {
 
   const clients = useListClients({ search: search.trim() || undefined, includeInactive })
   const rows = clients.data?.data ?? []
+  const shown = useShowMore(rows, `${search} ${includeInactive}`)
 
   return (
     <div>
@@ -175,7 +178,7 @@ const ClientsView: React.FC = () => {
           </TableRow>
         </TableHeader>
         <TableBody>
-          {rows.map((c) => (
+          {shown.visible.map((c) => (
             <TableRow key={c.id}>
               <TableCell className="font-mono">{c.clientNumber}</TableCell>
               <TableCell>
@@ -203,6 +206,7 @@ const ClientsView: React.FC = () => {
           )}
         </TableBody>
       </Table>
+      <ShowMore list={shown} serverMax={500} />
     </div>
   )
 }

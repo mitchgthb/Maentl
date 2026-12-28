@@ -14,6 +14,8 @@ import {
 import { CreateTimeEntryBody } from "@/api/generated/zod/time-entries/time-entries.zod"
 import { ChargeBasis, TimeEntryStatus, type TimeEntryRequest, type TimeEntryResponse } from "@/api/generated/model"
 import { Button } from "@/components/ui/button"
+import { ShowMore } from "@/components/ui/show-more"
+import { useShowMore } from "@/lib/showMore"
 import { Combobox } from "@/components/ui/combobox"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge, ErrorText, Field, PageHeader, Select } from "@/components/ui/field"
@@ -199,7 +201,9 @@ const TimeView: React.FC = () => {
   // Returned entries come first, also those from before the chosen period.
   const sentBack = returned.data?.data ?? []
   const own = entries.data?.data ?? []
-  const rows = [...sentBack, ...own.filter((e) => !sentBack.some((r) => r.id === e.id))]
+  // The rest newest first.
+  const rows = [...sentBack, ...own.filter((e) => !sentBack.some((r) => r.id === e.id)).reverse()]
+  const shown = useShowMore(rows, `${from} ${to}`)
 
   const total = own.reduce((sum, e) => sum + e.actualMinutes, 0)
   const charged = own.reduce((sum, e) => sum + (e.isBillable ? (e.chargedAmount ?? 0) : 0), 0)
@@ -263,7 +267,7 @@ const TimeView: React.FC = () => {
           </TableRow>
         </TableHeader>
         <TableBody>
-          {rows.map((e) => (
+          {shown.visible.map((e) => (
             <TableRow key={e.id}>
               <TableCell className="whitespace-nowrap">{e.workDate}</TableCell>
               <TableCell>
@@ -328,6 +332,7 @@ const TimeView: React.FC = () => {
           )}
         </TableBody>
       </Table>
+      <ShowMore list={shown} />
     </div>
   )
 }

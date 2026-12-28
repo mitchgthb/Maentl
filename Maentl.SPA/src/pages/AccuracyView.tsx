@@ -5,6 +5,8 @@ import { Download } from "lucide-react"
 import { getMyNotesTemplateUrl, useCompareMyNotes, useGetMyAccuracy } from "@/api/generated/endpoints/accuracy/accuracy"
 import type { ActivitySource, NotePart, NotesResult, SuggestionOutcome } from "@/api/generated/model"
 import { Button } from "@/components/ui/button"
+import { ShowMore } from "@/components/ui/show-more"
+import { useShowMore } from "@/lib/showMore"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge, ErrorText, Field, PageHeader } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
@@ -213,6 +215,7 @@ const AccuracyView: React.FC = () => {
   const rows = result?.rows ?? []
   const order = Object.keys(outcomes) as SuggestionOutcome[]
   const shown = rows.filter((r) => all || (r.outcome !== "Unchanged" && r.outcome !== "Open"))
+  const list = useShowMore(shown, `${from} ${to} ${all}`)
 
   return (
     <div className="space-y-6">
@@ -270,7 +273,7 @@ const AccuracyView: React.FC = () => {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {shown.map((r) => (
+                  {list.visible.map((r) => (
                     <TableRow key={r.suggestionId} className="align-top">
                       <When from={r.startedAt} to={r.endedAt} />
                       <TableCell className="min-w-40">
@@ -298,6 +301,7 @@ const AccuracyView: React.FC = () => {
                   )}
                 </TableBody>
               </Table>
+              <ShowMore list={list} />
             </>
           )}
         </CardContent>

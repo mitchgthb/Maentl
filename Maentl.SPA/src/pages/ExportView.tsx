@@ -4,6 +4,8 @@ import { useQueryClient } from "@tanstack/react-query"
 import { Download } from "lucide-react"
 import { useExportTimeEntries, useListTimeExports } from "@/api/generated/endpoints/time-entries/time-entries"
 import { Button } from "@/components/ui/button"
+import { ShowMore } from "@/components/ui/show-more"
+import { useShowMore } from "@/lib/showMore"
 import { ErrorText, Field, PageHeader } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
@@ -30,6 +32,7 @@ const ExportView: React.FC = () => {
     },
   })
   const rows = exports.data?.data ?? []
+  const shown = useShowMore(rows, "", 10)
 
   return (
     <div>
@@ -82,7 +85,7 @@ const ExportView: React.FC = () => {
           </TableRow>
         </TableHeader>
         <TableBody>
-          {rows.map((e) => (
+          {shown.visible.map((e) => (
             <TableRow key={e.id}>
               <TableCell className="whitespace-nowrap">{formatTime(e.at)}</TableCell>
               <TableCell>{e.by}</TableCell>
@@ -103,6 +106,7 @@ const ExportView: React.FC = () => {
           )}
         </TableBody>
       </Table>
+      <ShowMore list={shown} />
     </div>
   )
 }

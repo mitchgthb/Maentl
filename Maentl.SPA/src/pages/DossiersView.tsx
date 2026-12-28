@@ -12,6 +12,8 @@ import { useListServiceTypes } from "@/api/generated/endpoints/service-types/ser
 import { CreateDossierBody } from "@/api/generated/zod/dossiers/dossiers.zod"
 import { ChargeBasis, DossierStatus, type DossierRequest } from "@/api/generated/model"
 import { Button } from "@/components/ui/button"
+import { ShowMore } from "@/components/ui/show-more"
+import { useShowMore } from "@/lib/showMore"
 import { Combobox } from "@/components/ui/combobox"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { ErrorText, Field, PageHeader, Select, Textarea } from "@/components/ui/field"
@@ -168,6 +170,7 @@ const DossiersView: React.FC = () => {
     mutation: { onSuccess: () => queryClient.invalidateQueries({ queryKey: getListDossiersQueryKey() }) },
   })
   const rows = dossiers.data?.data ?? []
+  const shown = useShowMore(rows, `${clientId} ${taxYear} ${status}`)
 
   return (
     <div>
@@ -227,7 +230,7 @@ const DossiersView: React.FC = () => {
           </TableRow>
         </TableHeader>
         <TableBody>
-          {rows.map((d) => (
+          {shown.visible.map((d) => (
             <TableRow key={d.id}>
               <TableCell>
                 <span className="font-mono">{d.clientNumber}</span> {d.clientName}
@@ -262,6 +265,7 @@ const DossiersView: React.FC = () => {
           )}
         </TableBody>
       </Table>
+      <ShowMore list={shown} serverMax={1000} />
     </div>
   )
 }

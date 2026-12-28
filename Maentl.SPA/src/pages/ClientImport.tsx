@@ -6,8 +6,10 @@ import {
   getListClientsQueryKey,
   useImportClients,
 } from "@/api/generated/endpoints/clients/clients"
-import type { ClientImportResult } from "@/api/generated/model"
+import { ImportRowStatus, type ClientImportResult } from "@/api/generated/model"
 import { Button } from "@/components/ui/button"
+import { ShowMore } from "@/components/ui/show-more"
+import { useShowMore } from "@/lib/showMore"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge, ErrorText } from "@/components/ui/field"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
@@ -52,6 +54,12 @@ const ClientImport: React.FC<{ onClose: () => void }> = ({ onClose }) => {
 
   const shown = done ?? preview
   const canImport = preview !== null && preview.created + preview.updated > 0
+
+  // Problems first, so none hides under a long list. Another result starts at the top again.
+  const rows = useShowMore(
+    [...(shown?.rows ?? [])].sort((a, b) => Number(b.status === ImportRowStatus.Error) - Number(a.status === ImportRowStatus.Error)),
+    `${file?.name} ${done}`,
+  )
 
   return (
     <Card className="mb-6">
@@ -114,7 +122,7 @@ const ClientImport: React.FC<{ onClose: () => void }> = ({ onClose }) => {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {shown.rows.map((r) => (
+                {rows.visible.map((r) => (
                   <TableRow key={`${r.row}-${r.clientNumber}`}>
                     <TableCell>{r.row}</TableCell>
                     <TableCell className="font-mono">{r.clientNumber ?? "—"}</TableCell>
@@ -126,6 +134,7 @@ const ClientImport: React.FC<{ onClose: () => void }> = ({ onClose }) => {
                 ))}
               </TableBody>
             </Table>
+            <ShowMore list={rows} />
           </div>
         )}
       </CardContent>

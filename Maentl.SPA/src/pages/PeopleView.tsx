@@ -18,6 +18,8 @@ import {
 import { SaveUserBody } from "@/api/generated/zod/users/users.zod"
 import { UserRole, type InvitationResponse, type UserRequest, type UserResponse } from "@/api/generated/model"
 import { Button } from "@/components/ui/button"
+import { ShowMore } from "@/components/ui/show-more"
+import { useShowMore } from "@/lib/showMore"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { CopyButton } from "@/components/ui/copy-button"
 import { Badge, ErrorText, Field, PageHeader, Select } from "@/components/ui/field"
@@ -229,6 +231,7 @@ const PeopleView: React.FC = () => {
       (!role || p.roles.some((r) => r === role)) &&
       (!team || teamsOf(p.id).some((t) => t.id === team)),
   )
+  const listed = useShowMore(shown, `${query} ${role} ${team} ${showInactive}`)
 
   return (
     <div>
@@ -302,7 +305,7 @@ const PeopleView: React.FC = () => {
           </TableRow>
         </TableHeader>
         <TableBody>
-          {shown.map((p) => (
+          {listed.visible.map((p) => (
             <TableRow key={p.id}>
               <TableCell>
                 <div className="font-medium">
@@ -402,6 +405,7 @@ const PeopleView: React.FC = () => {
           )}
         </TableBody>
       </Table>
+      <ShowMore list={listed} />
     </div>
   )
 }
