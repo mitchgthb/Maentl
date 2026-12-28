@@ -8,6 +8,7 @@ import {
   useDeleteMyActivity,
   useListMyActivities,
 } from "@/api/generated/endpoints/activities/activities"
+import { useGetFirmSettings } from "@/api/generated/endpoints/firm-settings/firm-settings"
 import { useListMyTimeDecisions, usePauseMyCapture, useResumeMyCapture } from "@/api/generated/endpoints/my-data/my-data"
 import type { ActivityResponse, CapturePauseResponse, MyDataResponse } from "@/api/generated/model"
 import { Button } from "@/components/ui/button"
@@ -235,6 +236,22 @@ const WhoSawMyTime: React.FC<{ data: MyDataResponse }> = ({ data }) => {
   )
 }
 
+/** Whether the firm counts how suggestions ended, and what that says about this person: nothing. */
+const PilotReportNote: React.FC = () => {
+  const settings = useGetFirmSettings().data?.data
+  if (!settings) return null
+  return (
+    <section className="mt-8">
+      <h2 className="text-lg font-semibold">Pilot report</h2>
+      <p className="max-w-3xl text-sm text-muted-foreground">
+        {settings.pilotReportFrom
+          ? `Your firm switched it on on ${formatDay(settings.pilotReportFrom)}. Each week Midiora counts for the whole firm together how many suggestions were booked unchanged, corrected, rejected or left open, for how many minutes, and from which source. Partners see those totals. They hold no names, clients, titles or days, and a week in which fewer than five people decided on suggestions is not counted. Nobody can see from it what you did.`
+          : "Off. Your firm does not count how suggestions ended."}
+      </p>
+    </section>
+  )
+}
+
 const MyDataView: React.FC = () => {
   const { user } = useAuth()
   const works = can(user, "OwnWork")
@@ -251,6 +268,7 @@ const MyDataView: React.FC = () => {
           <Microsoft365Card />
           <Captured data={data} />
           <WhoSawMyTime data={data} />
+          <PilotReportNote />
         </>
       )}
       {data && !works && (

@@ -1,4 +1,5 @@
 using BL.Retention;
+using BL.Suggestions;
 using Maentl.SQL.Repository;
 using Maentl.SQL.Repository.Tenancy;
 using Microsoft.EntityFrameworkCore;
@@ -6,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Maentl.Infrastructure
 {
     /// <summary>
-    /// Once a day, deletes raw captured activity older than each firm's retention period
+    /// Once a day, counts the pilot report of firms that switched it on, and deletes raw captured activity older than each firm's retention period
     /// (Tenant.ActivityRetentionDays). Each firm runs in its own scope as that firm, so
     /// row-level security applies exactly as for a request. Logs counts only.
     /// Settings: Retention:FirstRunDelay (default 5 minutes after start), Retention:Interval (default 24 hours).
@@ -47,6 +48,19 @@ namespace Maentl.Infrastructure
             foreach (var firm in firms)
             {
                 cancellationToken.ThrowIfCancellationRequested();
+                // First the count, then the deleting it depends on. A failed count is tried again
+                // the next day and never holds up the deleting.
+                try
+                {
+                    using var scope = scopes.CreateScope();
+                    scope.ServiceProvider.GetRequiredService<ITenantOverride>().ActAs(firm, null, PilotReportService.Actor);
+                    await scope.ServiceProvider.GetRequiredService<IPilotReportService>().CountAsync(DateTime.UtcNow);
+                }
+                catch (Exception e) when (e is not OperationCanceledException)
+                {
+                    log.LogError(e, "Pilot report failed for firm {FirmId}", firm);
+                }
+
                 try
                 {
                     using var scope = scopes.CreateScope();

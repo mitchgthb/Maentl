@@ -176,6 +176,16 @@ namespace Maentl.WebApi.Controllers
         }
     }
 
+    /// <summary>How suggestions ended in the whole firm, per week. For partners, and only when the firm switched it on.</summary>
+    [Route("api/pilot-report")]
+    [ApiController]
+    [RequirePermission(Permission.FirmTime)]
+    public sealed class PilotReportController(IPilotReportService report) : ControllerBase
+    {
+        [HttpGet(Name = "getPilotReport")]
+        public async Task<ActionResult<PilotReportResponse>> Get() => Ok(await report.GetAsync());
+    }
+
     /// <summary>How accurate the suggestions were, for the signed-in user about their own work. Nobody else can ask for it.</summary>
     [Route("api/my-accuracy")]
     [ApiController]

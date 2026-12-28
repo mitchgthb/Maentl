@@ -1,4 +1,5 @@
 using System.Text.Json;
+using BL.Suggestions;
 using BL.Work;
 using DTO;
 using Enums;
@@ -51,7 +52,20 @@ namespace BL.Retention
                 firm.PartnerSelfApproval = selfApproval;
             }
 
+            if (request.PilotReport is { } report && report != firm.PilotReportFrom.HasValue)
+            {
+                DateOnly? start = report ? FirmClock.Today : null;
+                before[nameof(firm.PilotReportFrom)] = firm.PilotReportFrom?.ToString("yyyy-MM-dd") ?? "off";
+                after[nameof(firm.PilotReportFrom)] = start?.ToString("yyyy-MM-dd") ?? "off";
+                firm.PilotReportFrom = start;
+            }
+            if (firm.PilotReportFrom is not null && firm.ActivityRetentionDays < PilotReport.MinRetentionDays)
+                throw DomainException.Invalid($"The pilot report needs captured activity to be kept for at least {PilotReport.MinRetentionDays} days. Keep it longer, or switch the report off.");
+
             if (after.Count == 0) return ToResponse(firm);
+            // Off means gone, and on starts empty. In the same transaction as the setting.
+            if (after.ContainsKey(nameof(firm.PilotReportFrom)))
+                db.ReportWeeks.RemoveRange(await db.ReportWeeks.ToListAsync());
 
             // Tenant is not a tenant-owned row, so the automatic audit log does not see it: written here.
             db.AuditEvents.Add(new AuditEvent
@@ -101,7 +115,7 @@ namespace BL.Retention
         }
 
         private static FirmSettingsResponse ToResponse(Tenant firm) =>
-            new(firm.Name, firm.ActivityRetentionDays, RetentionLimits.MinDays, RetentionLimits.MaxDays, firm.BrowserDomains, firm.PartnerSelfApproval);
+            new(firm.Name, firm.ActivityRetentionDays, RetentionLimits.MinDays, RetentionLimits.MaxDays, firm.BrowserDomains, firm.PartnerSelfApproval, firm.PilotReportFrom);
     }
 
     public sealed record RetentionResult(DateTime Cutoff, int Activities, int Suggestions, int SuggestionsUnlinked, int Memories = 0);

@@ -20,6 +20,7 @@ import AuditView from "@/pages/AuditView"
 import InvitationView from "@/pages/InvitationView"
 import LoginView from "@/pages/LoginView"
 import MyDataView from "@/pages/MyDataView"
+import PilotReportView from "@/pages/PilotReportView"
 import SecurityView from "@/pages/SecurityView"
 import StepUpDialog from "@/components/StepUpDialog"
 import Microsoft365View, { Microsoft365ApprovedView } from "@/pages/Microsoft365View"
@@ -99,6 +100,7 @@ const AppRoutes: React.FC = () => (
       </Route>
       <Route element={<Needs permission="FirmTime" />}>
         <Route path="/firm-overview" element={<FirmOverviewView />} />
+        <Route path="/pilot-report" element={<PilotReportView />} />
       </Route>
       <Route element={<Needs permission="TimeExport" />}>
         <Route path="/export" element={<ExportView />} />

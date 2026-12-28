@@ -12,7 +12,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { ErrorText, PageHeader, Textarea } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import FirmMicrosoft365Card from "@/components/FirmMicrosoft365Card"
-import { errorMessage } from "@/lib/forms"
+import { errorMessage, formatDay } from "@/lib/forms"
 import { constrain, rules } from "@/lib/inputRules"
 
 const RetentionEditor: React.FC<{ settings: FirmSettingsResponse }> = ({ settings }) => {
@@ -120,6 +120,32 @@ const SelfApprovalEditor: React.FC<{ settings: FirmSettingsResponse }> = ({ sett
   )
 }
 
+/** Off by default. Everyone reads on My data whether it is on and what it counts. */
+const PilotReportEditor: React.FC<{ settings: FirmSettingsResponse }> = ({ settings }) => {
+  const queryClient = useQueryClient()
+  const update = useUpdateFirmSettings({
+    mutation: { onSuccess: () => queryClient.invalidateQueries({ queryKey: getGetFirmSettingsQueryKey() }) },
+  })
+  const on = settings.pilotReportFrom !== null
+  const change = (next: boolean) => {
+    const question = next
+      ? "Switch the pilot report on? Did you tell everyone who works with Midiora, and the works council if you have one?"
+      : "Switch the pilot report off? The weeks counted so far are deleted and cannot be brought back."
+    if (window.confirm(question)) update.mutate({ data: { pilotReport: next } })
+  }
+
+  return (
+    <div className="space-y-2">
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" checked={on} disabled={update.isPending} onChange={(e) => change(e.target.checked)} />
+        Count weekly totals for the firm&apos;s partners
+        {settings.pilotReportFrom && <span className="text-muted-foreground">(on since {formatDay(settings.pilotReportFrom)})</span>}
+      </label>
+      <ErrorText>{update.error ? errorMessage(update.error) : null}</ErrorText>
+    </div>
+  )
+}
+
 /** What the firm records and how long it is kept. Everyone can read it on their Devices page; only firm admins change it. */
 const FirmSettingsView: React.FC = () => {
   const settings = useGetFirmSettings()
@@ -156,6 +182,18 @@ const FirmSettingsView: React.FC = () => {
             </CardContent>
           </Card>
           <FirmMicrosoft365Card />
+          <Card>
+            <CardHeader>
+              <CardTitle>Pilot report</CardTitle>
+              <CardDescription>
+                Shows partners how often suggestions were right, for the whole firm together. No names, clients or titles, and
+                nothing about a week in which fewer than five people decided on suggestions. Counts from the day you switch it on.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <PilotReportEditor settings={data} />
+            </CardContent>
+          </Card>
           <Card>
             <CardHeader>
               <CardTitle>Approval in a firm with one partner</CardTitle>

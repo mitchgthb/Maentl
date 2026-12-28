@@ -142,6 +142,14 @@ namespace Maentl.SQL.Repository
                 ("Returned", "num_nonnulls(\"ReturnNote\", \"ReturnedByUserId\", \"ReturnedAt\") = CASE WHEN \"ReturnedAt\" IS NULL THEN 0 ELSE 3 END AND (\"Status\" <> 4 OR \"ReturnedAt\" IS NOT NULL)"),
                 ("Exported", "(\"Status\" = 3) = (\"ExportId\" IS NOT NULL)"));
 
+            const string counts = "\"Unchanged\", \"TimeChanged\", \"DossierMissing\", \"DossierChanged\", \"ClientMissing\", \"ClientChanged\", \"Split\", \"NotWork\", \"SuggestedMinutes\", \"BookedMinutes\", \"CorrectedMinutes\", \"NoClientMinutes\", \"Open\", \"Days\", \"DaysFinished\"";
+            Table<ReportWeek>(
+                ("Monday", $"{Date("Monday")} AND EXTRACT(ISODOW FROM \"Monday\") = 1"),
+                ("Source", Enum<Enums.ReportSource>("Source")),
+                ("Counts", $"LEAST({counts}) >= 0 AND \"DaysFinished\" <= \"Days\""),
+                // Numbers about a few people are numbers about a person.
+                ("People", $"\"People\" >= {PilotReportLimits.MinPeople} OR (\"People\" = 0 AND \"Source\" = 0 AND GREATEST({counts}) = 0)"));
+
             Table<FeeUse>(
                 ("Minutes", "\"Minutes\" BETWEEN 1 AND 1440"));
 

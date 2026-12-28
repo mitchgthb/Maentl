@@ -66,6 +66,19 @@ namespace Enums
         NotWork = 8,
     }
 
+    /// <summary>Rows of the pilot report: everything together, or one source of suggestions.</summary>
+    public enum ReportSource
+    {
+        Total = 0,
+        Desktop = 1,
+        Browser = 2,
+        Mail = 3,
+        Calendar = 4,
+
+        /// <summary>Other sources, and sources that too few people used to show them on their own.</summary>
+        Other = 5,
+    }
+
     /// <summary>draft → confirmed (actual minutes frozen) → approved → exported.</summary>
     public enum TimeEntryStatus
     {

@@ -45,6 +45,7 @@ namespace Maentl.SQL.Repository
         public DbSet<ForgottenAppointment> ForgottenAppointments => Set<ForgottenAppointment>();
         public DbSet<TimeEntry> TimeEntries => Set<TimeEntry>();
         public DbSet<FeeUse> FeeUses => Set<FeeUse>();
+        public DbSet<ReportWeek> ReportWeeks => Set<ReportWeek>();
         public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
         public DbSet<Device> Devices => Set<Device>();
         public DbSet<Team> Teams => Set<Team>();
@@ -63,7 +64,7 @@ namespace Maentl.SQL.Repository
         public static readonly string[] TenantTables =
         [
             "Clients", "ClientContacts", "ServiceTypes", "ServicePrices", "Dossiers",
-            "ActivityEvents", "Suggestions", "TimeEntries", "FeeUses", "AuditEvents", "Devices", "AttributionMemories", "CapturePauses",
+            "ActivityEvents", "Suggestions", "TimeEntries", "FeeUses", "ReportWeeks", "AuditEvents", "Devices", "AttributionMemories", "CapturePauses",
             "MicrosoftDirectories", "MicrosoftConnections", "ForgottenAppointments", "Teams", "TeamMembers",
         ];
 
@@ -273,6 +274,7 @@ namespace Maentl.SQL.Repository
                     .HasPrincipalKey(s => new { s.TenantId, s.Id })
                     .OnDelete(DeleteBehavior.Restrict);
             });
+            modelBuilder.Entity<ReportWeek>().HasKey(w => new { w.TenantId, w.Monday, w.Source });
             modelBuilder.Entity<Suggestion>().HasAlternateKey(s => new { s.TenantId, s.Id });
 
             modelBuilder.Entity<Device>(e =>

@@ -19,4 +19,6 @@ export interface FirmSettingsRequest {
   browserDomains?: string[] | null;
   /** @nullable */
   partnerSelfApproval?: boolean | null;
+  /** @nullable */
+  pilotReport?: boolean | null;
 }

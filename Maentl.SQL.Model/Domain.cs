@@ -414,6 +414,49 @@ namespace Maentl.SQL.Model
         public bool HasFee { get; set; }
     }
 
+    public static class PilotReportLimits
+    {
+        /// <summary>The report never says anything about fewer people than this. The database refuses such a row too.</summary>
+        public const int MinPeople = 5;
+    }
+
+    /// <summary>
+    /// One counted week of the pilot report: how suggestions ended, for the whole firm or per source. It
+    /// says about nobody in particular: no user, client, title or day. People is 0, and so is everything
+    /// else, when too few people decided on suggestions that week. Written once by the nightly job and never changed.
+    /// </summary>
+    public class ReportWeek : ITenantOwned
+    {
+        public Guid TenantId { get; set; }
+
+        public DateOnly Monday { get; set; }
+
+        public ReportSource Source { get; set; }
+
+        /// <summary>Who decided on at least one of these suggestions.</summary>
+        public int People { get; set; }
+
+        public int Unchanged { get; set; }
+        public int TimeChanged { get; set; }
+        public int DossierMissing { get; set; }
+        public int DossierChanged { get; set; }
+        public int ClientMissing { get; set; }
+        public int ClientChanged { get; set; }
+        public int Split { get; set; }
+        public int NotWork { get; set; }
+
+        /// <summary>Of the suggestions decided on, before and after the user looked at them.</summary>
+        public int SuggestedMinutes { get; set; }
+        public int BookedMinutes { get; set; }
+        public int CorrectedMinutes { get; set; }
+        public int NoClientMinutes { get; set; }
+
+        /// <summary>Only in the total: suggestions nobody decided on, and days with suggestions, of everyone together.</summary>
+        public int Open { get; set; }
+        public int Days { get; set; }
+        public int DaysFinished { get; set; }
+    }
+
     /// <summary>
     /// Append-only change log: who changed what, when, before and after. The database
     /// refuses UPDATE and DELETE on this table for every role.

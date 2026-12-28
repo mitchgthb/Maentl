@@ -30,6 +30,9 @@ namespace Maentl.SQL.Model
         /// </summary>
         public bool PartnerSelfApproval { get; set; }
 
+        /// <summary>The pilot report counts whole weeks from this day on; null: off, and nothing is counted.</summary>
+        public DateOnly? PilotReportFrom { get; set; }
+
         /// <summary>
         /// Business sites the browser extension records with their page title and address (a site
         /// and its subdomains). Every other site is recorded only as "Other browsing", without address.

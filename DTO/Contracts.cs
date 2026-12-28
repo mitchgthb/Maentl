@@ -520,11 +520,29 @@ namespace DTO
         /// Omit to leave unchanged.
         /// </summary>
         public bool? PartnerSelfApproval { get; init; }
+
+        /// <summary>Count weekly totals of how suggestions ended, for the firm's partners. Switching it off deletes them. Omit to leave unchanged.</summary>
+        public bool? PilotReport { get; init; }
     }
 
     public sealed record FirmSettingsResponse(
         string FirmName, int ActivityRetentionDays, int MinRetentionDays, int MaxRetentionDays, IReadOnlyList<string> BrowserDomains,
-        bool PartnerSelfApproval);
+        bool PartnerSelfApproval, DateOnly? PilotReportFrom);
+
+    // ---------- Pilot report (totals of the firm, never about fewer than MinPeople people) ----------
+
+    /// <param name="People">Who decided on at least one of these suggestions.</param>
+    /// <param name="Open">Open, Days and DaysFinished are 0 per source; only the total has them.</param>
+    public sealed record PilotCounts(
+        ReportSource Source, int People, int Unchanged, int TimeChanged, int DossierMissing, int DossierChanged, int ClientMissing, int ClientChanged,
+        int Split, int NotWork, int SuggestedMinutes, int BookedMinutes, int CorrectedMinutes, int NoClientMinutes, int Open, int Days, int DaysFinished);
+
+    /// <param name="Total">Null: too few people decided on suggestions that week.</param>
+    public sealed record PilotWeek(DateOnly Monday, PilotCounts? Total, IReadOnlyList<PilotCounts> Sources);
+
+    /// <param name="From">Null: the firm has not switched the report on.</param>
+    /// <param name="Next">The day from which the next week is counted.</param>
+    public sealed record PilotReportResponse(DateOnly? From, DateOnly? Next, int MinPeople, IReadOnlyList<PilotWeek> Weeks);
 
     // ---------- Microsoft 365 ----------
 

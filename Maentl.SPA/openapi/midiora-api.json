@@ -2182,6 +2182,26 @@
         }
       }
     },
+    "/api/pilot-report": {
+      "get": {
+        "tags": [
+          "PilotReport"
+        ],
+        "operationId": "getPilotReport",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PilotReportResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/my-accuracy": {
       "get": {
         "tags": [
@@ -4194,6 +4214,12 @@
               "null",
               "boolean"
             ]
+          },
+          "pilotReport": {
+            "type": [
+              "null",
+              "boolean"
+            ]
           }
         }
       },
@@ -4204,7 +4230,8 @@
           "minRetentionDays",
           "maxRetentionDays",
           "browserDomains",
-          "partnerSelfApproval"
+          "partnerSelfApproval",
+          "pilotReportFrom"
         ],
         "type": "object",
         "properties": {
@@ -4231,6 +4258,13 @@
           },
           "partnerSelfApproval": {
             "type": "boolean"
+          },
+          "pilotReportFrom": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
           }
         }
       },
@@ -4716,6 +4750,172 @@
             "$ref": "#/components/schemas/JsonElement"
           }
         }
+      },
+      "PilotCounts": {
+        "required": [
+          "source",
+          "people",
+          "unchanged",
+          "timeChanged",
+          "dossierMissing",
+          "dossierChanged",
+          "clientMissing",
+          "clientChanged",
+          "split",
+          "notWork",
+          "suggestedMinutes",
+          "bookedMinutes",
+          "correctedMinutes",
+          "noClientMinutes",
+          "open",
+          "days",
+          "daysFinished"
+        ],
+        "type": "object",
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/ReportSource"
+          },
+          "people": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "unchanged": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "timeChanged": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "dossierMissing": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "dossierChanged": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "clientMissing": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "clientChanged": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "split": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "notWork": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "suggestedMinutes": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "bookedMinutes": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "correctedMinutes": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "noClientMinutes": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "open": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "days": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "daysFinished": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "PilotReportResponse": {
+        "required": [
+          "from",
+          "next",
+          "minPeople",
+          "weeks"
+        ],
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "next": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "minPeople": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "weeks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PilotWeek"
+            }
+          }
+        }
+      },
+      "PilotWeek": {
+        "required": [
+          "monday",
+          "total",
+          "sources"
+        ],
+        "type": "object",
+        "properties": {
+          "monday": {
+            "type": "string",
+            "format": "date"
+          },
+          "total": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PilotCounts"
+              }
+            ]
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PilotCounts"
+            }
+          }
+        }
+      },
+      "ReportSource": {
+        "enum": [
+          "Total",
+          "Desktop",
+          "Browser",
+          "Mail",
+          "Calendar",
+          "Other"
+        ]
       },
       "ReturnTimeRequest": {
         "required": [
@@ -5841,6 +6041,9 @@
     },
     {
       "name": "Suggestions"
+    },
+    {
+      "name": "PilotReport"
     },
     {
       "name": "Accuracy"

@@ -286,6 +286,16 @@ corrected when booking, and, with a file of their own notes (date, from, to, cli
 wrong client, to no client, or was missed. It compares the original suggestions, not the corrected ones. The
 notes are read in memory for that one request and never stored. Nobody else, partners included, can ask for it.
 
+**Pilot report** (`/pilot-report`, `PilotReport.cs`) shows partners how suggestions ended in the whole firm, per
+week and per source. Off until a firm admin switches it on (Firm settings); only whole weeks after that count, and
+switching it off deletes them. Rules that keep it anonymous, all tested:
+
+- Nothing about fewer than 5 people who decided on suggestions; the `ReportWeeks` table refuses such a row itself.
+- A source used by fewer than 5 people goes into "other", with another source if needed, so subtracting finds nobody.
+- The nightly job counts a week once, 10 days after its Monday, and never again: a changed number would show what one
+  person did in between. It works as each person in turn, like retention, and runs before it. Activity must be kept
+  for at least 14 days.
+
 The inbox is **live**: after a device sends activity, the API tells that user's open browser tabs which
 days changed (SignalR, `/hubs/work`, message `activityChanged` with only the days, never content), and
 the inbox rebuilds the day on screen after 5 quiet seconds. Messages go to a per-user group, never the
