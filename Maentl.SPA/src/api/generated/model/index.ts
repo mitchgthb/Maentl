@@ -68,6 +68,7 @@ export * from './microsoftRead';
 export * from './microsoftStatus';
 export * from './myDataResponse';
 export * from './myMicrosoft365Response';
+export * from './myTeam';
 export * from './noteDay';
 export * from './notePart';
 export * from './noteProblem';

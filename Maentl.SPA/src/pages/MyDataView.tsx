@@ -275,7 +275,7 @@ const MyDataView: React.FC = () => {
         <p className="max-w-2xl text-sm">
           You manage the firm and keep no time in Midiora, so nothing of your work is captured. Your changes to people, teams and
           settings are in the audit log, with your name. How you sign in is on the{" "}
-          <Link className="underline" to="/security">
+          <Link className="underline" to="/account/security">
             Security
           </Link>{" "}
           page. Employees&apos; captured activity is deleted after {data.retentionDays} days, and you cannot see it.

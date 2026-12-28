@@ -1,47 +1,16 @@
 import type React from "react"
 import { NavLink } from "react-router"
-import {
-  BookOpen, Briefcase, CalendarDays, ChartColumn, ChartNoAxesCombined, CheckCheck, Clock, Download, Fingerprint, Inbox, Laptop, MonitorSmartphone, ScrollText, Settings, ShieldCheck,
-  Target, UserCog, Users, UsersRound,
-} from "lucide-react"
+import { Briefcase, ChartColumn, CheckCheck, Clock, Inbox, Settings, Users } from "lucide-react"
 import { useGetTimeTodo } from "@/api/generated/endpoints/time-entries/time-entries"
 import { useAuth } from "@/context/AuthContext"
-import { can, type Permission } from "@/lib/roles"
+import { firmSettings, reports, tabsFor } from "@/lib/pages"
+import { can } from "@/lib/roles"
 
 interface NavItem {
   path: string
   label: string
   icon: typeof Inbox
-  needs?: Permission
 }
-
-const workItems: NavItem[] = [
-  { path: "/inbox", label: "Inbox", icon: Inbox, needs: "OwnWork" },
-  { path: "/time", label: "My time", icon: Clock, needs: "OwnWork" },
-  { path: "/my-accuracy", label: "My accuracy", icon: Target, needs: "OwnWork" },
-  { path: "/dossiers", label: "Dossiers", icon: Briefcase },
-  { path: "/clients", label: "Clients", icon: Users },
-  { path: "/services", label: "Services", icon: BookOpen },
-  { path: "/devices", label: "My devices", icon: Laptop, needs: "OwnWork" },
-  { path: "/my-data", label: "My data", icon: Fingerprint },
-  { path: "/security", label: "Security", icon: ShieldCheck },
-]
-
-const teamItems: NavItem[] = [
-  { path: "/firm-overview", label: "Firm overview", icon: ChartColumn, needs: "FirmTime" },
-  { path: "/team-week", label: "Team week", icon: CalendarDays, needs: "TimeView" },
-  { path: "/approvals", label: "Approvals", icon: CheckCheck, needs: "TimeApprove" },
-  { path: "/pilot-report", label: "Pilot report", icon: ChartNoAxesCombined, needs: "FirmTime" },
-  { path: "/export", label: "Export", icon: Download, needs: "TimeExport" },
-]
-
-const adminItems: NavItem[] = [
-  { path: "/people", label: "People", icon: UserCog, needs: "UsersManage" },
-  { path: "/teams", label: "Teams", icon: UsersRound, needs: "UsersManage" },
-  { path: "/firm-devices", label: "Firm devices", icon: MonitorSmartphone, needs: "DevicesManage" },
-  { path: "/firm-settings", label: "Firm settings", icon: Settings, needs: "SettingsManage" },
-  { path: "/audit", label: "Audit log", icon: ScrollText, needs: "AuditView" },
-]
 
 /** How many things wait on a page, by its path. */
 type Counts = Record<string, { count: number; what: string }>
@@ -67,33 +36,41 @@ const Links: React.FC<{ items: NavItem[]; counts?: Counts }> = ({ items, counts 
     </NavLink>
   ))
 
-const Heading: React.FC<{ children: string }> = ({ children }) => (
-  <h2 className="mt-4 px-4 py-1 text-xs font-semibold uppercase tracking-wide text-gray-500">{children}</h2>
-)
-
+/** Daily work only. Settings and reports are sections with tabs (lib/pages.ts); one's own account is behind the name at the top. */
 const Sidebar: React.FC = () => {
   const { user } = useAuth()
-  const mine = (items: NavItem[]) => items.filter((item) => !item.needs || can(user, item.needs))
-  const team = mine(teamItems)
-  const admin = mine(adminItems)
-  const todo = useGetTimeTodo({ query: { enabled: can(user, "OwnWork"), refetchInterval: 5 * 60_000 } }).data?.data
+  const works = can(user, "OwnWork")
+  const has = (section: typeof reports) => tabsFor(section, (permission) => can(user, permission)).length > 0
+  const todo = useGetTimeTodo({ query: { enabled: works, refetchInterval: 5 * 60_000 } }).data?.data
+
+  const daily: NavItem[] = [
+    ...(works
+      ? [
+          { path: "/inbox", label: "Inbox", icon: Inbox },
+          { path: "/time", label: "My time", icon: Clock },
+          { path: "/clients", label: "Clients", icon: Users },
+          { path: "/dossiers", label: "Dossiers", icon: Briefcase },
+        ]
+      : []),
+    ...(can(user, "TimeApprove") ? [{ path: "/approvals", label: "Approvals", icon: CheckCheck }] : []),
+    ...(has(reports) ? [{ path: reports.path, label: reports.title, icon: ChartColumn }] : []),
+  ]
 
   return (
-    <aside className="flex min-h-screen w-64 flex-col border-r border-gray-200 bg-white p-4 shadow-sm">
+    <aside className="sticky top-0 flex h-screen w-64 shrink-0 flex-col overflow-y-auto border-r border-gray-200 bg-white p-4 shadow-sm">
       <div className="mb-8 text-2xl font-bold">Midiora</div>
-      <nav className="flex flex-col gap-1">
-        <Links items={mine(workItems)} counts={{ "/time": { count: todo?.returned ?? 0, what: "returned" } }} />
-        {team.length > 0 && (
-          <>
-            <Heading>{can(user, "FirmTime") ? "Firm" : "Team"}</Heading>
-            <Links items={team} counts={{ "/approvals": { count: todo?.waiting ?? 0, what: "waiting for approval" } }} />
-          </>
-        )}
-        {admin.length > 0 && (
-          <>
-            <Heading>Firm admin</Heading>
-            <Links items={admin} />
-          </>
+      <nav aria-label="Main" className="flex flex-1 flex-col gap-1">
+        <Links
+          items={daily}
+          counts={{
+            "/time": { count: todo?.returned ?? 0, what: "returned" },
+            "/approvals": { count: todo?.waiting ?? 0, what: "waiting for approval" },
+          }}
+        />
+        {has(firmSettings) && (
+          <div className="mt-auto border-t pt-3">
+            <Links items={[{ path: firmSettings.path, label: firmSettings.title, icon: Settings }]} />
+          </div>
         )}
       </nav>
     </aside>

@@ -11,7 +11,7 @@ import { readAnswer } from "@/lib/microsoft365"
 const Microsoft365View: React.FC = () => {
   const navigate = useNavigate()
   const [answer] = useState(() => readAnswer(window.location.hash))
-  const complete = useCompleteMyMicrosoft365({ mutation: { onSuccess: () => navigate("/my-data", { replace: true }) } })
+  const complete = useCompleteMyMicrosoft365({ mutation: { onSuccess: () => navigate("/account/data", { replace: true }) } })
   const { mutate } = complete
   const sent = useRef(false)
 
@@ -38,7 +38,7 @@ const Microsoft365View: React.FC = () => {
       {problem ? (
         <>
           <ErrorText>{problem}</ErrorText>
-          <Link className="mt-4 inline-block text-sm underline" to="/my-data">
+          <Link className="mt-4 inline-block text-sm underline" to="/account/data">
             Back to My data
           </Link>
         </>

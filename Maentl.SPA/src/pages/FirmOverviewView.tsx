@@ -90,7 +90,7 @@ const FirmOverviewView: React.FC = () => {
           </Table>
           <p className="mt-4 text-sm text-muted-foreground">
             Someone in two teams counts in both rows, and once in the figures above. See{" "}
-            <Link className="underline" to="/team-week">
+            <Link className="underline" to="/reports/team-week">
               Team week
             </Link>{" "}
             for the hours per person.

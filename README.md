@@ -208,7 +208,7 @@ Rules on what a device may send:
 ### Retention of raw activity
 
 Raw captured activity is deleted automatically once it is older than the firm's retention period:
-60 days by default, 7 to 365 days, set by a firm admin on the **Firm settings** page
+60 days by default, 7 to 365 days, set by a firm admin under **Firm settings → General**
 (`PUT /api/firm/settings`; everyone can read it with `GET`). The database refuses values outside
 that range.
 
@@ -225,13 +225,13 @@ that range.
 ### A firm with one partner
 
 A partner's time is approved by another partner. With only one active partner nobody can, so a firm admin
-can turn on **Firm settings → The only partner may approve their own time** (off by default, needs a fresh
+can turn on **Firm settings → General → The only partner may approve their own time** (off by default, needs a fresh
 second factor). It works only while that partner is the only active one, in `TimeScope.cs` and in the
 database alike. Each use is in the audit log as "Partner approved their own time".
 
 ### My data and privacy
 
-The **My data** page (everyone; `/api/my-data`) is always about the signed-in user, never about someone else:
+The **My data and privacy** page (My account, and a link in the inbox; everyone; `/api/my-data`) is always about the signed-in user, never about someone else:
 
 - **Pause** for 15 minutes, an hour or until resumed, on all devices at once (`CapturePauses`). The tray
   app and the extension ask once a minute and stop. The server also cuts away whatever falls inside a
@@ -286,8 +286,8 @@ corrected when booking, and, with a file of their own notes (date, from, to, cli
 wrong client, to no client, or was missed. It compares the original suggestions, not the corrected ones. The
 notes are read in memory for that one request and never stored. Nobody else, partners included, can ask for it.
 
-**Pilot report** (`/pilot-report`, `PilotReport.cs`) shows partners how suggestions ended in the whole firm, per
-week and per source. Off until a firm admin switches it on (Firm settings); only whole weeks after that count, and
+**Pilot report** (`/reports/pilot`, `PilotReport.cs`) shows partners how suggestions ended in the whole firm, per
+week and per source. Off until a firm admin switches it on (Firm settings → General); only whole weeks after that count, and
 switching it off deletes them. Rules that keep it anonymous, all tested:
 
 - Nothing about fewer than 5 people who decided on suggestions; the `ReportWeeks` table refuses such a row itself.
@@ -309,7 +309,7 @@ A firm's own Microsoft 365 can be connected for calendar and sent mail details (
 `Maentl/Auth/MicrosoftIdentity.cs`, with Microsoft's library MSAL). `Maentl/Auth/MicrosoftGraph.cs` holds the only two
 requests to Microsoft Graph, `BL/Microsoft365/MicrosoftDay.cs` decides what is stored of the answer.
 
-1. A **firm admin** switches it on under Firm settings, for one directory (tenant) id: the firm's own (step-up).
+1. A **firm admin** switches it on under Firm settings → Microsoft 365, for one directory (tenant) id: the firm's own (step-up).
 2. The **firm's IT** opens the approval link once. Microsoft's default no longer lets people approve calendar or mail
    access themselves. Approving gives Midiora no token.
 3. **Each person** connects their own account on My data and privacy, or doesn't. A stolen token opens one person's data.
@@ -438,7 +438,7 @@ Click the Midiora icon, type the address (`http://localhost:8080` locally) and a
 host access.
 
 What it records, only while a browser window has focus and the user is active (2 minutes idle stops it):
-- on the firm's **business sites** (Firm settings page, set by a firm admin; each covers its subdomains):
+- on the firm's **business sites** (Firm settings → General, set by a firm admin; each covers its subdomains):
   page title and address without query string or fragment, plus identifiers in the title (labelled
   KvK, VAT, e-mail addresses and domains);
 - on every other site: only "Other browsing", without title or address;
@@ -451,6 +451,18 @@ yet sent can be removed there. Unpairing, or the firm revoking the browser, dele
 
 Publishing (Phase 2): Chrome Web Store, Edge Add-ons and Firefox Add-ons (set the Gecko ID in
 `scripts/build.mjs` first). Firm IT can force-install it through browser policy.
+
+## Where a page goes in the web app
+
+The sidebar holds daily work only: inbox, my time, clients, dossiers, approvals. Everything else is a tab in a section,
+listed with its permissions in `Maentl.SPA/src/lib/pages.ts`:
+
+- **My account** (`/account`, the name at the top right): profile, security, devices, my data, accuracy.
+- **Reports** (`/reports`): firm overview, team week, pilot report, export.
+- **Firm settings** (`/settings`, bottom of the sidebar): general, people, teams, devices, services, Microsoft 365, audit log.
+
+A new setting or report is a new tab: one line in `pages.ts` and one route. Moved a page? Add its old address to `moved`.
+Tabs only decide what is shown; the API checks every permission itself.
 
 ## API contract and web client
 

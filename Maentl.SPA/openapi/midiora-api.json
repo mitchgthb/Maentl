@@ -4421,7 +4421,8 @@
           "pause",
           "activities",
           "oldest",
-          "viewers"
+          "viewers",
+          "teams"
         ],
         "type": "object",
         "properties": {
@@ -4447,6 +4448,12 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/TimeViewer"
+            }
+          },
+          "teams": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MyTeam"
             }
           }
         }
@@ -4474,6 +4481,21 @@
               "string"
             ],
             "format": "date-time"
+          }
+        }
+      },
+      "MyTeam": {
+        "required": [
+          "name",
+          "leads"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "leads": {
+            "type": "boolean"
           }
         }
       },

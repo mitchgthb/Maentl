@@ -18,6 +18,10 @@ export const GetMyDataResponse = zod.object({
   "viewers": zod.array(zod.object({
   "name": zod.string(),
   "approves": zod.boolean()
+})),
+  "teams": zod.array(zod.object({
+  "name": zod.string(),
+  "leads": zod.boolean()
 }))
 })
 

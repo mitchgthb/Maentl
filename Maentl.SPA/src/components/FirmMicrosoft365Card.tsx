@@ -35,7 +35,7 @@ const FirmMicrosoft365Card: React.FC = () => {
   }
 
   return (
-    <Card>
+    <Card className="max-w-3xl">
       <CardHeader>
         <CardTitle>Microsoft 365</CardTitle>
         <CardDescription>

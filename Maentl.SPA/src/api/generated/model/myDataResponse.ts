@@ -5,6 +5,7 @@
  * OpenAPI spec version: v1
  */
 import type { CapturePauseResponse } from './capturePauseResponse';
+import type { MyTeam } from './myTeam';
 import type { TimeViewer } from './timeViewer';
 
 export interface MyDataResponse {
@@ -14,4 +15,5 @@ export interface MyDataResponse {
   /** @nullable */
   oldest: string | null;
   viewers: TimeViewer[];
+  teams: MyTeam[];
 }

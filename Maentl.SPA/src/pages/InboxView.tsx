@@ -240,6 +240,9 @@ const InboxView: React.FC = () => {
   return (
     <div>
       <PageHeader title="Inbox" description="Your captured work as suggested time. Nothing is booked until you confirm it.">
+        <Link to="/account/data" className="self-center text-sm text-muted-foreground underline">
+          My data and privacy
+        </Link>
         {live && (
           <span className="flex items-center gap-1 self-center text-xs text-muted-foreground" title="New activity appears here by itself">
             <span className="h-2 w-2 rounded-full bg-green-500" /> live
@@ -281,7 +284,7 @@ const InboxView: React.FC = () => {
       {read?.calendar === MicrosoftRead.ReconnectNeeded && (
         <p className="mb-3 text-sm text-amber-700">
           Your meetings and sent mail are missing: Microsoft 365 needs you to{" "}
-          <Link to="/my-data" className="underline">
+          <Link to="/account/data" className="underline">
             connect again
           </Link>
           .
@@ -293,7 +296,15 @@ const InboxView: React.FC = () => {
       ))}
       {!list.isPending && !build.isPending && open.length === 0 && (
         <p className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground">
-          Nothing to review for this day. Suggestions come from the desktop app, the browser extension (see My devices) and your calendar and sent mail (see My data).
+          Nothing to review for this day. Suggestions come from the desktop app, the browser extension (see{" "}
+          <Link to="/account/devices" className="underline">
+            My devices
+          </Link>
+          ) and your calendar and sent mail (see{" "}
+          <Link to="/account/data" className="underline">
+            My data
+          </Link>
+          ).
         </p>
       )}
 

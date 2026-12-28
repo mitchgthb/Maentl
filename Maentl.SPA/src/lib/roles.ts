@@ -20,7 +20,7 @@ export const can = (user: SessionUser | null, permission: Permission): boolean =
   user?.permissions.includes(permission) ?? false
 
 /** The first page this person can use: the inbox, or People for someone who only configures. */
-export const homePath = (user: SessionUser | null): string => (can(user, "OwnWork") ? "/inbox" : can(user, "UsersManage") ? "/people" : "/security")
+export const homePath = (user: SessionUser | null): string => (can(user, "OwnWork") ? "/inbox" : can(user, "UsersManage") ? "/settings/people" : "/account/profile")
 
 /** The roles as people know them, and what each one adds. The names in the API are older. */
 export const roleInfo: { role: UserRole; label: string; adds: string }[] = [

@@ -491,11 +491,15 @@ namespace DTO
     /// <param name="Approves">Approves this user's time; the others only see it.</param>
     public sealed record TimeViewer(string Name, bool Approves);
 
+    /// <param name="Leads">Leads this team; otherwise a member.</param>
+    public sealed record MyTeam(string Name, bool Leads);
+
     /// <param name="RetentionDays">After this many days captured activity is deleted.</param>
     /// <param name="Activities">How many captured blocks are kept now, and when the oldest started.</param>
     /// <param name="Viewers">Who can see this user's confirmed time. Captured activity: nobody.</param>
     public sealed record MyDataResponse(
-        int RetentionDays, CapturePauseResponse Pause, int Activities, DateTime? Oldest, IReadOnlyList<TimeViewer> Viewers);
+        int RetentionDays, CapturePauseResponse Pause, int Activities, DateTime? Oldest, IReadOnlyList<TimeViewer> Viewers,
+        IReadOnlyList<MyTeam> Teams);
 
     /// <param name="What">Approved, Returned or Exported.</param>
     public sealed record TimeDecisionResponse(DateOnly Day, string By, TimeEntryStatus What, int Entries);

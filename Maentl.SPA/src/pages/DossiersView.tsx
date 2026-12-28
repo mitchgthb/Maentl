@@ -17,6 +17,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { ErrorText, Field, PageHeader, Select, Textarea } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { Link } from "react-router"
 import { useAuth } from "@/context/AuthContext"
 import { blankToNull, errorMessage, payloadResolver } from "@/lib/forms"
 import { chargeBases } from "@/lib/chargeBasis"
@@ -171,6 +172,11 @@ const DossiersView: React.FC = () => {
   return (
     <div>
       <PageHeader title="Dossiers" description="One dossier per client, service and tax year.">
+        {!can(user, "ServicesEdit") && (
+          <Link to="/services" className="self-center text-sm text-muted-foreground underline">
+            Services and rates
+          </Link>
+        )}
         {canEdit && (
           <Button onClick={() => setCreating(true)}>
             <Plus /> New dossier

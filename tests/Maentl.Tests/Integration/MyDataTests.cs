@@ -17,7 +17,8 @@ public sealed class MyDataTests(TestApp app) : IClassFixture<TestApp>
     private sealed record Pause(bool Paused, DateTime? Until);
     private sealed record Block(Guid Id, DateTime StartedAt, DateTime? EndedAt, string? Title, string? Device);
     private sealed record Viewer(string Name, bool Approves);
-    private sealed record MyData(int RetentionDays, Pause Pause, int Activities, DateTime? Oldest, Viewer[] Viewers);
+    private sealed record MyData(int RetentionDays, Pause Pause, int Activities, DateTime? Oldest, Viewer[] Viewers, Team[] Teams);
+    private sealed record Team(string Name, bool Leads);
     private sealed record Decision(DateOnly Day, string By, string What, int Entries);
     private sealed record Suggested(Guid Id, string Status, string Reason, int Minutes);
 
@@ -183,9 +184,10 @@ public sealed class MyDataTests(TestApp app) : IClassFixture<TestApp>
         var (_, _, strangerName) = await PersonAsync("otherlead", UserRole.Manager);
         var (partner, _, partnerName) = await PersonAsync("partner", UserRole.Partner);
         var admin = await app.SignInAsync(TestApp.AdamA);
+        var team = "Team " + Guid.NewGuid().ToString("N")[..8];
         (await admin.PostAsJsonAsync("/api/teams", new
         {
-            name = "Team " + Guid.NewGuid().ToString("N")[..8],
+            name = team,
             members = new object[] { new { userId = leadId, isLead = true }, new { userId = myId, isLead = false } },
         }, Ct)).EnsureSuccessStatusCode();
 
@@ -195,6 +197,10 @@ public sealed class MyDataTests(TestApp app) : IClassFixture<TestApp>
         Assert.Contains(new Viewer(partnerName, false), data.Viewers);
         Assert.DoesNotContain(data.Viewers, v => v.Name == strangerName || v.Name.StartsWith("me-"));
         Assert.Empty((await admin.GetFromJsonAsync<MyData>("/api/my-data", Ct))!.Viewers);
+        // Only one's own teams, and one's own part in them.
+        Assert.Equal([new Team(team, false)], data.Teams);
+        Assert.Equal([new Team(team, true)], (await lead.GetFromJsonAsync<MyData>("/api/my-data", Ct))!.Teams);
+        Assert.Empty((await partner.GetFromJsonAsync<MyData>("/api/my-data", Ct))!.Teams);
 
         async Task<Guid> ConfirmedAsync(string workDate)
         {

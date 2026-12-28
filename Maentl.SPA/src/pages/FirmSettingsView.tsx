@@ -11,7 +11,6 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { ErrorText, PageHeader, Textarea } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import FirmMicrosoft365Card from "@/components/FirmMicrosoft365Card"
 import { errorMessage, formatDay } from "@/lib/forms"
 import { constrain, rules } from "@/lib/inputRules"
 
@@ -153,7 +152,7 @@ const FirmSettingsView: React.FC = () => {
 
   return (
     <div className="max-w-3xl space-y-6">
-      <PageHeader title="Firm settings" description={data?.firmName} />
+      <PageHeader title="General" description={data?.firmName} />
       <ErrorText>{settings.error ? errorMessage(settings.error) : null}</ErrorText>
       {data && (
         <>
@@ -181,7 +180,6 @@ const FirmSettingsView: React.FC = () => {
               <SitesEditor key={data.browserDomains.join(",")} settings={data} />
             </CardContent>
           </Card>
-          <FirmMicrosoft365Card />
           <Card>
             <CardHeader>
               <CardTitle>Pilot report</CardTitle>

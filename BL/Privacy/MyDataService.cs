@@ -28,8 +28,11 @@ namespace BL.Privacy
         {
             var me = CurrentUser.Id(tenant);
             var days = await db.Tenants.Where(t => t.Id == tenant.TenantId).Select(t => t.ActivityRetentionDays).SingleAsync();
+            var approves = await access.CanAsync(Permission.TimeApprove); // a lead without it leads nobody
+            var teams = await db.Teams.AsNoTracking().OrderBy(t => t.Name)
+                .SelectMany(t => t.Members.Where(m => m.UserId == me).Select(m => new MyTeam(t.Name, m.IsLead && approves))).ToListAsync();
             // Who only configures the firm has no activity, no time, and nobody looking at it.
-            if (!await access.CanAsync(Permission.OwnWork)) return new MyDataResponse(days, new CapturePauseResponse(false, null), 0, null, []);
+            if (!await access.CanAsync(Permission.OwnWork)) return new MyDataResponse(days, new CapturePauseResponse(false, null), 0, null, [], teams);
 
             var mine = db.ActivityEvents.Where(a => a.UserId == me);
             var viewers = await scopes.GetViewersAsync();
@@ -38,7 +41,7 @@ namespace BL.Privacy
                 .OrderBy(u => u.DisplayName).Select(u => new { u.Id, u.DisplayName }).ToListAsync();
             return new MyDataResponse(days, await pauses.GetAsync(),
                 await mine.CountAsync(), await mine.MinAsync(a => (DateTime?)a.StartedAt),
-                names.Select(n => new TimeViewer(n.DisplayName, viewers[n.Id])).ToList());
+                names.Select(n => new TimeViewer(n.DisplayName, viewers[n.Id])).ToList(), teams);
         }
 
         private sealed record Decision(DateTime At, Guid? By, TimeEntryStatus What, int Entries);

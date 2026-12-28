@@ -342,7 +342,7 @@ const ServiceTypesView: React.FC = () => {
 
   return (
     <div>
-      <PageHeader title="Services" description="The firm's services with standard time and price of today.">
+      <PageHeader title="Services and rates" description="The firm's services with standard time and price of today.">
         {canEdit && (
           <Button onClick={() => setEditing("new")}>
             <Plus /> New service
