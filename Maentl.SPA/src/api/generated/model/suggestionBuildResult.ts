@@ -4,12 +4,13 @@
  * Midiora API
  * OpenAPI spec version: v1
  */
-import type { CalendarRead } from './calendarRead';
+import type { MicrosoftRead } from './microsoftRead';
 
 export interface SuggestionBuildResult {
   day: string;
   created: number;
   kept: number;
   removed: number;
-  calendar?: CalendarRead;
+  calendar?: MicrosoftRead;
+  mail?: MicrosoftRead;
 }

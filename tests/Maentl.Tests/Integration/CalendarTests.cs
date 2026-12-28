@@ -33,7 +33,9 @@ public sealed class CalendarTests(TestApp app) : IClassFixture<TestApp>, IAsyncL
         if (!app.Available) return;
         (Microsoft.Error, Microsoft.Down, Microsoft.Meanwhile, Microsoft.Scope) = (null, false, null, FakeMicrosoft.DefaultScope);
         (Microsoft.GraphStatus, Microsoft.WhileReading) = (HttpStatusCode.OK, null);
+        Microsoft.MailStatus = HttpStatusCode.OK;
         Microsoft.Calendar.Clear();
+        Microsoft.Sent.Clear();
         foreach (var table in new[] { "MicrosoftDirectories", "TimeEntries", "Suggestions", "ActivityEvents", "ForgottenAppointments", "CapturePauses" })
             await app.ScalarAsync<long>($"WITH gone AS (DELETE FROM \"{table}\" RETURNING 1) SELECT count(*) FROM gone");
         var adam = await app.SignInAsync(TestApp.AdamA);

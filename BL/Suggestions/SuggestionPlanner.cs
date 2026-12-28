@@ -27,6 +27,9 @@ namespace BL.Suggestions
         /// <summary>Suggestions shorter than this are left out.</summary>
         public const double MinMinutes = 1;
 
+        /// <summary>A sent message is certain, so a short one counts sooner.</summary>
+        public const double MinMailMinutes = 0.5;
+
         /// <summary>The most a meeting can score: below the inbox's "sure" (0.8), because a calendar holds planned time.</summary>
         public const double PlannedCap = 0.7;
 
@@ -45,7 +48,7 @@ namespace BL.Suggestions
             for (var i = 1; i + 1 < attributed.Count; i++)
             {
                 var (segment, attribution) = attributed[i];
-                if (attribution.ClientId is not null || segment.End - segment.Start >= ShortInterruption || IsPlanned(segment)) continue;
+                if (attribution.ClientId is not null || segment.End - segment.Start >= ShortInterruption || IsApart(segment)) continue;
                 var (before, after) = (attributed[i - 1].Attribution, attributed[i + 1].Attribution);
                 if (before.ClientId is { } client && after.ClientId == client
                     && attributed[i + 1].Segment.Start - attributed[i - 1].Segment.End <= MergeGap + ShortInterruption)
@@ -58,12 +61,20 @@ namespace BL.Suggestions
             // sees it and can book it to a client in one step.
             var kinds = Kinds(attributed);
             var groups = new List<List<(TimelineSegment Segment, Attribution Attribution)>>();
+            var messages = new Dictionary<Guid, List<(TimelineSegment Segment, Attribution Attribution)>>();
             for (var i = 0; i < attributed.Count; i++)
             {
                 var item = attributed[i];
+                // One message is one suggestion, also when a file was opened while writing it.
+                if (IsMail(item.Segment))
+                {
+                    if (messages.TryGetValue(item.Segment.Activity.Id, out var message)) message.Add(item);
+                    else groups.Add(messages[item.Segment.Activity.Id] = [item]);
+                    continue;
+                }
                 var last = groups.Count > 0 ? groups[^1] : null;
-                // A meeting is a suggestion of its own: it is planned time, and often charged differently.
-                var apart = last is not null && (IsPlanned(item.Segment) || IsPlanned(last[^1].Segment)) && last[^1].Segment.Activity.Id != item.Segment.Activity.Id;
+                // A meeting or a message is a suggestion of its own: often charged differently, and a meeting is planned time.
+                var apart = last is not null && (IsApart(item.Segment) || IsApart(last[^1].Segment)) && last[^1].Segment.Activity.Id != item.Segment.Activity.Id;
                 if (last is not null && !apart && last[^1].Attribution.ClientId == item.Attribution.ClientId
                     && (item.Attribution.ClientId is not null || kinds[i] == kinds[i - 1])
                     && item.Segment.Start - last[^1].Segment.End <= MergeGap)
@@ -76,11 +87,11 @@ namespace BL.Suggestions
             foreach (var group in groups)
             {
                 var minutes = group.Sum(g => g.Segment.Minutes);
-                if (minutes < MinMinutes) continue;
+                if (minutes < (IsMail(group[0].Segment) ? MinMailMinutes : MinMinutes)) continue;
 
                 var start = group[0].Segment.Start;
                 var end = group[^1].Segment.End;
-                var activityIds = group.Select(g => g.Segment.Activity.Id).Distinct().ToList();
+                var activityIds = group.SelectMany(g => new[] { g.Segment.Activity.Id, g.Segment.Measured?.Id ?? g.Segment.Activity.Id }).Distinct().ToList();
                 var clientId = group[0].Attribution.ClientId;
 
                 if (clientId is null)
@@ -133,6 +144,10 @@ namespace BL.Suggestions
         public const double ContextCap = 0.7;
 
         private static bool IsPlanned(TimelineSegment segment) => segment.Activity.Source == Enums.ActivitySource.Calendar;
+
+        private static bool IsMail(TimelineSegment segment) => segment.Activity.Source == Enums.ActivitySource.Mail;
+
+        private static bool IsApart(TimelineSegment segment) => IsPlanned(segment) || IsMail(segment);
 
         private const string ContextReason = "Business site between work for ";
 

@@ -291,12 +291,13 @@ public sealed class SuggestionEngineTests
     public void The_calendar_is_not_asked_again_within_half_a_minute()
     {
         var clock = new TestClock();
-        var reads = new BL.Microsoft365.CalendarReads(clock);
+        var reads = new BL.Microsoft365.MicrosoftReads(clock);
         var account = new BL.Microsoft365.MicrosoftAccount365(Guid.NewGuid(), T0, false);
         var day = new DateOnly(2026, 12, 2);
         Assert.Null(reads.Recent(account, day));
-        reads.Remember(account, day, CalendarRead.Read);
-        Assert.Equal(CalendarRead.Read, reads.Recent(account, day));
+        var read = new BL.Microsoft365.MicrosoftDay(MicrosoftRead.Read, MicrosoftRead.Unavailable);
+        reads.Remember(account, day, read);
+        Assert.Equal(read, reads.Recent(account, day));
         Assert.Null(reads.Recent(account, day.AddDays(1)));
         Assert.Null(reads.Recent(account with { ConnectedAt = T0.AddDays(1) }, day)); // connected again
         clock.Now += TimeSpan.FromSeconds(31);

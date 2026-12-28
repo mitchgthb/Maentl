@@ -73,7 +73,12 @@ namespace BL.Suggestions
             void Add(IEnumerable<ClientFacts> matches, double confidence, string reason) =>
                 evidence.AddRange(matches.Select(c => new Evidence(c.Id, confidence, reason)));
 
-            var planned = activity.Source == ActivitySource.Calendar;
+            var (contact, web, place) = activity.Source switch
+            {
+                ActivitySource.Calendar => ("Meeting with", "Meeting with", "title"),
+                ActivitySource.Mail => ("Mail to", "Mail to", "subject"),
+                _ => ("Contact", "Domain", "title"),
+            };
             foreach (var signal in activity.Signals)
             {
                 var parts = signal.Split(':', 2);
@@ -84,8 +89,8 @@ namespace BL.Suggestions
                     case "client": Add(Find(_byNumber, value), ClientNumber, $"Client number {value} in the file or folder"); break;
                     case "kvk": Add(Find(_byKvk, value), Kvk, $"KvK number {value}"); break;
                     case "vat": Add(Find(_byVat, value), Vat, $"VAT number {value}"); break;
-                    case "email": Add(Find(_byContact, value), Contact, planned ? $"Meeting with {value}" : $"Contact {value}"); break;
-                    case "domain": Add(Find(_byDomain, value), Domain, planned ? $"Meeting with {value}" : $"Domain {value}"); break;
+                    case "email": Add(Find(_byContact, value), Contact, $"{contact} {value}"); break;
+                    case "domain": Add(Find(_byDomain, value), Domain, $"{web} {value}"); break;
                     case "name": Add(Find(_byName, NormalizeName(value)), Name, $"Name \"{value}\" in the file or folder"); break;
                 }
             }
@@ -113,10 +118,10 @@ namespace BL.Suggestions
                 foreach (var c in _clients)
                 {
                     if (c.Number.Length >= 4 && words.Contains(c.Number.ToLowerInvariant()))
-                        evidence.Add(new Evidence(c.Id, NumberInTitle, $"Client number {c.Number} in the title"));
+                        evidence.Add(new Evidence(c.Id, NumberInTitle, $"Client number {c.Number} in the {place}"));
                     var name = NormalizeName(c.Name);
                     if (name.Length >= 5 && title.Contains(" " + name + " ", StringComparison.Ordinal))
-                        evidence.Add(new Evidence(c.Id, NameInTitle, $"Name \"{c.Name}\" in the title"));
+                        evidence.Add(new Evidence(c.Id, NameInTitle, $"Name \"{c.Name}\" in the {place}"));
                 }
             }
 

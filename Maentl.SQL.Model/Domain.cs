@@ -311,8 +311,8 @@ namespace Maentl.SQL.Model
     }
 
     /// <summary>
-    /// An appointment someone deleted from what Midiora keeps: only a hash, so that reading their calendar
-    /// again does not bring it back. Kept as long as the activity itself would have been.
+    /// An appointment or sent message someone deleted from what Midiora keeps: only a hash, so that reading
+    /// Microsoft 365 again does not bring it back. Kept as long as the activity itself would have been.
     /// </summary>
     public class ForgottenAppointment : TenantEntityBase<Guid>
     {

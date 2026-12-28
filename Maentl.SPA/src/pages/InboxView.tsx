@@ -10,7 +10,7 @@ import {
   useRejectSuggestion,
   useSplitSuggestion,
 } from "@/api/generated/endpoints/suggestions/suggestions"
-import { CalendarRead, ChargeBasis, SuggestionStatus, type SuggestionResponse } from "@/api/generated/model"
+import { MicrosoftRead, ChargeBasis, SuggestionStatus, type SuggestionResponse } from "@/api/generated/model"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Combobox } from "@/components/ui/combobox"
@@ -224,7 +224,8 @@ const InboxView: React.FC = () => {
   })
   useEffect(() => () => window.clearTimeout(pending.current), [])
 
-  const calendar = build.data?.data.calendar
+  const read = build.data?.data
+  const missing = [read?.calendar === MicrosoftRead.Unavailable && "meetings", read?.mail === MicrosoftRead.Unavailable && "sent mail"].filter(Boolean)
   const all = list.data?.data ?? []
   const open = all.filter((s) => s.status === SuggestionStatus.Open)
   const decided = all.filter((s) => s.status !== SuggestionStatus.Open)
@@ -272,12 +273,14 @@ const InboxView: React.FC = () => {
         {list.error ? errorMessage(list.error) : build.error ? errorMessage(build.error) : bulk.error ? errorMessage(bulk.error) : null}
       </ErrorText>
 
-      {calendar === CalendarRead.Unavailable && (
-        <p className="mb-3 text-sm text-amber-700">Your Microsoft 365 calendar could not be read just now, so meetings may be missing. Refresh to try again.</p>
-      )}
-      {calendar === CalendarRead.ReconnectNeeded && (
+      {missing.length > 0 && (
         <p className="mb-3 text-sm text-amber-700">
-          Your meetings are missing: Microsoft 365 needs you to{" "}
+          Microsoft 365 could not be read just now, so {missing.join(" and ")} may be missing. Refresh to try again.
+        </p>
+      )}
+      {read?.calendar === MicrosoftRead.ReconnectNeeded && (
+        <p className="mb-3 text-sm text-amber-700">
+          Your meetings and sent mail are missing: Microsoft 365 needs you to{" "}
           <Link to="/my-data" className="underline">
             connect again
           </Link>
@@ -290,7 +293,7 @@ const InboxView: React.FC = () => {
       ))}
       {!list.isPending && !build.isPending && open.length === 0 && (
         <p className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground">
-          Nothing to review for this day. Suggestions come from the desktop app, the browser extension (see My devices) and your calendar (see My data).
+          Nothing to review for this day. Suggestions come from the desktop app, the browser extension (see My devices) and your calendar and sent mail (see My data).
         </p>
       )}
 

@@ -81,10 +81,10 @@ namespace BL.Suggestions
 
                 // What the user decided on is not suggested again.
                 var decided = existing.Where(s => s.Status != SuggestionStatus.Open || s.EditedByUser).ToList();
-                var timeline = Timeline.Without(Timeline.Build(activities, from, to), segment =>
-                    decided.Where(s => s.ActivityEventIds.Contains(segment.Activity.Id)).Select(s => (s.StartedAt, s.EndedAt)));
-
                 var rules = await ClientRulesLoader.LoadAsync(db, userId);
+                var timeline = Timeline.Without(MailTime.Assign(Timeline.Build(activities, from, to), activities, rules), segment =>
+                    decided.Where(s => s.ActivityEventIds.Contains(segment.Activity.Id) || (segment.Measured is { } m && s.ActivityEventIds.Contains(m.Id)))
+                        .Select(s => (s.StartedAt, s.EndedAt)));
                 var planned = SuggestionPlanner.Plan(timeline, rules);
 
                 var dossierIds = planned.Where(p => p.Dossier is not null).Select(p => p.Dossier!.Id).Distinct().ToList();
@@ -218,9 +218,9 @@ namespace BL.Suggestions
                 var mine = db.ActivityEvents.Where(a => a.UserId == userId).Where(which);
                 var gone = (await mine.Select(a => a.Id).ToListAsync()).ToHashSet();
                 if (gone.Count == 0) return (0, new HashSet<DateOnly>());
-                // Still in the calendar at Microsoft: without this the next look at the day would bring it back.
+                // Still in the calendar or the sent items at Microsoft: without this the next look at the day would bring it back.
                 var appointments = await db.ActivityEvents
-                    .Where(a => a.UserId == userId && gone.Contains(a.Id) && a.Source == ActivitySource.Calendar && a.ContentHash != null)
+                    .Where(a => a.UserId == userId && gone.Contains(a.Id) && (a.Source == ActivitySource.Calendar || a.Source == ActivitySource.Mail) && a.ContentHash != null)
                     .Select(a => new ForgottenAppointment { UserId = userId, KeyHash = a.ContentHash!, StartedAt = a.StartedAt }).ToListAsync();
                 db.ForgottenAppointments.AddRange(appointments);
                 await db.ActivityEvents.Where(a => a.UserId == userId && gone.Contains(a.Id)).ExecuteDeleteAsync();
@@ -269,7 +269,8 @@ namespace BL.Suggestions
                 var dossier = s.DossierId is { } d && dossiers.TryGetValue(d, out var found) ? found : null;
                 var shown = s.ActivityEventIds
                     .Where(activities.ContainsKey).Select(id => activities[id])
-                    .Select(a => (Activity: a, Minutes: Overlap(a, s.StartedAt, s.EndedAt)))
+                    // A message runs from its first draft; the time measured for it is what the suggestion says.
+                    .Select(a => (Activity: a, Minutes: a.Source == ActivitySource.Mail ? Math.Min(s.Minutes, Overlap(a, s.StartedAt, s.EndedAt)) : Overlap(a, s.StartedAt, s.EndedAt)))
                     .GroupBy(x => (x.Activity.Source, x.Activity.App, x.Activity.Title, x.Activity.Reference))
                     .Select(g => new SuggestionActivity(g.Key.Source, g.Key.App, g.Key.Title, g.Key.Reference, (int)Math.Round(g.Sum(x => x.Minutes))))
                     .OrderByDescending(a => a.Minutes).Take(8).ToList();

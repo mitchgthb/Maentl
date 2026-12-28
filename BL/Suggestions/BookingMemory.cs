@@ -1,3 +1,4 @@
+using Enums;
 using Maentl.SQL.Model;
 using Maentl.SQL.Repository;
 using Microsoft.EntityFrameworkCore;
@@ -61,6 +62,8 @@ namespace BL.Suggestions
         {
             var activities = await db.ActivityEvents.AsNoTracking()
                 .Where(a => a.UserId == suggestion.UserId && suggestion.ActivityEventIds.Contains(a.Id)).ToListAsync();
+            // For a sent message its subject counts, not the Outlook window it was written in.
+            if (activities.Any(a => a.Source == ActivitySource.Mail)) activities.RemoveAll(a => a.Source != ActivitySource.Mail);
             return activities
                 .Where(a => SuggestionService.Overlap(a, suggestion.StartedAt, suggestion.EndedAt) >= LearnFrom.TotalMinutes)
                 .SelectMany(LearningKeys.For).Distinct().ToList();

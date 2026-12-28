@@ -154,9 +154,9 @@ public sealed class TestApp : IAsyncLifetime
             b.ConfigureTestServices(s =>
             {
                 s.AddSingleton<global::Microsoft.Identity.Client.IMsalHttpClientFactory>(new Maentl.Auth.MicrosoftHttp(Microsoft));
-                s.AddSingleton<BL.Microsoft365.ICalendarSource>(
-                    new Maentl.Auth.MicrosoftCalendar(global::Microsoft.Extensions.Logging.Abstractions.NullLogger<Maentl.Auth.MicrosoftCalendar>.Instance, Microsoft));
-                s.AddSingleton(new BL.Microsoft365.CalendarReads(Clock, TimeSpan.Zero)); // every look asks again
+                s.AddSingleton(
+                    new Maentl.Auth.MicrosoftGraph(global::Microsoft.Extensions.Logging.Abstractions.NullLogger<Maentl.Auth.MicrosoftGraph>.Instance, Microsoft));
+                s.AddSingleton(new BL.Microsoft365.MicrosoftReads(Clock, TimeSpan.Zero)); // every look asks again
             });
         });
 

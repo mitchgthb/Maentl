@@ -53,11 +53,15 @@ const Microsoft365Card: React.FC = () => {
           <li>May read: time, subject and attendees of your appointments, and recipients, subject and time of your mail.</li>
           <li>Never the text of a mail, notes or attachments, and it cannot send or change anything.</li>
           <li>
-            Your calendar is read only when you open a day in your inbox. Kept: finished appointments you organised or accepted, with their time and title, and
+            Your calendar and sent mail are read only when you open a day in your inbox. Kept of the calendar: finished appointments you organised or accepted, with their time and title, and
             attendees who belong to a client. Appointments with nobody else in them only when they are clearly for a client.
           </li>
-          <li>Never kept: what you marked private, all-day, free and out of office. Your mail is not read yet.</li>
-          <li>You can delete each appointment below. Disconnecting stops the reading; what was read stays until you delete it or it expires.</li>
+          <li>Never kept: appointments you marked private, all-day, free and out of office.</li>
+          <li>
+            Kept of the mail you sent: only messages that are clearly for a client, with their time and subject, and recipients who belong to a client. Microsoft does
+            not tell Midiora which messages you marked private. Mail you received is not read.
+          </li>
+          <li>You can delete each appointment and message below. Disconnecting stops the reading; what was read stays until you delete it or it expires.</li>
         </ul>
         <div className="flex flex-wrap items-center gap-2">
           {!connected && (

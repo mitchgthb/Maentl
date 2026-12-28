@@ -3275,15 +3275,6 @@
           }
         }
       },
-      "CalendarRead": {
-        "enum": [
-          "NotConnected",
-          "Read",
-          "Unavailable",
-          "ReconnectNeeded"
-        ],
-        "default": "NotConnected"
-      },
       "CapturePauseRequest": {
         "type": "object",
         "properties": {
@@ -4165,6 +4156,15 @@
           }
         }
       },
+      "MicrosoftRead": {
+        "enum": [
+          "NotConnected",
+          "Read",
+          "Unavailable",
+          "ReconnectNeeded"
+        ],
+        "default": "NotConnected"
+      },
       "MicrosoftStatus": {
         "enum": [
           "Off",
@@ -4594,7 +4594,10 @@
             "format": "int32"
           },
           "calendar": {
-            "$ref": "#/components/schemas/CalendarRead"
+            "$ref": "#/components/schemas/MicrosoftRead"
+          },
+          "mail": {
+            "$ref": "#/components/schemas/MicrosoftRead"
           }
         }
       },

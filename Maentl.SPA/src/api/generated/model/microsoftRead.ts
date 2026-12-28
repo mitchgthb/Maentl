@@ -5,10 +5,10 @@
  * OpenAPI spec version: v1
  */
 
-export type CalendarRead = typeof CalendarRead[keyof typeof CalendarRead];
+export type MicrosoftRead = typeof MicrosoftRead[keyof typeof MicrosoftRead];
 
 
-export const CalendarRead = {
+export const MicrosoftRead = {
   NotConnected: 'NotConnected',
   Read: 'Read',
   Unavailable: 'Unavailable',

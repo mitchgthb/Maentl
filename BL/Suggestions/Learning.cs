@@ -42,6 +42,9 @@ namespace BL.Suggestions
 
         public static IReadOnlyList<string> For(ActivityEvent activity)
         {
+            // Outlook on the web has one title for every message, and the address of whatever was open behind it.
+            if (Microsoft365.Mails.IsWebMail(activity)) return [];
+
             var keys = new List<string>(2);
             var app = (activity.App ?? activity.Source.ToString()).Trim().ToLowerInvariant();
 

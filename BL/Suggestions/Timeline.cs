@@ -4,7 +4,8 @@ using Maentl.SQL.Model;
 namespace BL.Suggestions
 {
     /// <summary>A stretch of time in which one activity was what the user was doing.</summary>
-    public sealed record TimelineSegment(DateTime Start, DateTime End, ActivityEvent Activity)
+    /// <param name="Measured">What was on screen, when Activity says what it was for: Outlook, for a sent message.</param>
+    public sealed record TimelineSegment(DateTime Start, DateTime End, ActivityEvent Activity, ActivityEvent? Measured = null)
     {
         public double Minutes => (End - Start).TotalMinutes;
     }
@@ -13,8 +14,8 @@ namespace BL.Suggestions
     /// Merges the capture sources of one user into one timeline without overlaps. When sources
     /// overlap, the most specific one wins: a call or meeting over the screen, the browser
     /// extension's page over the tray app's "Chrome is in front". An appointment with nobody else in
-    /// it is only a plan: anything measured wins from it. Mail has no measured length and is not on
-    /// the timeline.
+    /// it is only a plan: anything measured wins from it. A sent message has no measured length and is
+    /// not on the timeline: MailTime gives it the Outlook time before it was sent.
     /// </summary>
     public static class Timeline
     {

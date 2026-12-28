@@ -77,9 +77,11 @@ builder.Services.AddSingleton<Microsoft.Identity.Client.IMsalHttpClientFactory>(
 builder.Services.AddSingleton<BL.Microsoft365.IMicrosoftIdentity>(sp => new MicrosoftIdentity(microsoftApp,
     sp.GetRequiredService<Microsoft.Identity.Client.IMsalHttpClientFactory>(), sp.GetRequiredService<ILogger<MicrosoftIdentity>>()));
 builder.Services.AddScoped<BL.Microsoft365.IMicrosoft365Service, BL.Microsoft365.Microsoft365Service>();
-builder.Services.AddSingleton<BL.Microsoft365.ICalendarSource>(sp => new MicrosoftCalendar(sp.GetRequiredService<ILogger<MicrosoftCalendar>>()));
-builder.Services.AddSingleton(sp => new BL.Microsoft365.CalendarReads(sp.GetRequiredService<TimeProvider>()));
-builder.Services.AddScoped<BL.Microsoft365.ICalendarService, BL.Microsoft365.CalendarService>();
+builder.Services.AddSingleton(sp => new MicrosoftGraph(sp.GetRequiredService<ILogger<MicrosoftGraph>>()));
+builder.Services.AddSingleton<BL.Microsoft365.ICalendarSource>(sp => sp.GetRequiredService<MicrosoftGraph>());
+builder.Services.AddSingleton<BL.Microsoft365.ISentMailSource>(sp => sp.GetRequiredService<MicrosoftGraph>());
+builder.Services.AddSingleton(sp => new BL.Microsoft365.MicrosoftReads(sp.GetRequiredService<TimeProvider>()));
+builder.Services.AddScoped<BL.Microsoft365.IMicrosoftDayService, BL.Microsoft365.MicrosoftDayService>();
 
 builder.Services.AddScoped<BL.Audit.IAuditService, BL.Audit.AuditService>();
 builder.Services.AddScoped<BL.Devices.IDeviceService, BL.Devices.DeviceService>();
