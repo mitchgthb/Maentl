@@ -1,3 +1,4 @@
+export * from './accuracy/accuracy.zod';
 export * from './activities/activities.zod';
 export * from './audit/audit.zod';
 export * from './clients/clients.zod';

@@ -176,6 +176,41 @@ namespace Maentl.WebApi.Controllers
         }
     }
 
+    /// <summary>How accurate the suggestions were, for the signed-in user about their own work. Nobody else can ask for it.</summary>
+    [Route("api/my-accuracy")]
+    [ApiController]
+    [RequirePermission(Permission.OwnWork)]
+    public sealed class AccuracyController(IAccuracyService accuracy) : ControllerBase
+    {
+        private const int MaxNotesBytes = 1024 * 1024;
+
+        [HttpGet(Name = "getMyAccuracy")]
+        public async Task<ActionResult<AccuracyResponse>> Get([FromQuery] DateOnly from, [FromQuery] DateOnly to) =>
+            Ok(await accuracy.MineAsync(from, to));
+
+        /// <summary>
+        /// Compares the user's own notes (.csv or .xlsx) with what was suggested. The file is only read:
+        /// it stays in memory for this one request and nothing of it is stored.
+        /// </summary>
+        [HttpPost("notes", Name = "compareMyNotes")]
+        [RequestSizeLimit(MaxNotesBytes + 64 * 1024)]
+        [RequestFormLimits(MultipartBodyLengthLimit = MaxNotesBytes + 64 * 1024, MemoryBufferThreshold = MaxNotesBytes + 64 * 1024)]
+        public async Task<ActionResult<NotesResult>> Compare(IFormFile file)
+        {
+            if (file.Length == 0) return Problem(title: "The file is empty.", statusCode: StatusCodes.Status400BadRequest);
+            if (file.Length > MaxNotesBytes) return Problem(title: "The file is larger than 1 MB.", statusCode: StatusCodes.Status400BadRequest);
+            await using var stream = file.OpenReadStream();
+            return Ok(await accuracy.CompareAsync(stream, file.FileName));
+        }
+
+        /// <summary>A CSV with the column names and an example line.</summary>
+        [HttpGet("notes/template", Name = "myNotesTemplate")]
+        [Produces("text/csv")]
+        public FileContentResult Template() =>
+            File([.. Encoding.UTF8.GetPreamble(), .. Encoding.UTF8.GetBytes("datum;van;tot;klant;wat\r\n28-12-2026;9:00;9:45;Voorbeeld BV;Aangifte nagekeken\r\n")],
+                "text/csv", "midiora-my-notes.csv");
+    }
+
     /// <summary>
     /// Time entries: employees manage their own drafts and confirm them; managers and partners
     /// read confirmed entries and approve other people's confirmed time (never their own). Managers

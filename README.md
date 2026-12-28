@@ -281,6 +281,11 @@ dossier or internal category and the minutes, **Split** off minutes into a secon
 and split ones stay, and their time is not suggested again. Deleting a draft puts its suggestion back.
 Suggestions are personal like activity: managers see confirmed time only.
 
+**My accuracy** (`/my-accuracy`, `Accuracy.cs`) shows someone how good their own suggestions were: what they
+corrected when booking, and, with a file of their own notes (date, from, to, client), which time went to the
+wrong client, to no client, or was missed. It compares the original suggestions, not the corrected ones. The
+notes are read in memory for that one request and never stored. Nobody else, partners included, can ask for it.
+
 The inbox is **live**: after a device sends activity, the API tells that user's open browser tabs which
 days changed (SignalR, `/hubs/work`, message `activityChanged` with only the days, never content), and
 the inbox rebuilds the day on screen after 5 quiet seconds. Messages go to a per-user group, never the

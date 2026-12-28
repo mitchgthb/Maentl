@@ -23,6 +23,10 @@ namespace BL.Suggestions
         public static (DateTime From, DateTime To) Day(DateOnly day) =>
             (ToUtc(day.ToDateTime(TimeOnly.MinValue)), ToUtc(day.AddDays(1).ToDateTime(TimeOnly.MinValue)));
 
+        /// <summary>A time on the clock in UTC; null for the hour that is skipped when summer time starts.</summary>
+        public static DateTime? At(DateOnly day, TimeOnly time) =>
+            Zone.IsInvalidTime(day.ToDateTime(time)) ? null : ToUtc(day.ToDateTime(time));
+
         private static DateTime ToUtc(DateTime local) =>
             TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(local, DateTimeKind.Unspecified), Zone);
     }

@@ -1,3 +1,4 @@
+export * from './accuracy/accuracy';
 export * from './activities/activities';
 export * from './audit/audit';
 export * from './clients/clients';

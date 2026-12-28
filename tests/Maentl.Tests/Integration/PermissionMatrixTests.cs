@@ -46,6 +46,7 @@ public sealed partial class PermissionMatrixTests(TestApp app) : IClassFixture<T
         ["listMyTimeDecisions"] = Workers, ["pauseMyCapture"] = Workers, ["resumeMyCapture"] = Workers,
         ["listMySuggestions"] = Workers, ["buildMySuggestions"] = Workers, ["acceptSuggestion"] = Workers,
         ["splitSuggestion"] = Workers, ["rejectSuggestion"] = Workers,
+        ["getMyAccuracy"] = Workers, ["compareMyNotes"] = Workers, ["myNotesTemplate"] = Workers,
         ["listMyTimeEntries"] = Workers, ["getTimeEntry"] = Workers, ["createTimeEntry"] = Workers,
         ["updateTimeEntry"] = Workers, ["confirmTimeEntry"] = Workers, ["deleteTimeEntry"] = Workers,
         ["listReturnedTimeEntries"] = Workers, ["getTimeTodo"] = Workers,
@@ -121,7 +122,7 @@ public sealed partial class PermissionMatrixTests(TestApp app) : IClassFixture<T
     {
         using var request = new HttpRequestMessage(new HttpMethod(endpoint.Method), endpoint.Path);
         if (endpoint.Method is not ("GET" or "DELETE"))
-            request.Content = endpoint.Key == "importClients"
+            request.Content = endpoint.Key is "importClients" or "compareMyNotes"
                 ? new MultipartFormDataContent { { new StringContent("x"), "other" } }
                 : new StringContent("{}", Encoding.UTF8, "application/json");
         using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, Ct);

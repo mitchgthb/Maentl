@@ -66,6 +66,7 @@ builder.Services.AddScoped<IDossierService, DossierService>();
 builder.Services.AddScoped<IActivityService, ActivityService>();
 builder.Services.AddScoped<BL.Suggestions.ISuggestionService, BL.Suggestions.SuggestionService>();
 builder.Services.AddScoped<ITimeEntryService, TimeEntryService>();
+builder.Services.AddScoped<BL.Suggestions.IAccuracyService, BL.Suggestions.AccuracyService>();
 builder.Services.AddScoped<ITimeOverviewService, TimeOverviewService>();
 builder.Services.AddScoped<ITimeExportService, TimeExportService>();
 builder.Services.AddScoped<BL.Privacy.ICapturePauseService, BL.Privacy.CapturePauseService>();

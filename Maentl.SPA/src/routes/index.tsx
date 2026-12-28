@@ -1,6 +1,7 @@
 import type React from "react"
 import { Routes, Route, Navigate, Outlet, useLocation } from "react-router"
 import { Loader2 } from "lucide-react"
+import AccuracyView from "@/pages/AccuracyView"
 import InboxView from "@/pages/InboxView"
 import TimeView from "@/pages/TimeView"
 import DossiersView from "@/pages/DossiersView"
@@ -86,6 +87,7 @@ const AppRoutes: React.FC = () => (
       <Route element={<Needs permission="OwnWork" />}>
         <Route path="/inbox" element={<InboxView />} />
         <Route path="/time" element={<TimeView />} />
+        <Route path="/my-accuracy" element={<AccuracyView />} />
         <Route path="/devices" element={<DevicesView />} />
         <Route path="/microsoft365" element={<Microsoft365View />} />
       </Route>

@@ -51,6 +51,21 @@ namespace Enums
         Expired = 3,
     }
 
+    /// <summary>What the user made of a suggestion, compared with what was suggested.</summary>
+    public enum SuggestionOutcome
+    {
+        /// <summary>Not decided on yet.</summary>
+        Open = 0,
+        Unchanged = 1,
+        TimeChanged = 2,
+        DossierMissing = 3,
+        DossierChanged = 4,
+        ClientMissing = 5,
+        ClientChanged = 6,
+        Split = 7,
+        NotWork = 8,
+    }
+
     /// <summary>draft → confirmed (actual minutes frozen) → approved → exported.</summary>
     public enum TimeEntryStatus
     {

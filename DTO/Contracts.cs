@@ -261,6 +261,35 @@ namespace DTO
         bool EditedByUser,
         IReadOnlyList<SuggestionActivity> Activities);
 
+    // ---------- My accuracy (only for the user it is about; nothing of it is stored) ----------
+
+    /// <summary>One suggestion and what the user made of it. Booked…: null while it is open or when it was not work.</summary>
+    public sealed record AccuracyRow(
+        Guid SuggestionId, DateTime StartedAt, DateTime EndedAt, int Minutes, string? Client, string? Dossier, string Reason,
+        IReadOnlyList<ActivitySource> Sources, string? Title, SuggestionOutcome Outcome,
+        int? BookedMinutes, string? BookedClient, string? BookedDossier);
+
+    /// <param name="Decided">Suggestions the user booked or rejected; Unchanged is part of it.</param>
+    public sealed record AccuracyResponse(DateOnly From, DateOnly To, int Decided, int Unchanged, IReadOnlyList<AccuracyRow> Rows);
+
+    public sealed record NoteProblem(int Row, string Message);
+
+    /// <param name="Minutes">The part of the suggestion that counts here.</param>
+    public sealed record NotePart(
+        DateTime StartedAt, DateTime EndedAt, int Minutes, string? Client, string Reason, IReadOnlyList<ActivitySource> Sources, string? Title);
+
+    /// <summary>Right, WrongClient, NoClient and Missed add up to Minutes.</summary>
+    public sealed record NoteRow(
+        int Row, DateTime StartedAt, DateTime EndedAt, int Minutes, string? Client, string? What,
+        int Right, int WrongClient, int NoClient, int Missed, IReadOnlyList<NotePart> Suggested);
+
+    /// <param name="Extra">Suggested minutes outside the notes.</param>
+    /// <param name="Suggestions">None usually means that the day was never opened in the inbox.</param>
+    public sealed record NoteDay(DateOnly Date, int Noted, int Right, int WrongClient, int NoClient, int Missed, int Extra, int Suggestions);
+
+    public sealed record NotesResult(
+        IReadOnlyList<NoteDay> Days, IReadOnlyList<NoteRow> Notes, IReadOnlyList<NotePart> Extra, IReadOnlyList<NoteProblem> Problems);
+
     /// <summary>Removed: open suggestions that no longer fit the activity; Kept: unchanged.</summary>
     public sealed record SuggestionBuildResult(DateOnly Day, int Created, int Kept, int Removed, MicrosoftRead Calendar = MicrosoftRead.NotConnected, MicrosoftRead Mail = MicrosoftRead.NotConnected);
 

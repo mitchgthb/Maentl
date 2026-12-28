@@ -2182,6 +2182,95 @@
         }
       }
     },
+    "/api/my-accuracy": {
+      "get": {
+        "tags": [
+          "Accuracy"
+        ],
+        "operationId": "getMyAccuracy",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccuracyResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/my-accuracy/notes": {
+      "post": {
+        "tags": [
+          "Accuracy"
+        ],
+        "operationId": "compareMyNotes",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "$ref": "#/components/schemas/IFormFile"
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotesResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/my-accuracy/notes/template": {
+      "get": {
+        "tags": [
+          "Accuracy"
+        ],
+        "operationId": "myNotesTemplate",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/csv": { }
+            }
+          }
+        }
+      }
+    },
     "/api/time-entries": {
       "get": {
         "tags": [
@@ -2932,6 +3021,125 @@
           },
           "confirm": {
             "type": "boolean"
+          }
+        }
+      },
+      "AccuracyResponse": {
+        "required": [
+          "from",
+          "to",
+          "decided",
+          "unchanged",
+          "rows"
+        ],
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "decided": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "unchanged": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AccuracyRow"
+            }
+          }
+        }
+      },
+      "AccuracyRow": {
+        "required": [
+          "suggestionId",
+          "startedAt",
+          "endedAt",
+          "minutes",
+          "client",
+          "dossier",
+          "reason",
+          "sources",
+          "title",
+          "outcome",
+          "bookedMinutes",
+          "bookedClient",
+          "bookedDossier"
+        ],
+        "type": "object",
+        "properties": {
+          "suggestionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "minutes": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "client": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "dossier": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ActivitySource"
+            }
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/SuggestionOutcome"
+          },
+          "bookedMinutes": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "bookedClient": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "bookedDossier": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -4250,6 +4458,219 @@
           }
         }
       },
+      "NoteDay": {
+        "required": [
+          "date",
+          "noted",
+          "right",
+          "wrongClient",
+          "noClient",
+          "missed",
+          "extra",
+          "suggestions"
+        ],
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "noted": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "right": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "wrongClient": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "noClient": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "missed": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "extra": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "suggestions": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "NotePart": {
+        "required": [
+          "startedAt",
+          "endedAt",
+          "minutes",
+          "client",
+          "reason",
+          "sources",
+          "title"
+        ],
+        "type": "object",
+        "properties": {
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "minutes": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "client": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ActivitySource"
+            }
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "NoteProblem": {
+        "required": [
+          "row",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "row": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "NoteRow": {
+        "required": [
+          "row",
+          "startedAt",
+          "endedAt",
+          "minutes",
+          "client",
+          "what",
+          "right",
+          "wrongClient",
+          "noClient",
+          "missed",
+          "suggested"
+        ],
+        "type": "object",
+        "properties": {
+          "row": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "minutes": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "client": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "what": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "right": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "wrongClient": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "noClient": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "missed": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "suggested": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NotePart"
+            }
+          }
+        }
+      },
+      "NotesResult": {
+        "required": [
+          "days",
+          "notes",
+          "extra",
+          "problems"
+        ],
+        "type": "object",
+        "properties": {
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NoteDay"
+            }
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NoteRow"
+            }
+          },
+          "extra": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NotePart"
+            }
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NoteProblem"
+            }
+          }
+        }
+      },
       "OverviewTotals": {
         "required": [
           "minutes",
@@ -4600,6 +5021,19 @@
             "$ref": "#/components/schemas/MicrosoftRead"
           }
         }
+      },
+      "SuggestionOutcome": {
+        "enum": [
+          "Open",
+          "Unchanged",
+          "TimeChanged",
+          "DossierMissing",
+          "DossierChanged",
+          "ClientMissing",
+          "ClientChanged",
+          "Split",
+          "NotWork"
+        ]
       },
       "SuggestionResponse": {
         "required": [
@@ -5407,6 +5841,9 @@
     },
     {
       "name": "Suggestions"
+    },
+    {
+      "name": "Accuracy"
     },
     {
       "name": "TimeEntries"
