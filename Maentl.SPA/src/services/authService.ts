@@ -112,10 +112,3 @@ export const getSessionUser = async (): Promise<SessionUser | null> => {
     return null
   }
 }
-
-/**
- * Only same-site paths are allowed as a return target (no "//host" or "https://..."),
- * so the login page cannot be used as an open redirect.
- */
-export const safeReturnUrl = (value: string | null): string =>
-  value && value.startsWith("/") && !value.startsWith("//") && !value.startsWith("/\\") ? value : "/"

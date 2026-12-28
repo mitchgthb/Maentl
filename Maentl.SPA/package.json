@@ -10,6 +10,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
+    "test": "node --test \"test/**/*.test.ts\"",
     "preview": "vite preview",
     "audit": "npm audit --audit-level=high",
     "cooldown": "node ../scripts/npm-cooldown.mjs",

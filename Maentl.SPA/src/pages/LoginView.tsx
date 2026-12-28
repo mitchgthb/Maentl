@@ -9,12 +9,12 @@ import { KeyRound, Loader2, Shield } from "lucide-react"
 import { useAuth } from "../context/AuthContext"
 import { constrain, rules } from "@/lib/inputRules"
 import { passkeysSupported } from "@/lib/passkeys"
+import { safeReturnUrl } from "@/lib/returnUrl"
 import {
   login,
   loginWithMfaCode,
   loginWithPasskey,
   loginWithRecoveryCode,
-  safeReturnUrl,
   type LoginStatus,
 } from "../services/authService"
 
