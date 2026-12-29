@@ -40,6 +40,13 @@ public partial class InputLimitsTests
         }
         Assert.True(found >= 10, $"Only {found} regexes found: the search itself is broken.");
 
+        // A regex kept in a field, however it was made ("new(...)" without the name is easy to overlook in the source).
+        foreach (var field in OurAssemblies.SelectMany(a => a.GetTypes()).Where(t => t.Namespace?.StartsWith("System", StringComparison.Ordinal) != true && !t.ContainsGenericParameters)
+                     .SelectMany(t => t.GetFields(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
+                     .Where(f => typeof(Regex).IsAssignableFrom(f.FieldType)))
+            Assert.True(field.GetValue(null) is Regex { MatchTimeout.TotalMilliseconds: > 0 and <= RegexTimeout.Milliseconds },
+                $"{field.DeclaringType!.FullName}.{field.Name} has no time limit: use a [GeneratedRegex] with RegexTimeout.Milliseconds.");
+
         // Shapes checked on requests (DataAnnotations) have their own limit, which must never be switched off.
         foreach (var property in typeof(TextPatterns).Assembly.GetTypes().SelectMany(t => t.GetProperties()))
         foreach (var check in property.GetCustomAttributes<RegularExpressionAttribute>())

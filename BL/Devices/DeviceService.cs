@@ -46,14 +46,18 @@ namespace BL.Devices
             var tenantId = tenant.TenantId ?? throw new InvalidOperationException("No tenant.");
             var now = DateTime.UtcNow;
 
-            // One open code per user; expired codes of anyone are cleaned up on the way.
-            await db.DeviceEnrolmentCodes.Where(c => c.ExpiresAt < now || (c.TenantId == tenantId && c.UserId == userId)).ExecuteDeleteAsync();
+            // One open code per user, also when several are asked for at the same moment.
+            return await db.InLockAsync("pairing-code:" + userId, async () =>
+            {
+                // Expired codes of anyone are cleaned up on the way.
+                await db.DeviceEnrolmentCodes.Where(c => c.ExpiresAt < now || (c.TenantId == tenantId && c.UserId == userId)).ExecuteDeleteAsync();
 
-            var code = RandomNumberGenerator.GetString(CodeAlphabet, CodeLength);
-            var expires = now.Add(CodeLifetime);
-            db.DeviceEnrolmentCodes.Add(new DeviceEnrolmentCode { CodeHash = Hash(code), TenantId = tenantId, UserId = userId, ExpiresAt = expires });
-            await db.SaveChangesAsync();
-            return new EnrolmentCodeResponse($"{code[..4]}-{code[4..]}", expires);
+                var code = RandomNumberGenerator.GetString(CodeAlphabet, CodeLength);
+                var expires = now.Add(CodeLifetime);
+                db.DeviceEnrolmentCodes.Add(new DeviceEnrolmentCode { CodeHash = Hash(code), TenantId = tenantId, UserId = userId, ExpiresAt = expires });
+                await db.SaveChangesAsync();
+                return new EnrolmentCodeResponse($"{code[..4]}-{code[4..]}", expires);
+            });
         }
 
         public async Task<DeviceEnrolResponse> EnrolAsync(DeviceEnrolRequest request)

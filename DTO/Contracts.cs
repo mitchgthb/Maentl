@@ -45,14 +45,14 @@ namespace DTO
         [RegularExpression(Patterns.Vat)]
         public string? VatNumber { get; init; }
 
-        [MaxLength(20), EachMaxLength(253)]
+        [MaxLength(20), EachMaxLength(253), NoNullItems]
         public List<string> EmailDomains { get; init; } = [];
 
         /// <summary>Folder names that mean this client ("1043 Jansen"), 3 to 100 characters each.</summary>
-        [MaxLength(20), EachMatches(TextPatterns.FolderPattern)]
+        [MaxLength(20), EachMatches(TextPatterns.FolderPattern), NoNullItems]
         public List<string> FolderPatterns { get; init; } = [];
 
-        [MaxLength(50)]
+        [MaxLength(50), NoNullItems]
         public List<ContactRequest> Contacts { get; init; } = [];
 
         public bool IsActive { get; init; } = true;
@@ -220,13 +220,13 @@ namespace DTO
         /// Identifiers found on the device, as "kind:value": client, kvk, rsin, vat, domain, email, name, dossier.
         /// The text they were found in stays on the device.
         /// </summary>
-        [MaxLength(20), EachMaxLength(300)]
+        [MaxLength(20), EachMaxLength(300), NoNullItems]
         public List<string>? Signals { get; init; }
     }
 
     public sealed class ActivityBatchRequest
     {
-        [Required, MinLength(1), MaxLength(500)]
+        [Required, MinLength(1), MaxLength(500), NoNullItems]
         public required List<ActivityRequest> Activities { get; init; }
     }
 
@@ -516,7 +516,7 @@ namespace DTO
         /// Business sites the browser extension records in detail (each covers its subdomains, e.g.
         /// "belastingdienst.nl"). Other sites are recorded as "Other browsing" without address. Omit to leave unchanged.
         /// </summary>
-        [MaxLength(Maentl.SQL.Model.BrowserDefaults.MaxDomains), EachMaxLength(300)]
+        [MaxLength(Maentl.SQL.Model.BrowserDefaults.MaxDomains), EachMaxLength(300), NoNullItems]
         public List<string>? BrowserDomains { get; init; }
 
         /// <summary>
@@ -611,7 +611,7 @@ namespace DTO
         public required string Name { get; init; }
 
         /// <summary>The complete list: who is not in it leaves the team.</summary>
-        [Required, MaxLength(200)]
+        [Required, MaxLength(200), NoNullItems]
         public required List<TeamMemberRequest> Members { get; init; }
     }
 

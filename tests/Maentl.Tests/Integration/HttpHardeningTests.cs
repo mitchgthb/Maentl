@@ -34,7 +34,7 @@ public sealed partial class HttpHardeningTests(TestApp app) : IClassFixture<Test
         Directory.CreateDirectory(Path.Combine(_webRoot, "assets"));
         File.WriteAllText(Path.Combine(_webRoot, "index.html"), "<!doctype html><title>Midiora</title>");
         File.WriteAllText(Path.Combine(_webRoot, "assets", "index-abc.js"), "export {}");
-        _server = app.Factory.WithWebHostBuilder(b => b.UseWebRoot(_webRoot).UseSetting("AllowedHosts", "localhost"));
+        _server = app.Factory.WithWebHostBuilder(b => b.UseWebRoot(_webRoot).UseSetting("AllowedHosts", "localhost").UseUrls("http://127.0.0.1:0"));
         _server.UseKestrel(0);
         _server.StartServer();
         return _server.ClientOptions.BaseAddress.Port;
@@ -47,7 +47,7 @@ public sealed partial class HttpHardeningTests(TestApp app) : IClassFixture<Test
     private static async Task<(string Answers, bool Closed, string Raw)> SendAsync(int port, string bytes)
     {
         using var client = new TcpClient();
-        await client.ConnectAsync("localhost", port, Ct);
+        await client.ConnectAsync("127.0.0.1", port, Ct);
         var stream = client.GetStream();
         await stream.WriteAsync(Encoding.Latin1.GetBytes(bytes), Ct);
         var text = new StringBuilder();

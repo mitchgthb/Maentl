@@ -27,13 +27,14 @@ namespace BL.Work
     /// Raw captured activity. It is personal: every query is limited to the signed-in user,
     /// and nobody else (not even a manager) can read it.
     /// </summary>
-    public sealed class ActivityService(MaentlDbContext db, ITenantProvider tenant, Retention.IActivityRetentionService retention) : IActivityService
+    public sealed partial class ActivityService(MaentlDbContext db, ITenantProvider tenant, Retention.IActivityRetentionService retention) : IActivityService
     {
         private static readonly TimeSpan MaxLength = TimeSpan.FromHours(24);
 
         // kind:value, e.g. "client:1043", "kvk:12345678", "domain:jansen.nl". No RSIN: it cannot be told apart from a BSN.
-        private static readonly System.Text.RegularExpressions.Regex SignalFormat =
-            new(@"^(client|kvk|vat|domain|email|name|dossier):[^\s\x00-\x1F\x7F][^\x00-\x1F\x7F]{0,119}$", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+        [System.Text.RegularExpressions.GeneratedRegex(@"^(client|kvk|vat|domain|email|name|dossier):[^\s\x00-\x1F\x7F][^\x00-\x1F\x7F]{0,119}\z",
+            System.Text.RegularExpressions.RegexOptions.CultureInvariant, RegexTimeout.Milliseconds)]
+        private static partial System.Text.RegularExpressions.Regex SignalFormat();
 
         public async Task<ActivityBatchResult> IngestAsync(ActivityBatchRequest request, Guid? deviceId, IReadOnlySet<ActivitySource>? allowedSources = null)
         {
@@ -53,7 +54,7 @@ namespace BL.Work
                     throw DomainException.Forbidden($"This device cannot send {a.Source} activity.");
                 foreach (var signal in a.Signals ?? [])
                 {
-                    if (!SignalFormat.IsMatch(signal))
+                    if (!SignalFormat().IsMatch(signal))
                         throw DomainException.Invalid($"Signal \"{signal}\" must look like kind:value (client, kvk, vat, domain, email, name or dossier).");
                     if (Clients.ClientRules.RedactBsns(signal) != signal)
                         throw DomainException.Invalid("Signals must never contain a BSN.");

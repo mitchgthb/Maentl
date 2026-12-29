@@ -25,6 +25,10 @@ namespace Maentl.Infrastructure
                 }, d.Message),
                 // Text crafted to make a pattern run long: the input was wrong, the thread is free again.
                 System.Text.RegularExpressions.RegexMatchTimeoutException => (StatusCodes.Status400BadRequest, "One of the values is not allowed."),
+                // A form that cannot be read (a null character, more fields or longer values than allowed).
+                InvalidDataException when http.Request.HasFormContentType => (StatusCodes.Status400BadRequest, "The form could not be read."),
+                // Text with a null character in a search: the database cannot hold it.
+                PostgresException { SqlState: PostgresErrorCodes.CharacterNotInRepertoire } => (StatusCodes.Status400BadRequest, "One of the values is not allowed."),
                 // Two requests changed or used the same row at once (e.g. one pairing code redeemed twice).
                 DbUpdateConcurrencyException => (StatusCodes.Status409Conflict, "This was changed at the same time. Try again."),
                 DbUpdateException { InnerException: PostgresException pg } => pg.SqlState switch
@@ -48,7 +52,7 @@ namespace Maentl.Infrastructure
             if (exception is System.Text.RegularExpressions.RegexMatchTimeoutException timeout)
                 logger.LogWarning("A text check ran past its time limit ({Pattern}); refused the request.", timeout.Pattern);
             else if (exception is not DomainException)
-                logger.LogWarning(exception, "Database refused a change: {Title}", title);
+                logger.LogWarning(exception, "Refused a request: {Title}", title);
 
             http.Response.StatusCode = status;
             return await problems.TryWriteAsync(new ProblemDetailsContext

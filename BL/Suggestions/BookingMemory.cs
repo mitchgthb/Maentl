@@ -9,19 +9,8 @@ namespace BL.Suggestions
     public static class InboxLock
     {
         /// <summary>One transaction, retried as a whole on a dropped connection.</summary>
-        public static Task<T> InUserLockAsync<T>(this MaentlDbContext db, Guid userId, Func<Task<T>> work)
-        {
-            var strategy = db.Database.CreateExecutionStrategy();
-            return strategy.ExecuteAsync(async () =>
-            {
-                db.ChangeTracker.Clear();
-                await using var transaction = await db.Database.BeginTransactionAsync();
-                await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({"suggestions:" + userId}, 0))");
-                var result = await work();
-                await transaction.CommitAsync();
-                return result;
-            });
-        }
+        public static Task<T> InUserLockAsync<T>(this MaentlDbContext db, Guid userId, Func<Task<T>> work) =>
+            db.InLockAsync("suggestions:" + userId, work);
     }
 
     /// <summary>

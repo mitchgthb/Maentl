@@ -73,7 +73,7 @@ namespace Maentl.Auth
         {
             // Same answer for every refusal; the limits keep oversized input away from the password hasher.
             if (string.IsNullOrWhiteSpace(body.Email) || string.IsNullOrEmpty(body.Password)
-                || body.Email.Length > 256 || body.Password.Length > MaxPasswordLength) return SignInFailed();
+                || body.Email.Length > 256 || body.Email.Any(char.IsControl) || body.Password.Length > MaxPasswordLength) return SignInFailed();
 
             var from = http.Connection.RemoteIpAddress;
             var user = await users.FindByEmailAsync(body.Email);

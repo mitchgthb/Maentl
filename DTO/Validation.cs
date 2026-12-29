@@ -63,6 +63,16 @@ namespace DTO
         public override bool IsValid(object? value) => value is not string text || !text.Any(IsHidden);
     }
 
+    /// <summary>
+    /// No empty places in a list: JSON may hold null where the type says there is an item. Every list in
+    /// a request has this (a test checks it), so no service meets one.
+    /// </summary>
+    [AttributeUsage(AttributeTargets.Property | AttributeTargets.Parameter)]
+    public sealed class NoNullItemsAttribute() : ValidationAttribute("The list has an empty item.")
+    {
+        public override bool IsValid(object? value) => value is not IEnumerable items || items.Cast<object?>().All(i => i is not null);
+    }
+
     /// <summary>Every text in the list must match the pattern (blank entries are ignored: the service drops them).</summary>
     [AttributeUsage(AttributeTargets.Property | AttributeTargets.Parameter)]
     public sealed class EachMatchesAttribute(string pattern) : ValidationAttribute

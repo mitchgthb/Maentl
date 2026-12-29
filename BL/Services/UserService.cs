@@ -49,7 +49,26 @@ namespace BL.Services
             return user is null ? null : ToResponse(user);
         }
 
-        public async Task<UserResponse> CreateOrUpdateAsync(UserRequest request)
+        /// <summary>
+        /// Changes to the people of a firm happen one after another, and whether the caller may make them is
+        /// looked up again once it is their turn. Otherwise two admins who remove each other at the same
+        /// moment both succeed, and the firm has no admin left.
+        /// </summary>
+        /// <param name="work">Gives the result and whose open connections end with it, which happens once it is saved.</param>
+        private async Task<T> AsAdminAsync<T>(Func<Task<(T Result, Guid? EndsSessions)>> work)
+        {
+            var (result, ended) = await _db.InLockAsync("firm-people:" + TenantId, async () =>
+            {
+                var caller = await TenantUsers.AsNoTracking().Where(u => u.Id == _tenant.UserId && u.IsActive).Select(u => u.Roles).FirstOrDefaultAsync();
+                if (caller is null || !RolePermissions.For(caller).Contains(Permission.UsersManage))
+                    throw DomainException.Forbidden("You can no longer manage people.");
+                return await work();
+            });
+            if (ended is { } id) _live.End(id);
+            return result;
+        }
+
+        public Task<UserResponse> CreateOrUpdateAsync(UserRequest request) => AsAdminAsync<UserResponse>(async () =>
         {
             var roles = request.Roles.Distinct().Order().ToList();
             var existing = await FindInTenantAsync(request.Email);
@@ -73,9 +92,9 @@ namespace BL.Services
                             lead.IsLead = false;
                 }
                 AddAudit("Updated", existing, before, AuditState(existing));
-                if (changesRoles) await SaveAndEndSessionsAsync(existing);
+                if (changesRoles) await SaveWithNewStampAsync(existing);
                 else ThrowOnError(await _userManager.UpdateAsync(existing));
-                return ToResponse(existing);
+                return (ToResponse(existing), changesRoles ? existing.Id : null);
             }
 
             // A user with this email in another tenant must not be touched or revealed.
@@ -94,10 +113,10 @@ namespace BL.Services
             };
             AddAudit("Created", user, null, AuditState(user));
             ThrowOnError(await _userManager.CreateAsync(user));
-            return ToResponse(user);
-        }
+            return (ToResponse(user), null);
+        });
 
-        public async Task DeactivateAsync(Guid id)
+        public Task DeactivateAsync(Guid id) => AsAdminAsync<bool>(async () =>
         {
             // The admin doing this stays, so a firm cannot lose its last one here.
             if (id == _tenant.UserId) throw DomainException.Forbidden("You cannot deactivate yourself.");
@@ -108,27 +127,31 @@ namespace BL.Services
             AddAudit("Updated", user, before, AuditState(user));
 
             // Their desktop apps and extensions stop at their next request, and an open pairing code is void.
+            // The code comes first: used just before, its device is found below; used from now on, one of the
+            // two finds the code already gone and is refused.
+            _db.DeviceEnrolmentCodes.RemoveRange(await _db.DeviceEnrolmentCodes.Where(c => c.UserId == user.Id).ToListAsync());
             var now = DateTime.UtcNow;
             foreach (var device in await _db.Devices.Where(d => d.UserId == user.Id && d.RevokedAt == null).ToListAsync())
             {
                 device.RevokedAt = now;
                 device.RevokedBy = _tenant.UserEmail;
             }
-            _db.DeviceEnrolmentCodes.RemoveRange(await _db.DeviceEnrolmentCodes.Where(c => c.UserId == user.Id).ToListAsync());
-            await SaveAndEndSessionsAsync(user);
-        }
+            await SaveWithNewStampAsync(user);
+            return (true, user.Id);
+        });
 
-        public async Task ReactivateAsync(Guid id)
+        public Task ReactivateAsync(Guid id) => AsAdminAsync<bool>(async () =>
         {
             var user = await LoadAsync(id);
-            if (user.IsActive) return;
+            if (user.IsActive) return (false, null);
             var before = AuditState(user);
             user.IsActive = true;
             AddAudit("Updated", user, before, AuditState(user));
-            await SaveAndEndSessionsAsync(user);
-        }
+            await SaveWithNewStampAsync(user);
+            return (true, user.Id);
+        });
 
-        public async Task ResetMfaAsync(Guid id)
+        public Task ResetMfaAsync(Guid id) => AsAdminAsync<bool>(async () =>
         {
             // Otherwise a stolen session could put the thief's own phone in its place.
             if (id == _tenant.UserId) throw DomainException.Forbidden("You cannot reset your own sign-in. Ask another admin.");
@@ -142,8 +165,9 @@ namespace BL.Services
             user.TwoFactorEnabled = false;
             _db.RemoveRange(passkeys);
             _db.UserTokens.RemoveRange(secrets);
-            await SaveAndEndSessionsAsync(user);
-        }
+            await SaveWithNewStampAsync(user);
+            return (true, user.Id);
+        });
 
         // ---------- Invitations ----------
 
@@ -154,7 +178,7 @@ namespace BL.Services
         /// <summary>How long an invitation works.</summary>
         public static readonly TimeSpan InvitationLifetime = TimeSpan.FromDays(3);
 
-        public async Task<InvitationResponse> InviteAsync(Guid id)
+        public Task<InvitationResponse> InviteAsync(Guid id) => AsAdminAsync<InvitationResponse>(async () =>
         {
             var user = await LoadAsync(id);
             if (!user.IsActive) throw DomainException.Conflict("This person is deactivated.");
@@ -163,9 +187,9 @@ namespace BL.Services
 
             AddAudit("Created", user, null, JsonSerializer.Serialize(new { user.Email, user.DisplayName }), Invitation);
             var expires = DateTime.UtcNow + InvitationLifetime;
-            await SaveAndEndSessionsAsync(user); // a new stamp: earlier invitations stop working
-            return new InvitationResponse(user.Id, await _userManager.GenerateUserTokenAsync(user, TokenOptions.DefaultProvider, Invitation), expires);
-        }
+            await SaveWithNewStampAsync(user); // earlier invitations stop working
+            return (new InvitationResponse(user.Id, await _userManager.GenerateUserTokenAsync(user, TokenOptions.DefaultProvider, Invitation), expires), user.Id);
+        });
 
         public async Task<AppUser?> AcceptInvitationAsync(Guid id, string token, string password)
         {
@@ -183,11 +207,7 @@ namespace BL.Services
         /// Saves everything changed so far together with a new security stamp, in one transaction: the
         /// change never counts while the old sessions still do. Every request checks the stamp.
         /// </summary>
-        private async Task SaveAndEndSessionsAsync(AppUser user)
-        {
-            ThrowOnError(await _userManager.UpdateSecurityStampAsync(user));
-            _live.End(user.Id);
-        }
+        private async Task SaveWithNewStampAsync(AppUser user) => ThrowOnError(await _userManager.UpdateSecurityStampAsync(user));
 
         private static string AuditState(AppUser u) =>
             JsonSerializer.Serialize(new { u.Email, u.DisplayName, Roles = u.Roles.Select(r => r.ToString()), u.IsActive });

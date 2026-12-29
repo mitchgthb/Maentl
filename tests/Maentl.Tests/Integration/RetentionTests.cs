@@ -36,14 +36,17 @@ public sealed class RetentionTests(TestApp app) : IClassFixture<TestApp>
         Assert.Equal(HttpStatusCode.BadRequest, (await carol.PutAsJsonAsync("/api/firm/settings", new { activityRetentionDays = 3 }, Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await carol.PutAsJsonAsync("/api/firm/settings", new { activityRetentionDays = 1000 }, Ct)).StatusCode);
 
+        // Other tests change firm B's settings too, before or after this one.
+        Task<long> ChangesByCarol() => app.ScalarAsync<long>(
+            $"SELECT count(*) FROM \"AuditEvents\" WHERE \"TenantId\" = '{TestApp.FirmB}' AND \"EntityType\" = 'Tenant' AND \"ActorEmail\" = '{TestApp.CarolB}'");
+        var before = await ChangesByCarol();
         var changed = await carol.PutAsJsonAsync("/api/firm/settings", new { activityRetentionDays = 30 }, Ct);
         Assert.Equal(HttpStatusCode.OK, changed.StatusCode);
         Assert.Equal(30, (await changed.Content.ReadFromJsonAsync<SettingsBody>(Ct))!.ActivityRetentionDays);
 
         // Only firm B changed, and the change is in firm B's audit log.
         Assert.Equal(60, await app.ScalarAsync<int>($"SELECT \"ActivityRetentionDays\" FROM \"Tenants\" WHERE \"Id\" = '{TestApp.FirmA}'"));
-        Assert.Equal(1L, await app.ScalarAsync<long>(
-            $"SELECT count(*) FROM \"AuditEvents\" WHERE \"TenantId\" = '{TestApp.FirmB}' AND \"EntityType\" = 'Tenant' AND \"ActorEmail\" = '{TestApp.CarolB}'"));
+        Assert.Equal(before + 1, await ChangesByCarol());
 
         // The database refuses a nonsense period even without the API.
         await Assert.ThrowsAnyAsync<Npgsql.PostgresException>(() =>

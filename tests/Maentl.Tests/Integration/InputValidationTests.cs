@@ -60,7 +60,7 @@ public sealed class InputValidationTests(TestApp app) : IClassFixture<TestApp>
 
         object Dossier(int year, string? deadline = null, string? notes = null) => new
         {
-            clientId = app.ClientAId, serviceTypeId = app.ServiceTypeAId, taxYear = year, deadline, chargeBasis = "Standard", status = "Open", notes,
+            clientId = app.ClientAId, serviceTypeId = app.ServiceTypeAId, taxYear = year, deadline, chargeBasis = "Standard", status = "InProgress", notes,
         };
         Assert.Equal(HttpStatusCode.BadRequest, await PostAsync(bob, "/api/dossiers", Dossier(1999)));
         Assert.Equal(HttpStatusCode.BadRequest, await PostAsync(bob, "/api/dossiers", Dossier(2030, deadline: "2200-01-01")));

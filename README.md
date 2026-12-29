@@ -91,6 +91,10 @@ dotnet run --project Maentl
 - **Taking access away**: every request checks the session's security stamp in the database
   (`Maentl/Auth/SessionGuard.cs`). A role change, deactivation or new MFA key ends that person's browser
   sessions and live connections at once. After a role change they sign in again.
+- **Two requests at the same moment** (`BL/NamedLock.cs`): work that first looks and then changes takes a named lock
+  in the database, so the second request waits and looks again. Changes to a firm's people go one after another, and
+  whether the caller is still an admin is checked once it is their turn: two admins who remove each other cannot leave
+  the firm without one. One person has one open pairing code.
 - **Cross-firm links**: foreign keys include `TenantId` (`(TenantId, Id)`), so even the database owner
   cannot attach firm A's time to firm B's dossier.
 - **Authorization**: an endpoint without a rule of its own is closed. Code checks a permission, never
@@ -126,7 +130,14 @@ dotnet run --project Maentl
   order and at most 400 days. Names and notes refuse control characters and invisible
   text-direction marks. The web app mirrors the rules while you type (`src/lib/inputRules.ts`) and
   shows readable messages. Oversized sign-in input fails like a wrong password, before it reaches
-  the password hasher. The CSV import applies the same shapes.
+  the password hasher. The CSV import applies the same shapes. A list in a request type needs
+  `[NoNullItems]`, as JSON may hold `null` in it; `DeserialisationTests` checks that.
+  Fields a request type does not have are ignored; `ServerAttackTests` checks that no request can set
+  what the server decides (firm, owner, status, amounts).
+- **Ids of others**: `ServerAttackTests` calls every address that holds an id with those of another firm and of a
+  colleague, and fails when a new address with an id is not on its list.
+- **Data never chooses the type**: JSON is read into fixed types. `DeserialisationTests` fails when code uses a
+  reader that takes a type name from the data (such as `BinaryFormatter` or `TypeNameHandling`).
 - **Values in the database** (`Maentl.SQL.Repository/ValueChecks.cs`): PostgreSQL checks the same shapes
   again (minutes, amounts, dates, KvK and VAT numbers, names, statuses), so a bug or an import cannot
   store nonsense. A changed pattern in `DTO/Contracts.cs` needs the same change there, with a migration.

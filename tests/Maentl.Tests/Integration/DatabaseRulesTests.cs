@@ -439,7 +439,11 @@ public sealed class DatabaseRulesTests(TestApp app) : IClassFixture<TestApp>
         await using var owner = new NpgsqlConnection(app.OwnerConnection);
         await owner.OpenAsync(Ct);
         await using var transaction = await owner.BeginTransactionAsync(Ct);
-        if (table == "MicrosoftConnections") await RunAsync(owner, InsertDirectory);
+        if (table == "MicrosoftConnections")
+        {
+            await RunAsync(owner, InsertDirectory);
+            await RunAsync(owner, $"DELETE FROM \"{table}\" WHERE \"UserId\" = '{alice}'"); // one per person; another test may have made it
+        }
         if (insert is not null) await RunAsync(owner, insert);
         Assert.Equal(1, await CountAsync(owner, $"(SELECT 1 FROM \"{table}\" WHERE {row} LIMIT 1) AS r")); // there is a row to refuse
         await RefusedAsync(PostgresErrorCodes.CheckViolation, owner, $"UPDATE \"{table}\" SET {set} WHERE {row}");
