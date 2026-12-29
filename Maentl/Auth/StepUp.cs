@@ -34,7 +34,7 @@ namespace Maentl.Auth
         /// <summary>In the problem response, so the web app knows to ask for the second factor and try again.</summary>
         public const string ProblemCode = "step_up_required";
 
-        /// <summary>The moment the second factor was given. Only in the session cookie: user tokens never carry it.</summary>
+        /// <summary>The moment the second factor was given. Only in the session cookie.</summary>
         public static Claim Now(TimeProvider time) =>
             new(AppClaims.SecondFactorAt, time.GetUtcNow().ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture));
 

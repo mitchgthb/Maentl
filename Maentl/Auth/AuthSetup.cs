@@ -22,7 +22,7 @@ namespace Maentl.Auth
         public const string AuthMethod = "amr";
         public const string Mfa = "mfa";
 
-        /// <summary>The UserSession row this cookie or user token belongs to.</summary>
+        /// <summary>The UserSession row this cookie belongs to.</summary>
         public const string SessionId = "sid";
 
         /// <summary>When the second factor was last given, in Unix seconds (see StepUp).</summary>
@@ -31,9 +31,6 @@ namespace Maentl.Auth
         /// <summary>Set only in device tokens (desktop app, extension).</summary>
         public const string DeviceId = "device_id";
         public const string DeviceKind = "device_kind";
-
-        /// <summary>Set only in user access tokens: a hash of the security stamp, so ending the sessions ends them too.</summary>
-        public const string SessionHash = "session_hash";
     }
 
     public static class Policies
@@ -51,7 +48,14 @@ namespace Maentl.Auth
 
     public static class RateLimits
     {
+        /// <summary>Signing in, codes, invitations and pairing.</summary>
         public const string Auth = "auth";
+        /// <summary>Devices asking for a token, each about every 15 minutes. Apart, so they never use up the sign-ins of their office.</summary>
+        public const string Devices = "devices";
+
+        // Per connection, and a whole office can be behind one. Guessing is stopped per person (GuessLimit).
+        public const int AuthPerMinute = 60;
+        public const int DevicesPerMinute = 300;
     }
 
     public static class AuthSchemes
@@ -206,6 +210,7 @@ namespace Maentl.Auth
                 .AddUserStore<ProtectedSecretsUserStore>() // recovery codes as hashes only, authenticator secrets encrypted
                 .AddSignInManager<AppSignInManager>()
                 .AddClaimsPrincipalFactory<AppClaimsPrincipalFactory>()
+                .AddPasswordValidator<EasyPasswords>()
                 .AddDefaultTokenProviders()
                 .AddTokenProvider<SingleUseAuthenticatorProvider>(TokenOptions.DefaultAuthenticatorProvider); // each code works once
 
@@ -329,20 +334,24 @@ namespace Maentl.Auth
                     .RequireClaim(AppClaims.TenantId)
                     .AddRequirements(new IngestRequirement()));
             services.AddScoped<SessionGuard>();
+            services.AddSingleton<GuessLimit>();
             services.AddScoped<BL.Access.IAccessService, BL.Access.AccessService>();
             services.AddScoped<IAuthorizationHandler, PermissionHandler>();
             services.AddSingleton<IAuthorizationHandler, StepUpHandler>();
             services.AddSingleton<IAuthorizationMiddlewareResultHandler, StepUpResultHandler>();
             services.AddScoped<IAuthorizationHandler, IngestRequirementHandler>();
 
-            // Brute-force protection on sign-in and token endpoints, per client IP.
-            var authPermitsPerMinute = config.GetValue("RateLimits:AuthPerMinute", 10);
+            // Limits on sign-in and token endpoints, per connection (ClientNetwork).
+            static RateLimitPartition<string> PerMinute(HttpContext http, int permits) => RateLimitPartition.GetFixedWindowLimiter(
+                ClientNetwork.Of(http.Connection.RemoteIpAddress),
+                _ => new FixedWindowRateLimiterOptions { PermitLimit = permits, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 });
+            var auth = config.GetValue("RateLimits:AuthPerMinute", RateLimits.AuthPerMinute);
+            var devices = config.GetValue("RateLimits:DevicesPerMinute", RateLimits.DevicesPerMinute);
             services.AddRateLimiter(o =>
             {
                 o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-                o.AddPolicy(RateLimits.Auth, ctx => RateLimitPartition.GetFixedWindowLimiter(
-                    ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-                    _ => new FixedWindowRateLimiterOptions { PermitLimit = authPermitsPerMinute, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+                o.AddPolicy(RateLimits.Auth, http => PerMinute(http, auth));
+                o.AddPolicy(RateLimits.Devices, http => PerMinute(http, devices));
             });
 
             return services;

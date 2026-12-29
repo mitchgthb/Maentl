@@ -156,7 +156,7 @@ else
     await OpenIddictSetup.RegisterClientsAsync(scope.ServiceProvider, app.Configuration);
 }
 
-// Order matters: refused requests and headers, errors, the web app's files, CORS, CSRF check, rate limits, authentication, ended sessions, authorization, endpoints.
+// Order matters: refused requests and headers, errors, the web app's files, CORS, CSRF check, rate limits, authentication, authorization, endpoints.
 app.UseHttpHardening();
 app.UseExceptionHandler();
 app.UseWebApp();
@@ -164,7 +164,6 @@ app.UseCors();
 app.UseMiddleware<CsrfHeaderMiddleware>();
 app.UseRateLimiter();
 app.UseAuthentication();
-app.UseMiddleware<UserTokenMiddleware>();
 app.UseAuthorization();
 
 app.MapBffEndpoints();

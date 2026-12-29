@@ -2,9 +2,9 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 import { safeReturnUrl } from "../src/lib/returnUrl.ts"
 
-const connect = "/connect/authorize?client_id=x&redirect_uri=http%3A%2F%2F127.0.0.1%3A5000%2F&scope=openid%20api&state=a_b-c~d"
+const query = "/time?from=2026-12-01&to=http%3A%2F%2F127.0.0.1%3A5000%2F&q=a%20b&state=a_b-c~d"
 
-for (const own of ["/", "/inbox", "/my-data", "/dossiers/01a238f2-2a75-753d-a63a-5feca62690d7", connect])
+for (const own of ["/", "/inbox", "/my-data", "/dossiers/01a238f2-2a75-753d-a63a-5feca62690d7", query])
   test(`keeps ${own}`, () => assert.equal(safeReturnUrl(own), own))
 
 const hostile = [

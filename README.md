@@ -47,11 +47,21 @@ dotnet run --project Maentl
 
 ## Security model (summary)
 
-- **Sign-in**: ASP.NET Core Identity (PBKDF2 password hashing, lockout after 5 failures, rate limits)
-  with mandatory TOTP MFA; each code works once (`SingleUseAuthenticatorProvider`). A password-only session can only reach the MFA setup endpoints.
+- **Sign-in**: ASP.NET Core Identity (PBKDF2 password hashing) with mandatory TOTP MFA; each code works once (`SingleUseAuthenticatorProvider`). A password-only session can only reach the MFA setup endpoints.
   On the **Security** page people can add passkeys (WebAuthn, built into ASP.NET Core Identity) and then
   sign in without password or code. Passkeys work only on the configured site and always with the
   device's own check (fingerprint, face or PIN). The authenticator app stays on as the way back in.
+- **Guessing** (`GuessLimit`): 5 wrong passwords per person and place, 30 per person from everywhere, 5 wrong
+  codes per person, then 15 minutes of waiting. Tries count before they are looked at, so many at once do
+  not slip through. A stranger's wrong passwords do not lock the person out elsewhere, and a passkey always
+  works. The counters are in memory, per API instance. Every refused sign-in gives the same answer after
+  checking one password, so neither text nor time shows who has an account. Per connection (an IPv4 address,
+  or an IPv6 /56) there are 60 sign-in requests and 300 device tokens a minute (`RateLimits:AuthPerMinute`,
+  `RateLimits:DevicesPerMinute`); that needs the right `Proxy:TrustedNetworks`.
+- **Passwords**: at least 12 characters and not easy to guess (`EasyPasswords`): common words, own names,
+  years, rows of keys and repeats hardly count. Nothing is looked up outside the server.
+- **Tokens**: only paired devices get one (15 minutes, only for sending activity). A session or password
+  cannot be turned into a token; there is no authorize endpoint and there are no refresh tokens.
 - **Invitations**: a firm admin invites someone on the **People** page and passes the link on (there is no
   e-mail yet). It works once, for 3 days; a newer invitation, the first password or a deactivation ends it,
   and the key sits after the `#`, so it reaches no log. Someone who already has a password cannot be
@@ -80,7 +90,7 @@ dotnet run --project Maentl
   `TimeScope.cs`; `DatabaseRulesTests` fails when the two differ.
 - **Taking access away**: every request checks the session's security stamp in the database
   (`Maentl/Auth/SessionGuard.cs`). A role change, deactivation or new MFA key ends that person's browser
-  sessions, user tokens and live connections at once. After a role change they sign in again.
+  sessions and live connections at once. After a role change they sign in again.
 - **Cross-firm links**: foreign keys include `TenantId` (`(TenantId, Id)`), so even the database owner
   cannot attach firm A's time to firm B's dossier.
 - **Authorization**: an endpoint without a rule of its own is closed. Code checks a permission, never

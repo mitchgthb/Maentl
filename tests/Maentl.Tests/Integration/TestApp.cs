@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using Enums;
 using Maentl.SQL.Model;
 using Maentl.SQL.Repository;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -58,6 +59,22 @@ public sealed class TestApp : IAsyncLifetime
     }
 
     public ShiftedClock Clock { get; } = new();
+
+    /// <summary>The test server has no real connections: this header says where a request comes from.</summary>
+    public const string AddressHeader = "X-Test-Address";
+
+    private sealed class FromAddress : IStartupFilter
+    {
+        public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
+        {
+            app.Use((http, go) =>
+            {
+                if (http.Request.Headers.TryGetValue(AddressHeader, out var address)) http.Connection.RemoteIpAddress = System.Net.IPAddress.Parse(address.ToString());
+                return go(http);
+            });
+            next(app);
+        };
+    }
 
     public string AnchorFile { get; } = Path.Combine(Path.GetTempPath(), $"midiora-test-anchors-{Guid.NewGuid():N}.jsonl");
 
@@ -151,6 +168,7 @@ public sealed class TestApp : IAsyncLifetime
             b.UseSetting("Microsoft365:Certificate:Path", KeyCertificate.Path);
             b.UseSetting("Microsoft365:Certificate:Password", KeyCertificate.Password);
             b.ConfigureServices(s => s.AddSingleton<TimeProvider>(Clock));
+            b.ConfigureServices(s => s.AddTransient<IStartupFilter, FromAddress>());
             b.ConfigureTestServices(s =>
             {
                 s.AddSingleton<global::Microsoft.Identity.Client.IMsalHttpClientFactory>(new Maentl.Auth.MicrosoftHttp(Microsoft));

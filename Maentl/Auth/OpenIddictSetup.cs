@@ -1,4 +1,3 @@
-using System.Collections.Immutable;
 using System.Security.Claims;
 using System.Security.Cryptography.X509Certificates;
 using Maentl.SQL.Model;
@@ -6,7 +5,6 @@ using Maentl.SQL.Repository;
 using Microsoft.AspNetCore;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Identity;
-using Microsoft.Extensions.Primitives;
 using OpenIddict.Abstractions;
 using OpenIddict.Server.AspNetCore;
 using static OpenIddict.Abstractions.OpenIddictConstants;
@@ -14,13 +12,12 @@ using static OpenIddict.Abstractions.OpenIddictConstants;
 namespace Maentl.Auth
 {
     /// <summary>
-    /// OpenID Connect server for the native clients (desktop tray app, browser extension):
-    /// authorization code + PKCE, short access tokens, rotating refresh tokens.
-    /// The web app does not use tokens; it uses the session cookie.
+    /// Gives paired devices (desktop tray app, browser extension) their short access tokens, and nothing
+    /// else: there is no way to turn a person's session or password into a token. The web app does not use
+    /// tokens; it uses the session cookie.
     /// </summary>
     public static class OpenIddictSetup
     {
-        public const string ApiScope = "api";
         public const string DesktopClientId = "maentl-desktop";
         public const string ExtensionClientId = "maentl-extension";
 
@@ -43,18 +40,14 @@ namespace Maentl.Auth
                 .AddCore(o => o.UseEntityFrameworkCore().UseDbContext<MaentlDbContext>())
                 .AddServer(o =>
                 {
-                    o.SetAuthorizationEndpointUris("connect/authorize")
-                     .SetTokenEndpointUris("connect/token");
+                    o.SetTokenEndpointUris("connect/token");
+                    // Nobody needs to look these up: only this server reads its tokens.
+                    o.SetConfigurationEndpointUris(Array.Empty<string>())
+                     .SetJsonWebKeySetEndpointUris(Array.Empty<string>());
 
-                    o.AllowAuthorizationCodeFlow()
-                     .RequireProofKeyForCodeExchange()
-                     .AllowRefreshTokenFlow()
-                     .AllowCustomFlow(DeviceGrantType);
-
-                    o.RegisterScopes(Scopes.OfflineAccess, ApiScope, IngestScope);
-
-                    o.SetAccessTokenLifetime(TimeSpan.FromMinutes(15))
-                     .SetRefreshTokenLifetime(TimeSpan.FromDays(14));
+                    o.AllowCustomFlow(DeviceGrantType);
+                    o.RegisterScopes(IngestScope);
+                    o.SetAccessTokenLifetime(TimeSpan.FromMinutes(15));
 
                     if (IsLocal(env))
                     {
@@ -68,7 +61,6 @@ namespace Maentl.Auth
                     }
 
                     var aspNetCore = o.UseAspNetCore()
-                        .EnableAuthorizationEndpointPassthrough()
                         .EnableTokenEndpointPassthrough();
                     if (IsLocal(env))
                         aspNetCore.DisableTransportSecurityRequirement();
@@ -95,33 +87,11 @@ namespace Maentl.Auth
         {
             var manager = services.GetRequiredService<IOpenIddictApplicationManager>();
 
-            var desktop = new OpenIddictApplicationDescriptor
+            // Devices only ever use their own credential.
+            static OpenIddictApplicationDescriptor Device(string id, string name) => new()
             {
-                ClientId = DesktopClientId,
-                DisplayName = "Midiora desktop app",
-                ClientType = ClientTypes.Public,
-                ConsentType = ConsentTypes.Implicit, // our own app: no consent screen
-                Permissions =
-                {
-                    Permissions.Endpoints.Authorization,
-                    Permissions.Endpoints.Token,
-                    Permissions.GrantTypes.AuthorizationCode,
-                    Permissions.GrantTypes.RefreshToken,
-                    Permissions.Prefixes.GrantType + DeviceGrantType,
-                    Permissions.ResponseTypes.Code,
-                    Permissions.Prefixes.Scope + ApiScope,
-                    Permissions.Prefixes.Scope + Scopes.OfflineAccess,
-                    Permissions.Prefixes.Scope + IngestScope,
-                },
-                Requirements = { Requirements.Features.ProofKeyForCodeExchange },
-            };
-            desktop.RedirectUris.Add(new Uri(config["OpenIddict:DesktopRedirectUri"] ?? "http://127.0.0.1:53712/callback"));
-
-            // The extension only ever uses its device credential.
-            var extension = new OpenIddictApplicationDescriptor
-            {
-                ClientId = ExtensionClientId,
-                DisplayName = "Midiora browser extension",
+                ClientId = id,
+                DisplayName = name,
                 ClientType = ClientTypes.Public,
                 ConsentType = ConsentTypes.Implicit,
                 Permissions =
@@ -132,7 +102,7 @@ namespace Maentl.Auth
                 },
             };
 
-            foreach (var descriptor in new[] { desktop, extension })
+            foreach (var descriptor in new[] { Device(DesktopClientId, "Midiora desktop app"), Device(ExtensionClientId, "Midiora browser extension") })
             {
                 if (await manager.FindByClientIdAsync(descriptor.ClientId!) is { } existing)
                     await manager.UpdateAsync(existing, descriptor);
@@ -143,54 +113,15 @@ namespace Maentl.Auth
 
         public static void MapOpenIddictEndpoints(this IEndpointRouteBuilder app)
         {
-            app.MapMethods("/connect/authorize", [HttpMethods.Get, HttpMethods.Post], AuthorizeAsync).AllowAnonymous().ExcludeFromDescription();
-            app.MapPost("/connect/token", TokenAsync).AllowAnonymous().RequireRateLimiting(RateLimits.Auth).ExcludeFromDescription();
+            app.MapPost("/connect/token", TokenAsync).AllowAnonymous().RequireRateLimiting(RateLimits.Devices).ExcludeFromDescription();
         }
 
-        // The user signs in through the web app (password + MFA); the cookie then authorizes the native client.
-        private static async Task<IResult> AuthorizeAsync(HttpContext http, UserManager<AppUser> users, SignInManager<AppUser> signIn)
+        private static async Task<IResult> TokenAsync(HttpContext http, SignInManager<AppUser> signIn)
         {
             var request = http.GetOpenIddictServerRequest() ?? throw new InvalidOperationException("Not an OpenID Connect request.");
-
-            var session = await http.AuthenticateAsync(IdentityConstants.ApplicationScheme);
-            if (!session.Succeeded || !session.Principal.HasMfa())
-            {
-                var parameters = http.Request.HasFormContentType
-                    ? http.Request.Form.Select(p => KeyValuePair.Create(p.Key, p.Value))
-                    : http.Request.Query.Select(p => KeyValuePair.Create(p.Key, p.Value));
-                var returnUrl = http.Request.PathBase + http.Request.Path + QueryString.Create(parameters);
-                return Results.Redirect("/login?returnUrl=" + Uri.EscapeDataString(returnUrl));
-            }
-
-            var user = await users.GetUserAsync(session.Principal);
-            if (user is null || !await signIn.CanSignInAsync(user))
-                return Forbid(Errors.AccessDenied, "The user cannot sign in.");
-
-            var principal = await CreateTokenPrincipalAsync(signIn, user, session.Principal.GetSessionId(), request.GetScopes());
-            return Results.SignIn(principal, authenticationScheme: OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
-        }
-
-        // Code and refresh-token exchanges: re-check the user every time, so deactivation or a
-        // password change (new security stamp) stops refresh tokens from working. So does the end of the
-        // session they came from.
-        private static async Task<IResult> TokenAsync(HttpContext http, UserManager<AppUser> users, SignInManager<AppUser> signIn)
-        {
-            var request = http.GetOpenIddictServerRequest() ?? throw new InvalidOperationException("Not an OpenID Connect request.");
-            if (request.GrantType == DeviceGrantType)
-                return await DeviceTokenAsync(request, http.RequestServices.GetRequiredService<BL.Devices.IDeviceService>(), signIn);
-            if (!request.IsAuthorizationCodeGrantType() && !request.IsRefreshTokenGrantType())
-                return Forbid(Errors.UnsupportedGrantType, "Grant type not supported.");
-
-            var result = await http.AuthenticateAsync(OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
-            var user = result.Principal is null ? null : await users.FindByIdAsync(result.Principal.GetClaim(Claims.Subject) ?? "");
-            if (user is null || !await signIn.CanSignInAsync(user)
-                || !await http.RequestServices.GetRequiredService<SessionGuard>().IsCurrentAsync(result.Principal!))
-            {
-                return Forbid(Errors.InvalidGrant, "The token is no longer valid.");
-            }
-
-            var principal = await CreateTokenPrincipalAsync(signIn, user, result.Principal!.GetSessionId(), result.Principal!.GetScopes());
-            return Results.SignIn(principal, authenticationScheme: OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
+            return request.GrantType == DeviceGrantType
+                ? await DeviceTokenAsync(request, http.RequestServices.GetRequiredService<BL.Devices.IDeviceService>(), signIn)
+                : Forbid(Errors.UnsupportedGrantType, "Grant type not supported.");
         }
 
         // A device token: the user it belongs to, the device, and only the ingest scope. It has no
@@ -219,27 +150,6 @@ namespace Maentl.Auth
             identity.SetScopes(IngestScope);
             identity.SetDestinations(_ => [Destinations.AccessToken]);
             return Results.SignIn(new ClaimsPrincipal(identity), authenticationScheme: OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
-        }
-
-        private static async Task<ClaimsPrincipal> CreateTokenPrincipalAsync(
-            SignInManager<AppUser> signIn, AppUser user, Guid? sessionId, ImmutableArray<string> requestedScopes)
-        {
-            var principal = await signIn.CreateUserPrincipalAsync(user);
-            var identity = (ClaimsIdentity)principal.Identity!;
-
-            // Tokens are only issued after a password + MFA sign-in.
-            identity.SetClaim(AppClaims.AuthMethod, AppClaims.Mfa);
-            identity.SetClaim(AppClaims.SessionId, (sessionId ?? throw new InvalidOperationException("No session.")).ToString());
-            identity.SetClaim(AppClaims.SessionHash, SessionGuard.Hash(user.SecurityStamp!));
-            identity.SetScopes(requestedScopes.Intersect([ApiScope, Scopes.OfflineAccess]));
-            identity.SetDestinations(claim => claim.Type switch
-            {
-                "AspNet.Identity.SecurityStamp" => [], // kept inside the refresh token only
-                Claims.Subject or Claims.Name or Claims.Email
-                    or AppClaims.TenantId or AppClaims.DisplayName or AppClaims.AuthMethod or AppClaims.SessionId or AppClaims.SessionHash => [Destinations.AccessToken],
-                _ => [],
-            });
-            return principal;
         }
 
         private static IResult Forbid(string error, string description) => Results.Forbid(

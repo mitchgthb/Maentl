@@ -90,7 +90,7 @@ public sealed partial class PermissionMatrixTests(TestApp app) : IClassFixture<T
 
     /// <summary>Reachable without signing in.</summary>
     private static readonly string[] Public =
-        ["bffInvitation", "bffLogin", "bffLoginMfa", "bffLoginRecovery", "bffPasskeyLoginOptions", "bffPasskeyLogin", "bffUser", "enrolDevice", "/connect/authorize", "/connect/token"];
+        ["bffInvitation", "bffLogin", "bffLoginMfa", "bffLoginRecovery", "bffPasskeyLoginOptions", "bffPasskeyLogin", "bffUser", "enrolDevice", "/connect/token"];
 
     /// <summary>Reachable after the password, before MFA is set up.</summary>
     private static readonly string[] PasswordOnly = ["bffLogout", "bffMfaSetup", "bffMfaEnable"];

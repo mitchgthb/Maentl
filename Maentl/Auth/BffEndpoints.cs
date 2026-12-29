@@ -64,20 +64,32 @@ namespace Maentl.Auth
             After = after,
         };
 
-        private static async Task<IResult> LoginAsync(LoginRequest body, UserManager<AppUser> users, SignInManager<AppUser> signIn)
+        // Checked for whoever has no password to check, so that takes as long as a wrong one.
+        private static readonly AppUser Nobody = new();
+        private static readonly string NobodysPassword = new PasswordHasher<AppUser>().HashPassword(Nobody, Guid.NewGuid().ToString());
+
+        private static async Task<IResult> LoginAsync(
+            LoginRequest body, HttpContext http, UserManager<AppUser> users, SignInManager<AppUser> signIn, IPasswordHasher<AppUser> hasher, GuessLimit guesses)
         {
             // Same answer for every refusal; the limits keep oversized input away from the password hasher.
             if (string.IsNullOrWhiteSpace(body.Email) || string.IsNullOrEmpty(body.Password)
                 || body.Email.Length > 256 || body.Password.Length > MaxPasswordLength) return SignInFailed();
 
+            var from = http.Connection.RemoteIpAddress;
             var user = await users.FindByEmailAsync(body.Email);
-            if (user is null) return SignInFailed();
+            // Everything that refuses without looking at the password comes first, so every refusal hashes exactly once.
+            if (user is not { PasswordHash: not null } || !await signIn.CanSignInAsync(user) || await users.IsLockedOutAsync(user)
+                || !guesses.TryPassword(user.Id, from))
+            {
+                hasher.VerifyHashedPassword(Nobody, NobodysPassword, body.Password);
+                return SignInFailed();
+            }
 
-            var result = await signIn.PasswordSignInAsync(user, body.Password, isPersistent: false, lockoutOnFailure: true);
-            if (result.RequiresTwoFactor) return Results.Ok(new LoginResponse("mfa_required"));
+            var result = await signIn.PasswordSignInAsync(user, body.Password, isPersistent: false, lockoutOnFailure: false);
+            if (!result.RequiresTwoFactor && !result.Succeeded) return SignInFailed();
+            guesses.PasswordWasRight(user.Id, from);
             // Password-only session: can reach /bff/mfa/* to enrol, nothing else (fallback policy needs amr=mfa).
-            if (result.Succeeded) return Results.Ok(new LoginResponse("mfa_enrollment_required"));
-            return SignInFailed();
+            return Results.Ok(new LoginResponse(result.RequiresTwoFactor ? "mfa_required" : "mfa_enrollment_required"));
         }
 
         // The first password of an invited person. They are signed in with it at once, and set up MFA next.
@@ -98,10 +110,13 @@ namespace Maentl.Auth
             return result.Succeeded ? Results.Ok(new LoginResponse("mfa_enrollment_required")) : SignInFailed();
         }
 
-        private static async Task<IResult> LoginMfaAsync(CodeRequest body, SignInManager<AppUser> signIn)
+        private static async Task<IResult> LoginMfaAsync(CodeRequest body, SignInManager<AppUser> signIn, GuessLimit guesses)
         {
+            if (await signIn.GetTwoFactorAuthenticationUserAsync() is not { } user || !guesses.TryCode(user.Id)) return SignInFailed();
             var result = await signIn.TwoFactorAuthenticatorSignInAsync(Clean(body.Code), isPersistent: false, rememberClient: false);
-            return result.Succeeded ? Results.Ok(new LoginResponse("signed_in")) : SignInFailed();
+            if (!result.Succeeded) return SignInFailed();
+            guesses.CodeWasRight(user.Id);
+            return Results.Ok(new LoginResponse("signed_in"));
         }
 
         private static async Task<IResult> LoginRecoveryAsync(CodeRequest body, SignInManager<AppUser> signIn)

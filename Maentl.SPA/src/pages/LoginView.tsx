@@ -44,9 +44,6 @@ const LoginView: React.FC = () => {
     await refresh()
     if (status === "mfa_enrollment_required") {
       navigate("/mfa-setup", { replace: true })
-    } else if (returnUrl.startsWith("/connect/")) {
-      // Desktop app / extension sign-in: continue on the server.
-      window.location.assign(returnUrl)
     } else {
       navigate(returnUrl, { replace: true })
     }

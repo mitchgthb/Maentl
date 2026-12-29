@@ -60,7 +60,8 @@ namespace Maentl.Auth
         private static async Task<IResult> LoginAsync(PasskeyRequest body, UserManager<AppUser> users, SignInManager<AppUser> signIn)
         {
             if (await VerifyAsync(body.Credential, users, signIn) is not { } user) return BffEndpoints.SignInFailed();
-            if (!await signIn.CanSignInAsync(user) || await users.IsLockedOutAsync(user)) return BffEndpoints.SignInFailed();
+            // Not stopped by wrong passwords or codes: a passkey cannot be guessed, so this is the way in while someone else is trying.
+            if (!await signIn.CanSignInAsync(user)) return BffEndpoints.SignInFailed();
 
             // Both factors in one: having the device, and its check of who holds it.
             await signIn.SignInWithClaimsAsync(user, isPersistent: false, [BffEndpoints.MfaClaim()]);
@@ -88,19 +89,21 @@ namespace Maentl.Auth
         // ---------- Step-up ----------
 
         // Not with a recovery code: those are for signing in without the phone.
-        private static async Task<IResult> StepUpCodeAsync(BffEndpoints.CodeRequest body, HttpContext http, UserManager<AppUser> users, TimeProvider time)
+        private static async Task<IResult> StepUpCodeAsync(
+            BffEndpoints.CodeRequest body, HttpContext http, UserManager<AppUser> users, TimeProvider time, GuessLimit guesses)
         {
             const string wrong = "The code is not valid or was used before. Wait for the next one. After several wrong codes, wait 15 minutes.";
             var user = await users.GetUserAsync(http.User);
             if (user is null) return Results.Unauthorized();
 
-            // Wrong codes count together with wrong passwords, so a stolen session cannot keep guessing.
-            if (await users.IsLockedOutAsync(user)) return NotConfirmed(wrong);
+            // Counted together with the codes at sign-in, so a stolen session cannot keep guessing.
+            if (await users.IsLockedOutAsync(user) || !guesses.TryCode(user.Id)) return NotConfirmed(wrong);
             if (!await users.VerifyTwoFactorTokenAsync(user, users.Options.Tokens.AuthenticatorTokenProvider, BffEndpoints.Clean(body.Code)))
             {
                 await users.AccessFailedAsync(user);
                 return NotConfirmed(wrong);
             }
+            guesses.CodeWasRight(user.Id);
             await users.ResetAccessFailedCountAsync(user);
             await StepUp.RenewAsync(http, time);
             return Results.NoContent();

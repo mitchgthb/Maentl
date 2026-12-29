@@ -1,19 +1,14 @@
 using System.Net;
-using System.Net.Http.Headers;
 using System.Net.Http.Json;
-using System.Security.Cryptography;
-using System.Text;
-using System.Text.Json;
 using Enums;
 using Microsoft.AspNetCore.Http.Connections;
 using Microsoft.AspNetCore.SignalR.Client;
-using Microsoft.AspNetCore.WebUtilities;
 
 namespace Maentl.Tests.Integration;
 
 /// <summary>
-/// Access that was taken away stops at the next request, everywhere: other browser sessions, user
-/// tokens and their refresh tokens, open live connections, devices and pairing codes.
+/// Access that was taken away stops at the next request, everywhere: other browser sessions,
+/// open live connections, devices and pairing codes.
 /// </summary>
 public sealed class RevocationTests(TestApp app) : IClassFixture<TestApp>
 {
@@ -27,7 +22,7 @@ public sealed class RevocationTests(TestApp app) : IClassFixture<TestApp>
         (await admin.PostAsJsonAsync("/api/users", new { email, displayName = email, roles }, Ct)).EnsureSuccessStatusCode();
 
     [Fact]
-    public async Task A_role_change_ends_every_session_token_and_live_connection_of_that_person_only()
+    public async Task A_role_change_ends_every_session_and_live_connection_of_that_person_only()
     {
         app.SkipIfUnavailable();
         string eva = Mail("eva"), tim = Mail("tim");
@@ -35,24 +30,21 @@ public sealed class RevocationTests(TestApp app) : IClassFixture<TestApp>
         await app.AddUserAsync(tim, UserRole.Manager);
         var admin = await app.SignInAsync(TestApp.AdamA);
         HttpClient office = await app.SignInAsync(eva), home = await app.SignInAsync(eva), other = await app.SignInAsync(tim);
-        var (token, refresh) = await TokensAsync(home);
-        var bearer = Bearer(token);
         var closed = new TaskCompletionSource();
-        await using var live = Live(token);
+        await using var live = Live(await CookieAsync(eva));
         live.Closed += _ => { closed.TrySetResult(); return Task.CompletedTask; };
         await live.StartAsync(Ct);
 
-        foreach (var client in new[] { office, home, bearer, other }) Assert.Equal(HttpStatusCode.OK, await GetAsync(client, "/api/clients"));
+        foreach (var client in new[] { office, home, other }) Assert.Equal(HttpStatusCode.OK, await GetAsync(client, "/api/clients"));
 
         // A new name is not a reason to sign anybody out.
         (await admin.PostAsJsonAsync("/api/users", new { email = eva, displayName = "Eva", roles = new[] { "Manager" } }, Ct)).EnsureSuccessStatusCode();
         Assert.Equal(HttpStatusCode.OK, await GetAsync(office, "/api/clients"));
 
         await SetRolesAsync(admin, eva, "Consultant");
-        foreach (var client in new[] { office, home, bearer }) Assert.Equal(HttpStatusCode.Unauthorized, await GetAsync(client, "/api/clients"));
+        foreach (var client in new[] { office, home }) Assert.Equal(HttpStatusCode.Unauthorized, await GetAsync(client, "/api/clients"));
         Assert.Equal(HttpStatusCode.Unauthorized, await GetAsync(office, "/bff/user"));
         await closed.Task.WaitAsync(TimeSpan.FromSeconds(15), Ct);
-        Assert.Equal(HttpStatusCode.BadRequest, (await TokenAsync(new() { ["grant_type"] = "refresh_token", ["refresh_token"] = refresh })).StatusCode);
         Assert.Equal(HttpStatusCode.OK, await GetAsync(other, "/api/clients"));
 
         // Signing in again works, with the new role.
@@ -62,20 +54,18 @@ public sealed class RevocationTests(TestApp app) : IClassFixture<TestApp>
     }
 
     [Fact]
-    public async Task Deactivation_ends_sessions_tokens_and_pairing_codes()
+    public async Task Deactivation_ends_sessions_and_pairing_codes()
     {
         app.SkipIfUnavailable();
         var leaver = Mail("leaver");
         var id = await app.AddUserAsync(leaver, UserRole.Consultant);
         var admin = await app.SignInAsync(TestApp.AdamA);
         var session = await app.SignInAsync(leaver);
-        var bearer = Bearer((await TokensAsync(session)).Access);
         (await session.PostAsync("/api/devices/enrolment-codes", null, Ct)).EnsureSuccessStatusCode();
 
         Assert.Equal(HttpStatusCode.NoContent, (await admin.PostAsync($"/api/users/{id}/deactivate", null, Ct)).StatusCode);
 
         Assert.Equal(HttpStatusCode.Unauthorized, await GetAsync(session, "/api/clients"));
-        Assert.Equal(HttpStatusCode.Unauthorized, await GetAsync(bearer, "/api/clients"));
         Assert.Equal(0L, await app.ScalarAsync<long>($"SELECT count(*) FROM \"DeviceEnrolmentCodes\" WHERE \"UserId\" = '{id}'"));
     }
 
@@ -112,46 +102,24 @@ public sealed class RevocationTests(TestApp app) : IClassFixture<TestApp>
         Assert.Equal(HttpStatusCode.OK, await GetAsync(mine, "/api/clients"));
     }
 
-    // ---------- A native client signing in as a user: authorization code with PKCE ----------
+    // ---------- A live connection with the cookie of a session of its own ----------
 
-    private async Task<(string Access, string Refresh)> TokensAsync(HttpClient session)
+    private async Task<string> CookieAsync(string mail)
     {
-        var verifier = WebEncoders.Base64UrlEncode(RandomNumberGenerator.GetBytes(32));
-        const string redirect = "http://127.0.0.1:53712/callback";
-        var authorize = await session.GetAsync(QueryHelpers.AddQueryString("/connect/authorize", new Dictionary<string, string?>
-        {
-            ["client_id"] = "maentl-desktop", ["response_type"] = "code", ["redirect_uri"] = redirect, ["scope"] = "api offline_access",
-            ["code_challenge"] = WebEncoders.Base64UrlEncode(SHA256.HashData(Encoding.ASCII.GetBytes(verifier))), ["code_challenge_method"] = "S256",
-        }), Ct);
-        Assert.Equal(HttpStatusCode.Redirect, authorize.StatusCode);
-        var code = QueryHelpers.ParseQuery(authorize.Headers.Location!.Query)["code"].ToString();
-        Assert.NotEmpty(code);
-
-        var response = await TokenAsync(new() { ["grant_type"] = "authorization_code", ["code"] = code, ["redirect_uri"] = redirect, ["code_verifier"] = verifier });
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var body = await response.Content.ReadFromJsonAsync<JsonElement>(Ct);
-        return (body.GetProperty("access_token").GetString()!, body.GetProperty("refresh_token").GetString()!);
+        var client = app.CreateClient();
+        (await client.PostAsJsonAsync("/bff/login", new { email = mail, password = TestApp.Password }, Ct)).EnsureSuccessStatusCode();
+        var done = await client.PostAsJsonAsync("/bff/login/mfa", new { code = await app.CurrentTotpAsync(mail) }, Ct);
+        done.EnsureSuccessStatusCode();
+        return done.Headers.GetValues("Set-Cookie").Single(c => c.StartsWith("__Host-maentl=", StringComparison.Ordinal)).Split(';')[0];
     }
 
-    private async Task<HttpResponseMessage> TokenAsync(Dictionary<string, string> form)
-    {
-        form["client_id"] = "maentl-desktop";
-        return await app.CreateClient(csrfHeader: false).PostAsync("/connect/token", new FormUrlEncodedContent(form), Ct);
-    }
-
-    private HttpClient Bearer(string token)
-    {
-        var client = app.CreateClient(csrfHeader: false);
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        return client;
-    }
-
-    private HubConnection Live(string token) => new HubConnectionBuilder()
+    private HubConnection Live(string cookie) => new HubConnectionBuilder()
         .WithUrl("https://localhost/hubs/work", o =>
         {
             o.HttpMessageHandlerFactory = _ => app.Factory.Server.CreateHandler();
             o.Transports = HttpTransportType.LongPolling;
-            o.AccessTokenProvider = () => Task.FromResult<string?>(token);
+            o.Headers["X-CSRF"] = "1";
+            o.Headers["Cookie"] = cookie;
         })
         .Build();
 }
