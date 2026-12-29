@@ -130,6 +130,10 @@ namespace Maentl.Infrastructure
             return http.Response.WriteAsJsonAsync(new { title = "Bad request." });
         }
 
+        /// <summary>The live updates opened over HTTP/2.</summary>
+        public static bool IsLiveUpdate(HttpContext http) =>
+            http.Features.Get<IHttpExtendedConnectFeature>() is { IsExtendedConnect: true, Protocol: "websocket" } && http.Request.Path.StartsWithSegments("/hubs");
+
         private static string? Problem(HttpContext http)
         {
             var request = http.Request;
@@ -142,6 +146,9 @@ namespace Maentl.Infrastructure
                 // Kestrel moves a Content-Length that came with it to this name.
                 if (headers.ContentLength is not null || headers.ContainsKey("X-Content-Length")) return "two body lengths";
             }
+
+            // Over HTTP/2 a WebSocket starts with CONNECT and a stream instead of an upgrade. For the live updates only.
+            if (IsLiveUpdate(http)) return null;
 
             var bodyExpected = HttpMethods.IsPost(request.Method) || HttpMethods.IsPut(request.Method) || HttpMethods.IsPatch(request.Method);
             if (!bodyExpected && http.Features.Get<IHttpRequestBodyDetectionFeature>()?.CanHaveBody == true) return "body on a method without one";

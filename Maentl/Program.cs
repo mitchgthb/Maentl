@@ -42,11 +42,12 @@ builder.Services.AddDbContext<MaentlDbContext>(options => options
 
 // CORS: only the origins listed in configuration (Cors:AllowedOrigins), with credentials
 // because the browser session is a cookie. No wildcard.
-var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
+var origins = new SiteOrigins(builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [], OpenIddictSetup.IsLocal(builder.Environment));
+builder.Services.AddSingleton(origins);
 builder.Services.AddCors(options =>
 {
     options.AddDefaultPolicy(policy => policy
-        .WithOrigins(allowedOrigins)
+        .WithOrigins(origins.Allowed)
         .WithMethods("GET", "POST", "PUT", "PATCH", "DELETE")
         .WithHeaders("Content-Type", CsrfHeaderMiddleware.HeaderName)
         .AllowCredentials());
@@ -156,11 +157,12 @@ else
     await OpenIddictSetup.RegisterClientsAsync(scope.ServiceProvider, app.Configuration);
 }
 
-// Order matters: refused requests and headers, errors, the web app's files, CORS, CSRF check, rate limits, authentication, authorization, endpoints.
+// Order matters: refused requests and headers, errors, the web app's files, CORS, who opens the live updates, CSRF check, rate limits, authentication, authorization, endpoints.
 app.UseHttpHardening();
 app.UseExceptionHandler();
 app.UseWebApp();
 app.UseCors();
+app.UseMiddleware<LiveUpdateOriginMiddleware>();
 app.UseMiddleware<CsrfHeaderMiddleware>();
 app.UseRateLimiter();
 app.UseAuthentication();

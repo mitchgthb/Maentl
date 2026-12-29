@@ -236,7 +236,8 @@ namespace Maentl.Auth
         public Task InvokeAsync(HttpContext http)
         {
             var method = http.Request.Method;
-            var safe = HttpMethods.IsGet(method) || HttpMethods.IsHead(method) || HttpMethods.IsOptions(method);
+            var safe = HttpMethods.IsGet(method) || HttpMethods.IsHead(method) || HttpMethods.IsOptions(method)
+                       || Infrastructure.UnambiguousRequestMiddleware.IsLiveUpdate(http); // a WebSocket cannot carry the header; LiveUpdateOriginMiddleware checks who opens it
 
             // Bearer-token requests (desktop app, extension) are exempt: CSRF abuses the cookie a
             // browser attaches by itself, and no page can attach an Authorization header cross-site.

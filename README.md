@@ -221,6 +221,12 @@ Rules on what a device may send:
 - **Ambiguous requests** get a 400 and the connection is closed: two body lengths, a `Content-Length` that
   is not only digits, any `Transfer-Encoding` but `chunked`, lines ending in a bare LF, a body on GET or
   DELETE, an upgrade anywhere but the live updates. Each is a warning in the log: our clients never do this.
+- **Other websites** (`Maentl/Infrastructure/SiteOrigins.cs`): none may use the API. `Cors:AllowedOrigins` is only for
+  exceptions, as whole addresses; with `*`, `null` or a wildcard in it the server does not start. The live updates open
+  only for our own page, because CORS does not apply to a WebSocket and the session cookie does travel along from another
+  subdomain. This needs the `Host` header as the browser sent it, so a proxy must pass that on.
+- **In a real browser**: `BrowserAttackTests` opens every page with text that is code in the fields, misleading addresses
+  and spoiled answers. New pages are found by themselves; add new text fields to `FillAsync`.
 - **Required outside development:** `AllowedHosts` (the web app's host name, no wildcard).
 - **Behind a proxy or WAF:** set `Proxy:TrustedNetworks` (for example `10.1.2.0/28`) to that proxy only;
   without it `X-Forwarded-*` is ignored. Choose one that refuses ambiguous requests itself, does not turn
@@ -539,6 +545,8 @@ Locally the certificate is optional. Without it the keys are readable in your ow
 ```powershell
 dotnet restore Maentl.sln -p:ContinuousIntegrationBuild=true   # locked restore
 dotnet build Maentl.sln
+# The browser tests open the built web app in the installed Chrome or Edge; without either they are skipped:
+npm --prefix Maentl.SPA ci; npm --prefix Maentl.SPA run build
 # Integration tests need a PostgreSQL owner connection (they create and drop their own database and role):
 $env:MAENTL_TEST_PG = "Host=localhost;Port=5432;Database=postgres;Username=maentl;Password=<POSTGRES_PASSWORD>"
 dotnet test --solution Maentl.sln
