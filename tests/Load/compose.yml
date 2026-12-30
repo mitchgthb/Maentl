@@ -1,0 +1,53 @@
+# One separate copy of Midiora for many users at once (scripts/load-test.ps1): made-up people, a database in memory, and a
+# network without internet. As big as a small rented server, so that the numbers say something. Nothing of it stays.
+services:
+  db:
+    image: postgres:18.7-alpine
+    cpus: 2
+    mem_limit: 3g # with the data itself, which is in memory here
+    shm_size: 256m
+    environment:
+      POSTGRES_DB: maentl
+      POSTGRES_USER: maentl
+      POSTGRES_PASSWORD: ${LOAD_PASSWORD:?}
+      APP_DB_PASSWORD: ${LOAD_PASSWORD:?}
+      PGUSER: maentl
+      PGDATABASE: maentl
+    volumes:
+      - ../../db/init:/docker-entrypoint-initdb.d:ro
+      - ./fill.sql:/fill.sql:ro
+    tmpfs: [/var/lib/postgresql]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U maentl -d maentl"]
+      interval: 1s
+      retries: 60
+    networks: [closed]
+
+  api:
+    image: midiora-load-api
+    cpus: 2
+    mem_limit: 1g
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_HTTP_PORTS: "8080"
+      ConnectionStrings__DefaultConnection: "Host=db;Database=maentl;Username=maentl_app;Password=${LOAD_PASSWORD:?}"
+      ConnectionStrings__MigrationConnection: "Host=db;Database=maentl;Username=maentl;Password=${LOAD_PASSWORD:?}"
+      Seed__DemoPassword: ${LOAD_PASSWORD:?}
+      Audit__AnchorFile: /tmp/anchors.jsonl
+      Logging__LogLevel__Default: Warning
+      Logging__LogLevel__Microsoft.EntityFrameworkCore: Warning
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    networks: [closed]
+
+  people:
+    image: node:22-alpine
+    cpus: 4
+    environment: { LOAD_PASSWORD: "${LOAD_PASSWORD:?}" }
+    volumes: ["./people.mjs:/people.mjs:ro"]
+    entrypoint: [node, /people.mjs]
+    network_mode: service:api # Midiora only answers to a name it knows: localhost
+
+networks:
+  closed: { internal: true }

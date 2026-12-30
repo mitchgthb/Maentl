@@ -72,7 +72,6 @@ namespace Maentl.SQL.Repository
         {
             base.OnModelCreating(modelBuilder);
             modelBuilder.UseOpenIddict();
-            modelBuilder.HasDbFunction(() => SearchText.Translate("", "", "")).HasName("translate").IsBuiltIn();
 
             modelBuilder.Entity<AppUser>(user =>
             {
@@ -100,6 +99,7 @@ namespace Maentl.SQL.Repository
             {
                 e.HasAlternateKey(c => new { c.TenantId, c.Id });
                 e.HasIndex(c => new { c.TenantId, c.ClientNumber }).IsUnique();
+                e.Property<string>(SearchText.Column).HasComputedColumnSql(SearchText.ColumnSql, stored: true);
                 e.HasMany(c => c.Contacts).WithOne()
                     .HasForeignKey(cc => new { cc.TenantId, cc.ClientId })
                     .HasPrincipalKey(c => new { c.TenantId, c.Id })
@@ -110,6 +110,7 @@ namespace Maentl.SQL.Repository
             {
                 e.HasAlternateKey(s => new { s.TenantId, s.Id });
                 e.HasIndex(s => new { s.TenantId, s.Name }).IsUnique();
+                e.Property<string>(SearchText.Column).HasComputedColumnSql(SearchText.ColumnSql, stored: true);
                 e.HasMany(s => s.Prices).WithOne()
                     .HasForeignKey(p => new { p.TenantId, p.ServiceTypeId })
                     .HasPrincipalKey(s => new { s.TenantId, s.Id })
@@ -415,6 +416,7 @@ namespace Maentl.SQL.Repository
             nameof(Device.SecretHash), // never in the audit log
             nameof(MicrosoftConnection.Tokens), // never in the audit log, encrypted or not
             nameof(Device.LastSeenAt), // a heartbeat, not a change
+            SearchText.Column, // the name once more
         ];
 
         /// <summary>One append-only AuditEvent per created, changed or deleted audited row, in the same transaction.</summary>

@@ -148,8 +148,8 @@ namespace BL.Work
                 var (like, prefix) = ("%" + escaped + "%", escaped + "%");
                 var year = int.TryParse(word, out var y) ? y : (int?)null;
                 query = query.Where(d =>
-                    EF.Functions.ILike(SearchText.Translate(d.Client!.Name, SearchText.Marked, SearchText.Plain), like, "\\") || EF.Functions.ILike(d.Client!.ClientNumber, prefix, "\\")
-                    || EF.Functions.ILike(SearchText.Translate(d.ServiceType!.Name, SearchText.Marked, SearchText.Plain), like, "\\") || d.TaxYear == year);
+                    EF.Functions.Like(EF.Property<string>(d.Client!, SearchText.Column), like, "\\") || EF.Functions.ILike(d.Client!.ClientNumber, prefix, "\\")
+                    || EF.Functions.Like(EF.Property<string>(d.ServiceType!, SearchText.Column), like, "\\") || d.TaxYear == year);
             }
             if (clientId is not null) query = query.Where(d => d.ClientId == clientId);
             if (taxYear is not null) query = query.Where(d => d.TaxYear == taxYear);

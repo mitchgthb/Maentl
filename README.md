@@ -56,7 +56,7 @@ dotnet run --project Maentl
   not slip through. A stranger's wrong passwords do not lock the person out elsewhere, and a passkey always
   works. The counters are in memory, per API instance. Every refused sign-in gives the same answer after
   checking one password, so neither text nor time shows who has an account. Per connection (an IPv4 address,
-  or an IPv6 /56) there are 60 sign-in requests and 300 device tokens a minute (`RateLimits:AuthPerMinute`,
+  or an IPv6 /56) there are 300 sign-in requests (a password and a code are two) and 300 device tokens a minute (`RateLimits:AuthPerMinute`,
   `RateLimits:DevicesPerMinute`); that needs the right `Proxy:TrustedNetworks`.
 - **Passwords**: at least 12 characters and not easy to guess (`EasyPasswords`): common words, own names,
   years, rows of keys and repeats hardly count. Nothing is looked up outside the server.
@@ -593,6 +593,40 @@ passkeys still do. To replace it, set the new one and list the old one under
 `DataProtection:PreviousCertificates:0:Path/Password`; keep the old one there, since it still opens older keys.
 
 Locally the certificate is optional. Without it the keys are readable in your own database, so use made-up data only.
+
+## Backups
+
+A backup needs three things. Keep the last two apart from the first:
+
+1. the database: `db/backup.sh file.dump`. The file holds everybody's data, so only on encrypted storage;
+2. the certificate of the server's keys and its password (see above);
+3. the file with anchors of the audit log (`Audit:AnchorFile`), the newest one, not the one from the day of the backup.
+
+`backup.sh` needs a database user that may read past row-level security (superuser or `BYPASSRLS`). The ordinary owner of a
+database at a host may not: `pg_dump` then stops with an error.
+
+**Putting a backup back**, in this order:
+
+1. Stop the API.
+2. Make a new, empty database with the same name of the owner, and run `APP_DB_PASSWORD=... db/restore.sh file.dump`. It
+   puts back everything or nothing, and checks the rights. **Do not use plain `pg_restore`**: the API can get the right
+   to change the audit log that way.
+3. Run `dotnet Maentl.WebApi.dll after-restore`, also when the host put the backup back. It ends every session, pairing code and
+   Microsoft 365 connection from the backup, and checks and notes the restore in each firm's audit log. When it says
+   `AUDIT LOG WAS CHANGED`, find out why first.
+4. Start the API, and tell people what is lost. What they ended after the backup is back: deleted activity, pauses, revoked
+   devices, deactivated people. That has to be done again.
+
+`.\scripts\restore-test.ps1` practises all of this on a separate copy with made-up people, and compares every row, right and rule.
+
+## Many users at once
+
+The API opens at most 20 connections with the database (`Database:MaxConnections`, `DatabasePool`); other requests wait for their turn.
+All API instances together, and the backup, must stay under `max_connections` of the database (100 as standard). When no connection comes
+free in time, people get "too busy, try again in a minute" (503).
+
+`.\scripts\load-test.ps1` lets 200 made-up people in two firms work at the same time on a separate copy, as big as a small
+rented server (2 processors each for Midiora and the database, 1 GB for Midiora).
 
 ## Checks (also run in CI)
 

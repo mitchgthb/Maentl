@@ -29,6 +29,9 @@ namespace Maentl.Infrastructure
                 InvalidDataException when http.Request.HasFormContentType => (StatusCodes.Status400BadRequest, "The form could not be read."),
                 // Text with a null character in a search: the database cannot hold it.
                 PostgresException { SqlState: PostgresErrorCodes.CharacterNotInRepertoire } => (StatusCodes.Status400BadRequest, "One of the values is not allowed."),
+                // No connection with the database within the time, also after trying again: too busy, or it is restarting.
+                Microsoft.EntityFrameworkCore.Storage.RetryLimitExceededException { InnerException: NpgsqlException { IsTransient: true } } or NpgsqlException { IsTransient: true }
+                    => (StatusCodes.Status503ServiceUnavailable, "Midiora is too busy at the moment. Try again in a minute."),
                 // Two requests changed or used the same row at once (e.g. one pairing code redeemed twice).
                 DbUpdateConcurrencyException => (StatusCodes.Status409Conflict, "This was changed at the same time. Try again."),
                 DbUpdateException { InnerException: PostgresException pg } => pg.SqlState switch
@@ -55,6 +58,7 @@ namespace Maentl.Infrastructure
                 logger.LogWarning(exception, "Refused a request: {Title}", title);
 
             http.Response.StatusCode = status;
+            if (status == StatusCodes.Status503ServiceUnavailable) http.Response.Headers.RetryAfter = "30";
             return await problems.TryWriteAsync(new ProblemDetailsContext
             {
                 HttpContext = http,

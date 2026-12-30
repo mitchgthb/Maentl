@@ -7,11 +7,16 @@ namespace Maentl.SQL.Repository
         public const string Marked = "àáâãäåçèéêëìíîïñòóôõöùúûüýÿÀÁÂÃÄÅÇÈÉÊËÌÍÎÏÑÒÓÔÕÖÙÚÛÜÝ";
         public const string Plain = "aaaaaaceeeeiiiinooooouuuuyyAAAAAACEEEEIIIINOOOOOUUUUY";
 
-        /// <summary>The database's own function, for use in a query: replaces each letter of <paramref name="from"/> by the one at the same place in <paramref name="to"/>.</summary>
-        public static string Translate(string text, string from, string to) => throw new InvalidOperationException("Only in a database query.");
+        /// <summary>
+        /// The column next to a "Name" with that name in small letters without marks. The database fills it in when the name
+        /// changes; working it out again for every row at every search kept it busy with nothing else.
+        /// </summary>
+        public const string Column = "SearchName";
+
+        internal static readonly string ColumnSql = $"lower(translate(\"Name\", '{Marked}', '{Plain}'))";
 
         /// <summary>The same for a word someone typed.</summary>
         public static string Fold(string word) =>
-            string.Concat(word.Normalize().Select(c => Marked.IndexOf(c) is >= 0 and var at ? Plain[at] : c));
+            string.Concat(word.Normalize().Select(c => Marked.IndexOf(c) is >= 0 and var at ? Plain[at] : c)).ToLowerInvariant();
     }
 }

@@ -31,3 +31,10 @@ README.md
 !.git/config
 !.git/packed-refs
 !.git/refs/heads/**
+# Not part of the server: a change there needs no new build.
+/clients
+/db
+/docs
+/scripts
+/tests
+/TestResults

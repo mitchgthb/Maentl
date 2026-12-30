@@ -1,0 +1,57 @@
+# One separate copy of Midiora to practise a restore on (scripts/restore-test.ps1): made-up people, a database in memory,
+# and a network without internet. Nothing of it stays, and it never touches the copy of docker-compose.yml.
+services:
+  db:
+    image: postgres:18.7-alpine
+    environment:
+      POSTGRES_DB: maentl
+      POSTGRES_USER: maentl
+      POSTGRES_PASSWORD: ${RESTORE_PASSWORD:?}
+      APP_DB_PASSWORD: ${RESTORE_PASSWORD:?}
+      PGUSER: maentl
+      PGDATABASE: maentl
+    volumes:
+      - ../../db:/db:ro
+      - ../../db/init:/docker-entrypoint-initdb.d:ro
+      - .:/practice:ro
+      - ${RESTORE_OUT:?}:/out
+    tmpfs: [/var/lib/postgresql]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U maentl -d maentl"]
+      interval: 1s
+      retries: 60
+    networks: [closed]
+
+  api:
+    image: midiora-restore-api
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_HTTP_PORTS: "8080"
+      ConnectionStrings__DefaultConnection: "Host=db;Database=maentl;Username=maentl_app;Password=${RESTORE_PASSWORD:?}"
+      ConnectionStrings__MigrationConnection: "Host=db;Database=maentl;Username=maentl;Password=${RESTORE_PASSWORD:?}"
+      Seed__DemoPassword: ${RESTORE_PASSWORD:?}
+      # As on a real server: the server's keys are encrypted in the database, and the certificate is kept apart from it.
+      DataProtection__Certificate__Path: /out/keys.pfx
+      DataProtection__Certificate__Password: ${RESTORE_PASSWORD:?}
+      Audit__AnchorFile: /out/anchors.jsonl
+      Audit__FirstRunDelay: "00:00:02"
+      Audit__Interval: "00:00:02"
+      Logging__LogLevel__Default: Warning
+      Logging__LogLevel__Microsoft.EntityFrameworkCore: Warning
+    volumes: ["${RESTORE_OUT:?}:/out"]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    networks: [closed]
+
+  people:
+    image: node:22-alpine
+    environment: { PRACTICE_PASSWORD: "${RESTORE_PASSWORD:?}" }
+    volumes:
+      - ./people.mjs:/people.mjs:ro
+      - ${RESTORE_OUT:?}:/out
+    entrypoint: [node, /people.mjs]
+    network_mode: service:api # Midiora only answers to a name it knows: localhost
+
+networks:
+  closed: { internal: true }

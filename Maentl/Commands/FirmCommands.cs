@@ -8,7 +8,7 @@ namespace Maentl.Commands
     /// <summary>
     /// Commands for whoever runs the server, given to the same program as the web server:
     /// <c>dotnet Maentl.WebApi.dll new-firm --name "..." --admin-email ... --admin-name "..." [--partner]</c> and
-    /// <c>invite-again --admin-email ...</c>. They do one thing and stop; no web server starts.
+    /// <c>invite-again --admin-email ...</c>, and <c>after-restore</c>. They do one thing and stop; no web server starts.
     /// </summary>
     public static class FirmCommands
     {
@@ -19,6 +19,9 @@ namespace Maentl.Commands
                   --partner: this admin is also a partner (for a firm of one person).
               invite-again --admin-email name@firm.nl
                   A new invitation for that first admin, while nobody in the firm has set a password.
+              after-restore
+                  Once, right after a backup was put back and before the web server starts: ends every session, pairing
+                  code and Microsoft 365 connection from the backup, and checks and notes the restore in every audit log.
             """;
 
         /// <summary>
@@ -47,6 +50,7 @@ namespace Maentl.Commands
                 var body = new InviteAgainRequest { AdminEmail = options["--admin-email"] };
                 (request, work) = (body, s => s.InviteAgainAsync(body));
             }
+            else if (options is { Count: 0 } && args[0] == "after-restore") return await AfterRestoreAsync(services, output);
             if (request is null || work is null)
             {
                 await output.WriteLineAsync(Usage);
@@ -82,6 +86,16 @@ namespace Maentl.Commands
                 It works once, until {invitation.ExpiresAt:yyyy-MM-dd HH:mm} UTC, and is not stored. Lost or too late: invite-again.
                 """);
             return 0;
+        }
+
+        private static async Task<int> AfterRestoreAsync(IServiceProvider services, TextWriter output)
+        {
+            var firms = await ActivatorUtilities.CreateInstance<AfterRestoreService>(services).RunAsync();
+            foreach (var firm in firms)
+                await output.WriteLineAsync($"{(firm.LogIsSound ? "Audit log sound" : "AUDIT LOG WAS CHANGED")}, {firm.LostEvents} known events lost, {firm.MicrosoftConnections} Microsoft 365 connections ended: {firm.Name}");
+            await output.WriteLineAsync($"Done for {firms.Count} firms. Everyone signs in again. Tell them what is lost, and that deleted activity, pauses and");
+            await output.WriteLineAsync("revoked devices or people from after the backup are back: those have to be done again.");
+            return firms.All(f => f.LogIsSound) ? 0 : 1;
         }
 
         private static bool Has(Dictionary<string, string> options, string[] needed, params string[] optional) =>

@@ -32,17 +32,19 @@ namespace Maentl.Infrastructure
             }
         }
 
-        public async Task<AuditAnchor?> LatestAsync(Guid tenantId, CancellationToken ct = default)
+        public async Task<AuditAnchor?> LatestAsync(Guid tenantId, CancellationToken ct = default) => (await AllAsync(tenantId, ct)).LastOrDefault();
+
+        public async Task<IReadOnlyList<AuditAnchor>> AllAsync(Guid tenantId, CancellationToken ct = default)
         {
             await _one.WaitAsync(ct);
             try
             {
-                if (!File.Exists(path)) return null;
-                AuditAnchor? latest = null;
+                if (!File.Exists(path)) return [];
+                var found = new List<AuditAnchor>();
                 await foreach (var line in File.ReadLinesAsync(path, ct))
                     if (line.Length > 0 && JsonSerializer.Deserialize<AuditAnchor>(line) is { } anchor && anchor.TenantId == tenantId)
-                        latest = anchor;
-                return latest;
+                        found.Add(anchor);
+                return found;
             }
             finally
             {

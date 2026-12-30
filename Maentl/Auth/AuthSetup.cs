@@ -53,8 +53,9 @@ namespace Maentl.Auth
         /// <summary>Devices asking for a token, each about every 15 minutes. Apart, so they never use up the sign-ins of their office.</summary>
         public const string Devices = "devices";
 
-        // Per connection, and a whole office can be behind one. Guessing is stopped per person (GuessLimit).
-        public const int AuthPerMinute = 60;
+        // Per connection, and a whole office can be behind one: at nine o'clock 100 people send 200 requests (password
+        // and code). Guessing is stopped per person (GuessLimit).
+        public const int AuthPerMinute = 300;
         public const int DevicesPerMinute = 300;
     }
 
@@ -354,6 +355,15 @@ namespace Maentl.Auth
             services.AddRateLimiter(o =>
             {
                 o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+                o.OnRejected = async (refused, _) =>
+                {
+                    refused.HttpContext.Response.Headers.RetryAfter = "60";
+                    await refused.HttpContext.RequestServices.GetRequiredService<IProblemDetailsService>().TryWriteAsync(new ProblemDetailsContext
+                    {
+                        HttpContext = refused.HttpContext,
+                        ProblemDetails = new() { Status = StatusCodes.Status429TooManyRequests, Title = "Too many tries from your network. Wait a minute and try again." },
+                    });
+                };
                 o.AddPolicy(RateLimits.Auth, http => PerMinute(http, auth));
                 o.AddPolicy(RateLimits.Devices, http => PerMinute(http, devices));
             });

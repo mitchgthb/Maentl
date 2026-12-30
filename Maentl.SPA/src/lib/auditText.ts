@@ -21,6 +21,7 @@ export const auditTypes: Record<string, string> = {
   TimeEntry: "Time entry",
   TimeExport: "Time export",
   TimeSelfApproval: "Own time approved",
+  Restore: "Restore from a backup",
 }
 
 type Values = Record<string, unknown>
@@ -83,9 +84,11 @@ export const describeAudit = (e: AuditEventResponse, names: ReadonlyMap<string, 
   else if (e.entityType === "TimeExport") what = "Approved time exported"
   else if (e.entityType === "TimeSelfApproval") what = "Partner approved their own time"
 
+  else if (e.entityType === "Restore") what = "Midiora was restored from a backup"
+
   const person = typeof all.UserId === "string" ? names.get(all.UserId) : undefined
   const own = all.DisplayName ?? all.Name ?? all.Title
   const label = [person, names.get(e.entityId) ?? (typeof own === "string" ? own : undefined)].filter(Boolean).join(" · ")
-  const speaksForItself = ["Tenant", "MicrosoftDirectory", "AuditExport", "TimeExport", "TimeSelfApproval"].includes(e.entityType)
+  const speaksForItself = ["Tenant", "MicrosoftDirectory", "AuditExport", "TimeExport", "TimeSelfApproval", "Restore"].includes(e.entityType)
   return { what, record: label || (speaksForItself ? "" : e.entityId.slice(0, 8)), changes }
 }

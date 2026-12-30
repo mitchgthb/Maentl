@@ -187,7 +187,7 @@ public sealed class SignInAttackTests(TestApp app) : IClassFixture<TestApp>
     // ---------- The limits per address ----------
 
     /// <summary>The app with the limits people get, not the high one of the other tests.</summary>
-    private WebApplicationFactory<Program> WithRealLimits() => app.Factory.WithWebHostBuilder(b => b.UseSetting("RateLimits:AuthPerMinute", Maentl.Auth.RateLimits.AuthPerMinute.ToString()));
+    private WebApplicationFactory<Program> WithRealLimits(int perMinute = Maentl.Auth.RateLimits.AuthPerMinute) => app.Factory.WithWebHostBuilder(b => b.UseSetting("RateLimits:AuthPerMinute", perMinute.ToString()));
 
     [Fact]
     public async Task An_office_behind_one_address_signs_in_while_its_devices_report()
@@ -195,22 +195,26 @@ public sealed class SignInAttackTests(TestApp app) : IClassFixture<TestApp>
         app.SkipIfUnavailable();
         using var server = WithRealLimits();
         var office = From("198.51.100.99", server);
-        // Thirty people: a password and a code each, and two devices each that want a token.
-        var signIns = await Task.WhenAll(Enumerable.Range(0, 50).Select(i => PasswordAsync(office, $"person{i}@a.test", Wrong)));
+        // A hundred people: a password and a code each, and their devices that want a token.
+        var signIns = await Task.WhenAll(Enumerable.Range(0, 200).Select(i => PasswordAsync(office, $"person{i}@a.test", Wrong)));
         Assert.All(signIns, s => Assert.Equal(HttpStatusCode.Unauthorized, s));
         var tokens = await Task.WhenAll(Enumerable.Range(0, 60).Select(_ => TokenAsync(office, Device(Guid.NewGuid(), Guid.NewGuid(), "x"))));
         Assert.All(tokens, t => Assert.Equal(HttpStatusCode.BadRequest, t.StatusCode));
 
         // There is still an end to it.
-        var more = await Task.WhenAll(Enumerable.Range(0, 40).Select(i => PasswordAsync(office, $"more{i}@a.test", Wrong)));
+        var more = await Task.WhenAll(Enumerable.Range(0, 150).Select(i => PasswordAsync(office, $"more{i}@a.test", Wrong)));
         Assert.Contains(HttpStatusCode.TooManyRequests, more);
+        // And the person reads what to do.
+        var refused = await office.PostAsJsonAsync("/bff/login", new { email = "more@a.test", password = Wrong }, TestContext.Current.CancellationToken);
+        Assert.Equal("60", refused.Headers.GetValues("Retry-After").Single());
+        Assert.Contains("Wait a minute", await refused.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
     public async Task Another_address_from_the_same_connection_is_not_a_new_start()
     {
         app.SkipIfUnavailable();
-        using var server = WithRealLimits();
+        using var server = WithRealLimits(60);
         // One home connection has at least 2^72 of these.
         var results = new List<HttpStatusCode>();
         for (var i = 0; i < 90; i++) results.Add(await PasswordAsync(From($"2001:db8:1:{i % 200:x}::{i + 1:x}", server), $"six{i}@a.test", Wrong));

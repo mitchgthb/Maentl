@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using Maentl.Commands;
 using Maentl.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
@@ -92,6 +93,60 @@ public sealed class AuditChainTests
         for (var i = 0; i < 3; i++)
             (await admin.PostAsJsonAsync("/api/teams", new { name = $"Filler {i}", members = Array.Empty<object>() }, Ct)).EnsureSuccessStatusCode();
         Assert.False((await VerifyAsync(admin)).Valid);
+    });
+
+    private static async Task<(int Code, string Text)> AfterRestoreAsync(TestApp app)
+    {
+        var output = new StringWriter();
+        return (await FirmCommands.RunAsync(["after-restore"], app.Factory.Services, "https://app.midiora.test", output), output.ToString());
+    }
+
+    [Fact]
+    public async Task After_a_restore_the_shorter_log_counts_again_and_what_people_ended_stays_ended() => await WithAsync(async (app, admin) =>
+    {
+        await AnchorAsync(app);
+        var backedUp = (await VerifyAsync(admin)).Events;
+        for (var i = 0; i < 3; i++)
+            (await admin.PostAsJsonAsync("/api/teams", new { name = $"Later {i}", members = Array.Empty<object>() }, Ct)).EnsureSuccessStatusCode();
+        await AnchorAsync(app);
+
+        // What the database looks like when the older backup is back: also with a connection someone has ended since.
+        var directory = Guid.NewGuid();
+        await TamperAsync(app, $"""
+            DELETE FROM "AuditEvents" WHERE "Seq" > {backedUp} AND {FirmA};
+            INSERT INTO "MicrosoftDirectories" ("TenantId", "DirectoryId", "SwitchedOnAt") VALUES ('{TestApp.FirmA}', '{directory}', now());
+            INSERT INTO "MicrosoftConnections" ("Id", "TenantId", "UserId", "DirectoryId", "MicrosoftUserId", "AccountName", "Tokens", "ReconnectNeeded", "ConnectedAt", "CreatedAt", "CreatedBy")
+            VALUES (gen_random_uuid(), '{TestApp.FirmA}', '{await app.UserIdAsync(TestApp.AliceA)}', '{directory}', gen_random_uuid(), 'a@b.test', 'CfDJ8abc', false, now(), now(), 'test')
+            """);
+        Assert.False((await VerifyAsync(admin)).Valid);
+
+        var (code, text) = await AfterRestoreAsync(app);
+        Assert.Equal(0, code);
+        Assert.Contains("Audit log sound, 3 known events lost, 1 Microsoft 365 connections ended", text);
+        Assert.Equal(0, await app.ScalarAsync<long>("SELECT count(*) FROM \"MicrosoftConnections\""));
+        Assert.Equal(HttpStatusCode.Unauthorized, (await admin.GetAsync("/api/audit/verification", Ct)).StatusCode); // the session is over
+
+        admin = await app.SignInAsync(TestApp.AdamA);
+        var after = await VerifyAsync(admin);
+        Assert.True(after.Valid);
+        Assert.Equal(after.Events, after.AnchoredEvents);
+        Assert.Contains("LostEvents", await admin.GetStringAsync("/api/audit?EntityType=Restore", Ct));
+    });
+
+    [Fact]
+    public async Task A_restore_is_no_excuse_for_a_log_that_was_changed() => await WithAsync(async (app, admin) =>
+    {
+        await AnchorAsync(app);
+        var sound = (await VerifyAsync(admin)).Events;
+        // Cut off, and filled up again with other events: sound in itself, and longer than the anchor.
+        await TamperAsync(app, $"DELETE FROM \"AuditEvents\" WHERE \"Seq\" > {sound - 2} AND {FirmA}");
+        for (var i = 0; i < 3; i++)
+            (await admin.PostAsJsonAsync("/api/teams", new { name = $"Filler {i}", members = Array.Empty<object>() }, Ct)).EnsureSuccessStatusCode();
+
+        var (code, text) = await AfterRestoreAsync(app);
+        Assert.Equal(1, code);
+        Assert.Contains("AUDIT LOG WAS CHANGED", text);
+        Assert.False((await VerifyAsync(await app.SignInAsync(TestApp.AdamA))).Valid);
     });
 
     [Fact]

@@ -25,7 +25,7 @@ namespace BL.Clients
             {
                 var escaped = SearchText.Fold(word).Replace(@"\", @"\\").Replace("%", @"\%").Replace("_", @"\_");
                 var (like, prefix) = ("%" + escaped + "%", escaped + "%");
-                query = query.Where(c => EF.Functions.ILike(SearchText.Translate(c.Name, SearchText.Marked, SearchText.Plain), like, @"\") || EF.Functions.ILike(c.ClientNumber, prefix, @"\"));
+                query = query.Where(c => EF.Functions.Like(EF.Property<string>(c, SearchText.Column), like, @"\") || EF.Functions.ILike(c.ClientNumber, prefix, @"\"));
             }
 
             var clients = await query.OrderBy(c => c.Name).Take(500).ToListAsync();

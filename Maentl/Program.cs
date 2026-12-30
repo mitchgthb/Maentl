@@ -40,8 +40,10 @@ if (string.IsNullOrWhiteSpace(connectionString))
 if (!OpenIddictSetup.IsLocal(builder.Environment))
     connectionString = DatabaseTls.Require(connectionString, "ConnectionStrings:DefaultConnection");
 
+connectionString = DatabasePool.Limit(connectionString, builder.Configuration.GetValue("Database:MaxConnections", DatabasePool.MaxConnections));
+
 builder.Services.AddDbContext<MaentlDbContext>(options => options
-    .UseNpgsql(connectionString, npgsql => npgsql.EnableRetryOnFailure())
+    .UseNpgsql(connectionString, npgsql => npgsql.EnableRetryOnFailure(maxRetryCount: 3, maxRetryDelay: TimeSpan.FromSeconds(2), errorCodesToAdd: null))
     .AddInterceptors(new TenantConnectionInterceptor()));
 
 // CORS: only the origins listed in configuration (Cors:AllowedOrigins), with credentials
