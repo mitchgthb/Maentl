@@ -1,5 +1,8 @@
 using System.Runtime.InteropServices;
 
+// Windows' own libraries from Windows' own folder, never one that lies next to the program or a document.
+[assembly: DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+
 namespace Midiora.Desktop.Platform
 {
     /// <summary>
@@ -46,6 +49,12 @@ namespace Midiora.Desktop.Platform
         [LibraryImport("kernel32.dll")]
         [return: MarshalAs(UnmanagedType.Bool)]
         private static partial bool CloseHandle(nint handle);
+
+        [LibraryImport("kernel32.dll")]
+        private static partial uint SetErrorMode(uint mode);
+
+        /// <summary>No window and no report to Microsoft when this process, or one it starts, breaks down: both can hold what the user works on.</summary>
+        public static void NoErrorReports() => SetErrorMode(0x0001 | 0x0002); // SEM_FAILCRITICALERRORS, SEM_NOGPFAULTERRORBOX
 
         /// <summary>The foreground window's title and process id, or nulls (e.g. on the lock screen).</summary>
         public static (string? Title, uint ProcessId) Foreground()

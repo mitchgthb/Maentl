@@ -10,6 +10,9 @@ namespace Midiora.Desktop.Core.Sync
         byte[] Unprotect(byte[] data);
     }
 
+    /// <param name="Web">Set in the web app, for all the user's devices.</param>
+    public sealed record PauseState(bool Indefinitely = false, DateTimeOffset? Until = null, bool Web = false, DateTimeOffset? WebUntil = null);
+
     /// <summary>
     /// The device's local data, encrypted on disk: the pairing credential, activity waiting to be
     /// sent, and what was sent today (for "See my data"). Survives restarts and offline periods.
@@ -31,28 +34,48 @@ namespace Midiora.Desktop.Core.Sync
         private string QueuePath => Path.Combine(folder, "queue.bin");
         private string CredentialPath => Path.Combine(folder, "device.bin");
         private string FirmPath => Path.Combine(folder, "firm.bin");
+        private string PausePath => Path.Combine(folder, "pause.bin");
+
+        /// <summary>Unpaired: nothing is written any more, also not by a round of sending or a block that was still under way.</summary>
+        private bool _closed;
 
         // ----- credential -----
 
-        public DeviceCredential? LoadCredential() => Read<DeviceCredential>(CredentialPath);
-
-        public void SaveCredential(DeviceCredential credential) => Write(CredentialPath, credential);
-
-        public void DeleteCredential()
+        /// <summary>Null when there is none, or not a whole one: the address is checked again, as it is opened in the browser too.</summary>
+        public DeviceCredential? LoadCredential()
         {
-            if (File.Exists(CredentialPath)) File.Delete(CredentialPath);
+            if (Read<DeviceCredential>(CredentialPath) is not { Server: { IsAbsoluteUri: true } server, Secret.Length: > 0, UserEmail: not null, DeviceName: not null } device) return null;
+            try { return device with { Server = MidioraApiClient.ValidateServer(server.AbsoluteUri) }; }
+            catch (ArgumentException) { return null; }
         }
+
+        public void SaveCredential(DeviceCredential credential)
+        {
+            lock (_gate)
+            {
+                _closed = false;
+                Write(CredentialPath, credential);
+            }
+        }
+
+        // ----- a pause, so that a restart does not end it -----
+
+        public PauseState LoadPause() => Read<PauseState>(PausePath) ?? new PauseState();
+
+        public void SavePause(PauseState pause) { lock (_gate) Write(PausePath, pause); }
 
         // ----- the firm's programs that are never recorded -----
 
         /// <summary>As last heard from the server; kept, so that it also holds after a restart without network.</summary>
-        public IReadOnlyList<string> ExcludedApps { get { lock (_gate) return _excludedApps ??= Read<List<string>>(FirmPath) ?? []; } }
+        public IReadOnlyList<string> ExcludedApps { get { lock (_gate) return _excludedApps ??= Usable(Read<List<string>>(FirmPath) ?? []); } }
 
         /// <summary>Remembers the list and removes what waits of these programs, so it never leaves this computer.</summary>
-        public void Exclude(IReadOnlyList<string> apps)
+        public void Exclude(IReadOnlyList<string> fromServer)
         {
+            var apps = Usable(fromServer);
             lock (_gate)
             {
+                if (_closed) return;
                 if (!apps.SequenceEqual(ExcludedApps))
                 {
                     Write(FirmPath, apps);
@@ -62,6 +85,10 @@ namespace Midiora.Desktop.Core.Sync
             }
         }
 
+        /// <summary>What can be a list of the firm, whoever sent it: at most as many names as the server allows, each on one line.</summary>
+        private static List<string> Usable(IReadOnlyList<string> apps) =>
+            apps.Where(a => a is { Length: > 0 and <= 200 } && !a.Any(char.IsControl)).Take(AppNames.Max).ToList();
+
         // ----- queue -----
 
         public int PendingCount { get { lock (_gate) return Queue.Pending.Count; } }
@@ -70,6 +97,7 @@ namespace Midiora.Desktop.Core.Sync
         {
             lock (_gate)
             {
+                if (_closed) return;
                 Queue.Pending.Add(activity);
                 if (Queue.Pending.Count > MaxPending) Queue.Pending.RemoveRange(0, Queue.Pending.Count - MaxPending);
                 SaveQueue();
@@ -116,20 +144,31 @@ namespace Midiora.Desktop.Core.Sync
             }
         }
 
-        /// <summary>Unpairing removes everything this device kept.</summary>
+        /// <summary>Unpairing removes everything this device kept, also a file that was half written.</summary>
         public void Clear()
         {
             lock (_gate)
             {
+                _closed = true;
                 _queue = new QueueFile();
-                if (File.Exists(QueuePath)) File.Delete(QueuePath);
                 _excludedApps = [];
-                if (File.Exists(FirmPath)) File.Delete(FirmPath);
-                DeleteCredential();
+                Exception? problem = null;
+                foreach (var path in new[] { CredentialPath, QueuePath, FirmPath, PausePath }.SelectMany(p => new[] { p, p + ".tmp" }))
+                    try { WhenFree(() => { if (File.Exists(path)) File.Delete(path); return true; }); }
+                    catch (Exception e) when (e is IOException or UnauthorizedAccessException) { problem = e; } // the others still go
+                if (problem is not null) throw new IOException("Not everything could be removed from this computer.", problem);
             }
         }
 
-        private QueueFile Queue => _queue ??= Read<QueueFile>(QueuePath) ?? new QueueFile();
+        private QueueFile Queue
+        {
+            get
+            {
+                if (_queue is not null) return _queue;
+                var file = Read<QueueFile>(QueuePath) ?? new QueueFile();
+                return _queue = new QueueFile { Pending = [.. (file.Pending ?? []).Where(a => a is not null)], Sent = [.. (file.Sent ?? []).Where(a => a is not null)] };
+            }
+        }
 
         private void SaveQueue() => Write(QueuePath, Queue);
 
@@ -138,20 +177,30 @@ namespace Midiora.Desktop.Core.Sync
             try
             {
                 if (!File.Exists(path)) return null;
-                return JsonSerializer.Deserialize<T>(protector.Unprotect(File.ReadAllBytes(path)), MidioraApiClient.Json);
+                return JsonSerializer.Deserialize<T>(protector.Unprotect(WhenFree(() => File.ReadAllBytes(path))), MidioraApiClient.Json);
             }
-            catch (Exception e) when (e is JsonException or System.Security.Cryptography.CryptographicException or IOException)
+            catch (Exception e) when (e is JsonException or System.Security.Cryptography.CryptographicException or IOException
+                or UnauthorizedAccessException or NotSupportedException)
             {
                 return null; // another user's file or damaged: start clean rather than crash
             }
         }
 
+        /// <summary>A virus scanner or a backup can hold a file for a moment. That is not a damaged file, so wait for it: at most a second.</summary>
+        private static T WhenFree<T>(Func<T> action)
+        {
+            for (var attempt = 0; ; attempt++)
+                try { return action(); }
+                catch (Exception e) when (attempt < 20 && (e is IOException or UnauthorizedAccessException)) { Thread.Sleep(50); }
+        }
+
         private void Write<T>(string path, T value)
         {
+            if (_closed) return;
             Directory.CreateDirectory(folder);
             var temp = path + ".tmp";
-            File.WriteAllBytes(temp, protector.Protect(JsonSerializer.SerializeToUtf8Bytes(value, MidioraApiClient.Json)));
-            File.Move(temp, path, overwrite: true); // never a half-written file
+            var data = protector.Protect(JsonSerializer.SerializeToUtf8Bytes(value, MidioraApiClient.Json));
+            WhenFree(() => { File.WriteAllBytes(temp, data); File.Move(temp, path, overwrite: true); return true; }); // never a half-written file
         }
     }
 }

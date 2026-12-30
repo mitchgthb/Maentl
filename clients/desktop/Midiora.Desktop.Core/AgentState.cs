@@ -1,6 +1,6 @@
 using Midiora.Desktop.Core.Sync;
 
-namespace Midiora.Desktop
+namespace Midiora.Desktop.Core
 {
     public enum AgentStatus { NotPaired, Tracking, Paused, Offline }
 
@@ -12,10 +12,7 @@ namespace Midiora.Desktop
     {
         private readonly Lock _gate = new();
         private DeviceCredential? _device = store.LoadCredential();
-        private DateTimeOffset? _pausedUntil;
-        private bool _pausedIndefinitely;
-        private bool _webPaused;
-        private DateTimeOffset? _webPausedUntil;
+        private PauseState _pause = store.LoadPause();
         private bool _locked;
         private bool _offline;
 
@@ -35,16 +32,15 @@ namespace Midiora.Desktop
             {
                 lock (_gate)
                 {
-                    if (_pausedUntil is { } until && until <= DateTimeOffset.Now) _pausedUntil = null;
-                    return _pausedIndefinitely || _pausedUntil is not null || IsPausedInWeb;
+                    return _pause.Indefinitely || _pause.Until > DateTimeOffset.Now || IsPausedInWeb;
                 }
             }
         }
 
         /// <summary>Paused in the web app, for all the user's devices; it is resumed there. Ends on time by itself, also offline.</summary>
-        public bool IsPausedInWeb { get { lock (_gate) return _webPaused && (_webPausedUntil is null || _webPausedUntil > DateTimeOffset.Now); } }
+        public bool IsPausedInWeb { get { lock (_gate) return _pause.Web && (_pause.WebUntil is null || _pause.WebUntil > DateTimeOffset.Now); } }
 
-        public DateTimeOffset? PausedUntil { get { lock (_gate) return IsPausedInWeb ? _webPausedUntil?.ToLocalTime() : _pausedUntil; } }
+        public DateTimeOffset? PausedUntil { get { lock (_gate) return IsPausedInWeb ? _pause.WebUntil?.ToLocalTime() : _pause.Until > DateTimeOffset.Now ? _pause.Until?.ToLocalTime() : null; } }
 
         /// <summary>Capture runs only when paired, not paused and the session is not locked.</summary>
         public bool ShouldCapture { get { lock (_gate) return _device is not null && !_locked; } }
@@ -57,8 +53,10 @@ namespace Midiora.Desktop
 
         public void Paired(DeviceCredential device)
         {
-            lock (_gate) _device = device;
+            // Nothing of whoever used this computer before: their credential can be gone and their activity still here.
+            store.Clear();
             store.SaveCredential(device);
+            lock (_gate) { _device = device; _pause = new PauseState(); }
             LastMessage = null;
             Raise();
         }
@@ -66,26 +64,34 @@ namespace Midiora.Desktop
         /// <summary>Unpaired by the user, or revoked by the firm: the credential and all unsent activity are removed.</summary>
         public void Unpaired(string? message)
         {
-            lock (_gate) { _device = null; _webPaused = false; _webPausedUntil = null; }
-            store.Clear();
+            lock (_gate) { _device = null; _pause = new PauseState(); }
             LastMessage = message;
-            Raise();
+            try { store.Clear(); }
+            finally { Raise(); }
         }
 
         public void Pause(TimeSpan? duration)
         {
-            lock (_gate)
-            {
-                _pausedIndefinitely = duration is null;
-                _pausedUntil = duration is { } d ? DateTimeOffset.Now.Add(d) : null;
-            }
+            SetPause(p => p with { Indefinitely = duration is null, Until = duration is { } d ? DateTimeOffset.Now.Add(d) : null });
             Raise();
         }
 
         public void Resume()
         {
-            lock (_gate) { _pausedIndefinitely = false; _pausedUntil = null; }
+            SetPause(p => p with { Indefinitely = false, Until = null });
             Raise();
+        }
+
+        private void SetPause(Func<PauseState, PauseState> change)
+        {
+            lock (_gate)
+            {
+                var pause = change(_pause);
+                if (_device is null || pause == _pause) return;
+                _pause = pause; // first: it holds from now, also when the file cannot be written
+                try { store.SavePause(pause); }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { /* then only until a restart */ }
+            }
         }
 
         public void SessionLocked(bool locked)
@@ -96,12 +102,13 @@ namespace Midiora.Desktop
 
         public void Synced(SyncResult result)
         {
+            if (Device is null) return; // unpaired while this round was under way
             if (result.Session is { } session)
-                lock (_gate)
+                SetPause(p => p with
                 {
-                    _webPaused = session.Paused;
-                    _webPausedUntil = session.PausedUntil is { } until ? new DateTimeOffset(DateTime.SpecifyKind(until, DateTimeKind.Utc)) : null;
-                }
+                    Web = session.Paused,
+                    WebUntil = session.PausedUntil is { } until ? new DateTimeOffset(DateTime.SpecifyKind(until, DateTimeKind.Utc)) : null,
+                });
             _offline = result.Outcome == SyncOutcome.Offline;
             if (result.Outcome is SyncOutcome.Sent or SyncOutcome.NothingToSend) LastSync = DateTimeOffset.Now;
             LastMessage = result.Dropped > 0 ? $"{result.Dropped} block(s) were refused by the server: {result.Message}" : _offline ? "Offline: activity is kept and sent later." : null;

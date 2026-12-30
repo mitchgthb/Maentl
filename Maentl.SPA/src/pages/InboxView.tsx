@@ -64,12 +64,15 @@ const WorkForSelect: React.FC<{ s: SuggestionResponse; value: string; onChange: 
 }
 
 const SuggestionCard: React.FC<{ s: SuggestionResponse; onChanged: () => Promise<void> }> = ({ s, onChanged }) => {
-  const [workFor, setWorkFor] = useState(s.dossierId ? `d:${s.dossierId}` : "")
-  const [minutes, setMinutes] = useState(String(s.minutes))
+  // What the person chose, or else what is suggested now: a split or new activity changes the suggestion under this card.
+  const [picked, setPicked] = useState<string | null>(null)
+  const workFor = picked ?? (s.dossierId ? `d:${s.dossierId}` : "")
+  const [typed, setTyped] = useState({ of: s.minutes, minutes: String(s.minutes) })
+  const minutes = typed.of === s.minutes ? typed.minutes : String(s.minutes)
   const [billable, setBillable] = useState(true)
   const [details, setDetails] = useState(false)
   const [splitting, setSplitting] = useState(false)
-  const [splitMinutes, setSplitMinutes] = useState(String(Math.floor(s.minutes / 2)))
+  const [splitMinutes, setSplitMinutes] = useState("")
 
   const done = { mutation: { onSuccess: onChanged } }
   const accept = useAcceptSuggestion(done)
@@ -113,10 +116,10 @@ const SuggestionCard: React.FC<{ s: SuggestionResponse; onChanged: () => Promise
         <p className="text-sm text-muted-foreground">{s.reason}</p>
 
         <div className="grid items-center gap-2 md:grid-cols-[1fr_auto_auto]">
-          <WorkForSelect s={s} value={workFor} onChange={setWorkFor} />
+          <WorkForSelect s={s} value={workFor} onChange={setPicked} />
           <div className="flex items-center gap-1">
             <Input
-              {...constrain({ value: minutes, onChange: (e) => setMinutes(e.target.value) }, rules.digits(4))}
+              {...constrain({ value: minutes, onChange: (e) => setTyped({ of: s.minutes, minutes: e.target.value }) }, rules.digits(4))}
               className="w-24"
               aria-label="Minutes"
             />
@@ -136,7 +139,10 @@ const SuggestionCard: React.FC<{ s: SuggestionResponse; onChanged: () => Promise
             Save as draft
           </Button>
           {s.minutes > 1 && (
-            <Button size="sm" variant="outline" disabled={busy} onClick={() => setSplitting((v) => !v)}>
+            <Button size="sm" variant="outline" disabled={busy} onClick={() => {
+                setSplitMinutes(String(Math.floor(s.minutes / 2)))
+                setSplitting((v) => !v)
+              }}>
               <Scissors /> Split
             </Button>
           )}
@@ -155,7 +161,7 @@ const SuggestionCard: React.FC<{ s: SuggestionResponse; onChanged: () => Promise
             className="flex flex-wrap items-center gap-2 text-sm"
             onSubmit={(e) => {
               e.preventDefault()
-              if (validSplit) split.mutate({ id: s.id, data: { minutes: cut } })
+              if (validSplit) split.mutate({ id: s.id, data: { minutes: cut } }, { onSuccess: () => setSplitting(false) })
             }}
           >
             Split off

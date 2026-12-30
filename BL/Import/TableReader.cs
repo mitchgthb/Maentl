@@ -1,6 +1,7 @@
 using System.IO.Compression;
 using System.Text;
 using System.Xml;
+using DTO;
 
 namespace BL.Import
 {
@@ -157,7 +158,7 @@ namespace BL.Import
 
             var rows = new SortedDictionary<int, SortedDictionary<int, string>>();
             using var reader = CreateXmlReader(Open(sheet));
-            int currentRow = 0;
+            int currentRow = 0, cellCount = 0;
             while (reader.Read())
             {
                 if (reader.NodeType != XmlNodeType.Element) continue;
@@ -175,6 +176,8 @@ namespace BL.Import
                     {
                         if (!rows.TryGetValue(currentRow, out var cells)) rows[currentRow] = cells = new SortedDictionary<int, string>();
                         cells[column] = value;
+                        // A full sheet has no more cells than this; the same cell a million times over is no sheet.
+                        if (++cellCount > MaxSharedStrings) throw TooLarge();
                     }
                 }
             }
@@ -253,7 +256,8 @@ namespace BL.Import
                 }
                 else if (reader is { NodeType: XmlNodeType.EndElement, LocalName: "si" } && current is not null)
                 {
-                    result.Add(current.ToString());
+                    // Trimmed here, once: trimming in every cell that points at it would make a copy each time.
+                    result.Add(current.ToString().Trim());
                     current = null;
                 }
                 reader.Read();
@@ -301,6 +305,9 @@ namespace BL.Import
         private sealed class TextBudget
         {
             public int Left = MaxTextChars;
+
+            /// <summary>Used again for every piece of text: a file can hold millions.</summary>
+            public readonly char[] Chunk = new char[4096];
         }
 
         /// <summary>
@@ -313,7 +320,7 @@ namespace BL.Import
             if (reader.IsEmptyElement) { reader.Read(); return string.Empty; }
             var depth = reader.Depth;
             var text = new StringBuilder();
-            var chunk = new char[4096];
+            var chunk = budget.Chunk;
             reader.Read();
             while (!reader.EOF && reader.Depth > depth)
             {
@@ -341,15 +348,7 @@ namespace BL.Import
         }
 
         // No DTDs, no external resources, bounded size: safe against XXE and entity expansion.
-        private static XmlReader CreateXmlReader(Stream stream) => XmlReader.Create(stream, new XmlReaderSettings
-        {
-            DtdProcessing = DtdProcessing.Prohibit,
-            XmlResolver = null,
-            MaxCharactersInDocument = MaxUncompressedEntryBytes,
-            IgnoreComments = true,
-            IgnoreWhitespace = true,
-            CloseInput = true,
-        });
+        private static XmlReader CreateXmlReader(Stream stream) => SafeXml.Open(stream, MaxUncompressedEntryBytes);
 
         /// <summary>"B12" → 1 (zero-based column).</summary>
         private static int ColumnIndex(string? cellReference)

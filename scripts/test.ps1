@@ -21,7 +21,7 @@ $started = Get-Date
 # Always run: who may do what, firms kept apart, the database's own rules, and the rules for code.
 $fixed = 'PermissionMatrixTests', 'SecurityTests', 'DatabaseRulesTests', 'InputValidationTests', 'InputLimitsTests', 'RawSqlTests'
 # Heavy: a real browser and hundreds of connections. For changes to the web app, signing in or the server's settings.
-$browser = 'BrowserAttackTests', 'OriginAttackTests', 'LiveUpdateTests', 'HttpHardeningTests'
+$browser = 'WorkingDayTests', 'BrowserAttackTests', 'OriginAttackTests', 'LiveUpdateTests', 'HttpHardeningTests'
 
 function Stop-WhenFailed([string]$What) {
     if ($LASTEXITCODE -ne 0) { throw "$What failed." }
@@ -76,12 +76,12 @@ try {
         }
         'browser' {
             Invoke-Npm 'Maentl.SPA' 'test', 'build'
-            Invoke-Npm 'clients\extension' 'test'
+            Invoke-Npm 'clients\extension' 'test', 'test:browser'
             Invoke-Backend (@($browser + $Also) | Select-Object -Unique)
         }
         'all' {
             Invoke-Npm 'Maentl.SPA' 'lint', 'test', 'build'
-            Invoke-Npm 'clients\extension' 'typecheck', 'test', 'build'
+            Invoke-Npm 'clients\extension' 'typecheck', 'test', 'test:browser', 'build'
             dotnet test --project "$root\clients\desktop\Midiora.Desktop.Tests" -c Release
             Stop-WhenFailed 'The tray app tests'
             Invoke-Backend @()

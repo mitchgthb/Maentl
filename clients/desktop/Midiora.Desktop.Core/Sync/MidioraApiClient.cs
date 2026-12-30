@@ -35,6 +35,18 @@ namespace Midiora.Desktop.Core.Sync
             DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
         };
 
+        /// <summary>The connection to the server, with its limits.</summary>
+        public static HttpClient CreateHttp() => new(new SocketsHttpHandler
+        {
+            PooledConnectionLifetime = TimeSpan.FromMinutes(5),
+            AllowAutoRedirect = false, // never follow a redirect to another host with the token
+            UseCookies = false,
+        })
+        {
+            MaxResponseContentBufferSize = 1024 * 1024, // the real answers are a few kilobytes
+            Timeout = TimeSpan.FromSeconds(30),
+        };
+
         private string? _token;
         private DateTimeOffset _tokenExpires;
 
@@ -43,7 +55,7 @@ namespace Midiora.Desktop.Core.Sync
         {
             if (!Uri.TryCreate(address.Trim().TrimEnd('/') + "/", UriKind.Absolute, out var uri)
                 || (uri.Scheme != Uri.UriSchemeHttps && !(uri.Scheme == Uri.UriSchemeHttp && uri.IsLoopback))
-                || !string.IsNullOrEmpty(uri.UserInfo) || uri.Query.Length > 0)
+                || !string.IsNullOrEmpty(uri.UserInfo) || uri.Query.Length > 0 || uri.Fragment.Length > 0)
                 throw new ArgumentException("Use the https:// address of your Midiora server.");
             return uri;
         }
@@ -59,15 +71,18 @@ namespace Midiora.Desktop.Core.Sync
             };
             request.Headers.Add("X-CSRF", "1"); // anonymous call: the CSRF rule applies
             using var response = await http.SendAsync(request, ct);
-            if (!response.IsSuccessStatusCode) throw new InvalidOperationException(await ProblemTitleAsync(response, ct));
-            return (await response.Content.ReadFromJsonAsync<DeviceEnrolResponse>(Json, ct))!;
+            if (!response.IsSuccessStatusCode) throw new InvalidOperationException(await ProblemTitleAsync(response, ct) ?? Answered(response));
+            var enrolled = await ReadAsync<DeviceEnrolResponse>(response, ct);
+            return IsToken(enrolled.DeviceSecret) && enrolled.TenantId != Guid.Empty && enrolled.DeviceId != Guid.Empty
+                ? enrolled with { UserEmail = Shown(enrolled.UserEmail) } : throw NotMidiora();
         }
 
         public async Task<DeviceSessionResponse> GetSessionAsync(DeviceCredential device, CancellationToken ct)
         {
             using var response = await SendAuthorizedAsync(device, () => new HttpRequestMessage(HttpMethod.Get, new Uri(device.Server, "api/ingest/session")), ct);
             await EnsureAsync(device, response, ct);
-            return (await response.Content.ReadFromJsonAsync<DeviceSessionResponse>(Json, ct))!;
+            var session = await ReadAsync<DeviceSessionResponse>(response, ct);
+            return session.DeviceId != Guid.Empty ? session : throw NotMidiora();
         }
 
         public async Task<ActivityBatchResult> SendAsync(DeviceCredential device, IReadOnlyList<ActivityRequest> activities, CancellationToken ct)
@@ -77,7 +92,9 @@ namespace Midiora.Desktop.Core.Sync
                 Content = JsonContent.Create(new ActivityBatchRequest { Activities = activities.ToList() }, options: Json),
             }, ct);
             await EnsureAsync(device, response, ct);
-            return (await response.Content.ReadFromJsonAsync<ActivityBatchResult>(Json, ct))!;
+            // Midiora says of each block what it did with it. Without that nothing is known to have arrived.
+            var result = await ReadAsync<ActivityBatchResult>(response, ct);
+            return result.Accepted + result.Duplicates + result.Expired + result.Paused + result.Excluded > 0 ? result : throw NotMidiora();
         }
 
         // One retry with a fresh token when the server says the token expired.
@@ -103,11 +120,14 @@ namespace Midiora.Desktop.Core.Sync
                 // (it throws DeviceRevokedException when the device is revoked).
                 _token = null;
                 await TokenAsync(device, forceNew: true, ct);
-                throw new BatchRejectedException(response.StatusCode, title);
+                if (title is not null) throw new BatchRejectedException(response.StatusCode, title);
             }
-            if ((int)response.StatusCode is >= 400 and < 500 and not 408 and not 429)
-                throw new BatchRejectedException(response.StatusCode, title);
-            throw new HttpRequestException(title, null, response.StatusCode);
+            // Refused blocks are thrown away, so only for what Midiora itself says about their content. Any other
+            // answer (a hotel network, a proxy, a wrong address, a server being updated) leaves them waiting.
+            if (response.StatusCode == HttpStatusCode.RequestEntityTooLarge
+                || response.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.UnprocessableEntity && title is not null)
+                throw new BatchRejectedException(response.StatusCode, title ?? Answered(response));
+            throw new HttpRequestException(title ?? Answered(response), null, response.StatusCode);
         }
 
         private async Task<string> TokenAsync(DeviceCredential device, bool forceNew, CancellationToken ct)
@@ -123,32 +143,52 @@ namespace Midiora.Desktop.Core.Sync
                 ["device_secret"] = device.Secret,
             }), ct);
 
-            var body = await response.Content.ReadFromJsonAsync<JsonElement>(Json, ct);
+            var body = await ReadObjectAsync(response, ct);
             if (!response.IsSuccessStatusCode)
             {
                 _token = null;
-                if (body.TryGetProperty("error", out var error) && error.GetString() == "invalid_grant")
-                    throw new DeviceRevokedException(body.TryGetProperty("error_description", out var d) ? d.GetString() ?? "Device revoked." : "Device revoked.");
+                if (response.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.Unauthorized && Text(body, "error") == "invalid_grant")
+                    throw new DeviceRevokedException(Text(body, "error_description") is { } reason ? Shown(reason) : "Device revoked.");
                 throw new HttpRequestException($"Token request failed ({(int)response.StatusCode}).", null, response.StatusCode);
             }
 
-            _token = body.GetProperty("access_token").GetString();
-            var lifetime = body.TryGetProperty("expires_in", out var expires) ? expires.GetInt32() : 300;
+            _token = Text(body, "access_token") is { } token && IsToken(token) ? token : throw NotMidiora();
+            var lifetime = body!.Value.TryGetProperty("expires_in", out var expires) && expires.ValueKind == JsonValueKind.Number && expires.TryGetInt32(out var seconds)
+                ? Math.Min(seconds, 3600) : 300;
             _tokenExpires = DateTimeOffset.UtcNow.AddSeconds(Math.Max(30, lifetime - 60)); // renew a minute early
-            return _token!;
+            return _token;
         }
 
-        private static async Task<string> ProblemTitleAsync(HttpResponseMessage response, CancellationToken ct)
+        // ----- answers: whoever gives them, only what is expected gets further than here -----
+
+        private static HttpRequestException NotMidiora() => new("The answer did not come from Midiora.");
+
+        private static string Answered(HttpResponseMessage response) => $"The server answered {(int)response.StatusCode}.";
+
+        private static async Task<T> ReadAsync<T>(HttpResponseMessage response, CancellationToken ct) where T : class
         {
-            try
-            {
-                var body = await response.Content.ReadFromJsonAsync<JsonElement>(Json, ct);
-                if (body.TryGetProperty("title", out var title) && title.GetString() is { } t) return t;
-            }
-            catch (JsonException) { }
-            catch (NotSupportedException) { }
-            return $"The server answered {(int)response.StatusCode}.";
+            try { return await response.Content.ReadFromJsonAsync<T>(Json, ct) ?? throw NotMidiora(); }
+            catch (Exception e) when (e is JsonException or NotSupportedException or InvalidOperationException) { throw NotMidiora(); }
         }
+
+        private static async Task<JsonElement?> ReadObjectAsync(HttpResponseMessage response, CancellationToken ct)
+        {
+            try { return await response.Content.ReadFromJsonAsync<JsonElement>(Json, ct) is { ValueKind: JsonValueKind.Object } body ? body : null; }
+            catch (Exception e) when (e is JsonException or NotSupportedException or InvalidOperationException) { return null; }
+        }
+
+        private static string? Text(JsonElement? body, string name) =>
+            body is { } b && b.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+
+        /// <summary>The reason Midiora gives, or null when it is no such answer.</summary>
+        private static async Task<string?> ProblemTitleAsync(HttpResponseMessage response, CancellationToken ct) =>
+            Text(await ReadObjectAsync(response, ct), "title") is { Length: > 0 } title ? Shown(title) : null;
+
+        /// <summary>Something that can go in a header: no spaces, line breaks or anything outside ASCII.</summary>
+        private static bool IsToken(string? text) => text is { Length: > 0 and <= 16 * 1024 } && text.All(c => c is > ' ' and < (char)0x7F);
+
+        /// <summary>Text of the server as it is shown to the user: short, on one line.</summary>
+        private static string Shown(string? text) => Capture.Redactor.OneLine(text ?? "", 200);
 
         public void Dispose() => http.Dispose();
     }

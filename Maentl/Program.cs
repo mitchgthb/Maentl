@@ -121,6 +121,8 @@ builder.Services.AddSingleton<BL.Access.ILiveSessions>(sp => sp.GetRequiredServi
 // Errors: business rules and database refusals become problem responses, never stack traces.
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<AppExceptionHandler>();
+// A body that is no JSON is the sender's mistake (400), also in Development, where the standard is an error 500.
+builder.Services.Configure<RouteHandlerOptions>(o => o.ThrowOnBadRequest = false);
 
 // Enums travel as names ("Hourly", "Draft"), in the API and in the generated client.
 // JSON only: one content type per response, in the API and in the generated client.

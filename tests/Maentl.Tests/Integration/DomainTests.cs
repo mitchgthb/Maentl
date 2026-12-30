@@ -43,6 +43,9 @@ public sealed class DomainTests(TestApp app) : IClassFixture<TestApp>
 
         var clients = (await alice.GetFromJsonAsync<ClientBody[]>("/api/clients?search=1001%20JANSEN", Ct))!;
         Assert.Equal("1001", Assert.Single(clients).ClientNumber);
+        // Marks on letters make no difference, whoever typed them.
+        Assert.Equal("1001", Assert.Single((await alice.GetFromJsonAsync<ClientBody[]>("/api/clients?search=" + Uri.EscapeDataString("jÁnsën"), Ct))!).ClientNumber);
+        Assert.Contains(app.DossierAId, await Dossiers("jänsen ïb"));
         Assert.Empty((await alice.GetFromJsonAsync<ClientBody[]>("/api/clients?search=_", Ct))!);
     }
 
@@ -197,16 +200,57 @@ public sealed class DomainTests(TestApp app) : IClassFixture<TestApp>
     {
         app.SkipIfUnavailable();
         var bob = await app.SignInAsync(TestApp.BobA);
-        const string csv = """
+        var csv = """
             Klantnummer;Naam;Mappen
             2101;"Folder Test BV";"2101 Folder Test, FT-2101|a/b"
             """;
+        csv += string.Concat(Enumerable.Repeat("\n2101;Folder Test BV;2101 Folder Test", 200)) + "\n2101;Folder Test BV;The last one";
         var result = await PostImportAsync(bob, csv, "folders.csv", dryRun: false);
         Assert.Equal(1, result.Created);
         Assert.Contains(result.Rows, r => r.Messages.Any(m => m.Contains("a/b", StringComparison.Ordinal)));
 
         var client = Assert.Single((await bob.GetFromJsonAsync<FolderClientBody[]>("/api/clients?search=2101", Ct))!);
-        Assert.Equal(["2101 Folder Test", "FT-2101"], client.FolderPatterns);
+        Assert.Equal(["2101 Folder Test", "FT-2101", "The last one"], client.FolderPatterns);
+    }
+
+    /// <summary>
+    /// A workbook keeps a text once and can point at it from every row. Three kilobytes then became
+    /// gigabytes of messages about it: the answer must stay in proportion, whatever the file repeats.
+    /// </summary>
+    [Fact]
+    public async Task Client_import_answers_briefly_about_a_long_cell_in_every_row()
+    {
+        app.SkipIfUnavailable();
+        var bob = await app.SignInAsync(TestApp.BobA);
+        string Row(string number, string folder) => $"""<row><c r="A1" t="s"><v>{number}</v></c><c r="B1" t="s"><v>4</v></c><c r="C1" t="s"><v>{folder}</v></c></row>""";
+        string Texts(string text) => $"<si><t>klantnummer</t></si><si><t>naam</t></si><si><t>mappen</t></si><si><t>2201</t></si><si><t>Long BV</t></si><si><t>{text}</t></si>";
+        var header = """<row><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>1</v></c><c r="C1" t="s"><v>2</v></c></row>""";
+        string Rows(string row, int times) => header + string.Concat(Enumerable.Repeat(row, times));
+
+        foreach (var (name, workbook) in new[]
+        {
+            ("many bad folders in a long cell", InputLimitsTests.Workbook(Texts(string.Concat(Enumerable.Repeat("a,", 16_000))), Rows(Row("3", "5"), 9_000))),
+            ("many bad folders in a shorter cell", InputLimitsTests.Workbook(Texts(string.Concat(Enumerable.Repeat("a,", 2_000))), Rows(Row("3", "5"), 9_000))),
+            ("a long text as the client number", InputLimitsTests.Workbook(Texts(new string('é', 32_000)), Rows(Row("5", "3"), 9_000))),
+        })
+        {
+            using var form = Form(workbook, "x.xlsx");
+            var response = await bob.PostAsync("/api/clients/import?dryRun=true", form, Ct);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            var length = (await response.Content.ReadAsByteArrayAsync(Ct)).Length;
+            Assert.True(length < 8_000_000, $"{name}: {length} bytes");
+        }
+    }
+
+    [Fact]
+    public async Task Client_import_keeps_at_most_fifty_contacts_of_a_client()
+    {
+        app.SkipIfUnavailable();
+        var bob = await app.SignInAsync(TestApp.BobA);
+        var csv = "klantnummer;naam;email\n" + string.Concat(Enumerable.Range(0, 60).Select(i => $"2202;Many Contacts BV;p{i}@many.nl\n"));
+        var result = await PostImportAsync(bob, csv, "contacts.csv", dryRun: true);
+        Assert.Equal(1, result.Created);
+        Assert.Equal(10, Assert.Single(result.Rows).Messages.Count(m => m.Contains("at most 50 contacts", StringComparison.Ordinal)));
     }
 
     [Fact]

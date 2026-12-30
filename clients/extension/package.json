@@ -10,6 +10,7 @@
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
     "test": "node --test \"test/**/*.test.ts\"",
+    "test:browser": "node --test \"test-browser/**/*.test.ts\"",
     "build": "node scripts/build.mjs",
     "audit": "npm audit --audit-level=high",
     "cooldown": "node ../../scripts/npm-cooldown.mjs"

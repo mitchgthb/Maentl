@@ -11,7 +11,8 @@ namespace Midiora.Desktop.Core.Documents
     /// pages. Results are cached per file version, so a document is read once, not every time the
     /// user switches back to it. The text itself is dropped as soon as the signals are found.
     /// One document is read at a time, and a file version is read at most once: a document that
-    /// makes the reader slow or stuck (a crafted PDF) cannot start a pile of readers.
+    /// makes the reader slow or stuck (a crafted PDF) cannot start a pile of readers. Reading happens in a
+    /// process of its own, which is stopped when it takes too long.
     /// </summary>
     public sealed class DocumentScanner(IDocumentLocator documents, CaptureOptions options)
     {
@@ -56,7 +57,7 @@ namespace Midiora.Desktop.Core.Documents
                 // Claimed before reading: if this read fails, hangs or is given up, the file is not tried again.
                 if (!_cache.TryAdd((path, written), [])) return _cache.GetValueOrDefault((path, written)) ?? [];
 
-                var text = DocumentReader.ReadStart(path, options.DocumentPages, options.MaxDocumentBytes, ct);
+                var text = DocumentProcess.ReadStart(path, options.DocumentPages, options.MaxDocumentBytes, ct);
                 IReadOnlyList<string> found = SignalExtractor.FromText(text).ToList();
                 _cache[(path, written)] = found;
                 return found;

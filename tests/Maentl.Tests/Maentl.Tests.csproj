@@ -21,4 +21,8 @@
     <ProjectReference Include="..\..\Maentl\Maentl.WebApi.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="..\Fuzzing\Fuzzer.cs" Link="Fuzzer.cs" />
+  </ItemGroup>
+
 </Project>

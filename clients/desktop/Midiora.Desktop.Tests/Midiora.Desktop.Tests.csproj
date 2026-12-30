@@ -18,4 +18,8 @@
     <ProjectReference Include="..\Midiora.Desktop.Core\Midiora.Desktop.Core.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="..\..\..\tests\Fuzzing\Fuzzer.cs" Link="Fuzzer.cs" />
+  </ItemGroup>
+
 </Project>

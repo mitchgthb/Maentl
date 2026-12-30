@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using Microsoft.Extensions.DependencyInjection;
+using Midiora.Desktop.Core;
 using Midiora.Desktop.Platform;
 using Midiora.Desktop.Services;
 

@@ -65,7 +65,8 @@ namespace Midiora.Desktop.Core.Sync
             {
                 return new SyncResult(SyncOutcome.Revoked, sent, dropped, e.Message);
             }
-            catch (Exception e) when (e is HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
+            // Refused before anything was sent (BatchRejected): nothing is wrong with what waits.
+            catch (Exception e) when (e is HttpRequestException or BatchRejectedException or TaskCanceledException && !ct.IsCancellationRequested)
             {
                 return new SyncResult(SyncOutcome.Offline, sent, dropped, e.Message, session);
             }

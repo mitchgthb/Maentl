@@ -35,6 +35,41 @@ internal static class Samples
             string.Concat(sharedStrings.Select((_, i) => $"""<c r="A{i + 1}" t="s"><v>{i}</v></c>""")) +
             """<c r="B1"><v>12345678</v></c></row></sheetData></worksheet>"""));
 
+    /// <summary>A PDF as the PDF library itself writes it, or with its parts in the open so that damage reaches them.</summary>
+    public static byte[] Pdf(bool twoPages)
+    {
+        using var builder = new UglyToad.PdfPig.Writer.PdfDocumentBuilder();
+        var font = builder.AddStandard14Font(UglyToad.PdfPig.Fonts.Standard14Fonts.Standard14Font.Helvetica);
+        for (var i = 0; i < (twoPages ? 2 : 1); i++)
+            builder.AddPage(UglyToad.PdfPig.Content.PageSize.A4).AddText("Jansen BV KvK 12345678", 12, new UglyToad.PdfPig.Core.PdfPoint(25, 700), font);
+        return builder.Build();
+    }
+
+    public static byte[] PdfObjects(string content = "BT /F1 12 Tf 10 100 Td (KvK 12345678) Tj ET /X Do", string? kids = null) => PdfOf(
+        "<< /Type /Catalog /Pages 2 0 R >>",
+        $"<< /Type /Pages /Kids {kids ?? "[3 0 R]"} /Count 1 /MediaBox [0 0 595 842] >>",
+        "<< /Type /Page /Parent 2 0 R /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> /XObject << /X 6 0 R >> >> >>",
+        $"<< /Length {content.Length} >>\nstream\n{content}\nendstream",
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+        "<< /Type /XObject /Subtype /Form /BBox [0 0 9 9] /Resources << /XObject << /X 6 0 R >> >> /Length 6 >>\nstream\nq Q   \nendstream");
+
+    /// <summary>A file of these objects, numbered from 1, with a right table of where they are. Characters are bytes.</summary>
+    public static byte[] PdfOf(params string[] objects)
+    {
+        var text = new StringBuilder("%PDF-1.4\n");
+        var at = new List<int>();
+        for (var i = 0; i < objects.Length; i++)
+        {
+            at.Add(text.Length);
+            text.Append($"{i + 1} 0 obj\n{objects[i]}\nendobj\n");
+        }
+        var table = text.Length;
+        text.Append($"xref\n0 {objects.Length + 1}\n0000000000 65535 f \n");
+        foreach (var offset in at) text.Append($"{offset:D10} 00000 n \n");
+        text.Append($"trailer\n<< /Size {objects.Length + 1} /Root 1 0 R >>\nstartxref\n{table}\n%%EOF");
+        return Encoding.Latin1.GetBytes(text.ToString());
+    }
+
     /// <summary>A shortcut with a LinkInfo block pointing at a local path ([MS-SHLLINK]).</summary>
     public static byte[] Lnk(string target, bool unicode)
     {

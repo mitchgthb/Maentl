@@ -30,7 +30,12 @@ namespace Maentl.WebApi.Controllers
         [HttpPost("enrol", Name = "enrolDevice")]
         [AllowAnonymous]
         [EnableRateLimiting(RateLimits.Auth)]
-        public async Task<ActionResult<DeviceEnrolResponse>> Enrol(DeviceEnrolRequest request) => Ok(await devices.EnrolAsync(request));
+        public async Task<ActionResult<DeviceEnrolResponse>> Enrol(DeviceEnrolRequest request)
+        {
+            // A device pairs without a session: the code says whose it is, and a session would say it too.
+            if (User.Identity?.IsAuthenticated == true) throw DomainException.Conflict("A device pairs itself, without anyone signed in. Type the code in the Midiora app or extension.");
+            return Ok(await devices.EnrolAsync(request));
+        }
 
         [HttpGet(Name = "listMyDevices")]
         [RequirePermission(Permission.OwnWork)]

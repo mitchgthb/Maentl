@@ -22,7 +22,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Link } from "react-router"
 import { useAuth } from "@/context/AuthContext"
 import { blankToNull, errorMessage, payloadResolver } from "@/lib/forms"
-import { chargeBases } from "@/lib/chargeBasis"
+import { chargeBases, chargeBasisLabel } from "@/lib/chargeBasis"
 import { constrain, rules } from "@/lib/inputRules"
 import { can } from "@/lib/roles"
 import { useClientChoices } from "@/lib/workChoices"
@@ -238,10 +238,10 @@ const DossiersView: React.FC = () => {
               <TableCell>{d.serviceTypeName}</TableCell>
               <TableCell>{d.taxYear}</TableCell>
               <TableCell>{d.deadline ?? "—"}</TableCell>
-              <TableCell>{d.chargeBasis}</TableCell>
+              <TableCell>{chargeBasisLabel(d.chargeBasis)}</TableCell>
               <TableCell>
                 <Select
-                  className="h-8 w-48"
+                  className="h-9 w-48 py-1"
                   value={d.status}
                   disabled={setDossierStatus.isPending || !can(user, "OwnWork")}
                   aria-label={`Status of ${d.title}`}

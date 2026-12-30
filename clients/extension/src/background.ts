@@ -1,6 +1,6 @@
 import { ext, type Message, type Reply, type Status, type TodayItem, type TrackingStatus } from "./browser.ts"
-import { ApiError, pauseRuns, MidioraApi, validateServer, webPause, type Credential } from "./core/api.ts"
-import { browserName, emptyQueue, enqueue, pruneSent, removePending, syncOnce, toRequest, type QueueState } from "./core/queue.ts"
+import { ApiError, pauseRuns, MidioraApi, usableDomains, validateServer, webPause, type Credential } from "./core/api.ts"
+import { browserName, emptyQueue, enqueue, pruneSent, removePending, syncOnce, toRequest, wholeQueue, type QueueState } from "./core/queue.ts"
 import { describe, emptyState, observe, type Page, type TrackerState } from "./core/tracker.ts"
 
 // The background of the extension. It watches which tab is in front (only while a browser
@@ -32,7 +32,23 @@ function serial<T>(work: () => Promise<T>): Promise<T> {
   return run
 }
 
-const load = async () => (await ext.storage.local.get(null)) as Local
+/** What was stored, without what is damaged: a wrong value must not stop every step after it. */
+const load = async (): Promise<Local> => {
+  const stored = (await ext.storage.local.get(null)) as Local
+  const pause = (until: unknown) => (until === null || until === undefined ? null : typeof until === "number" ? until : -1) // unclear: paused
+  return {
+    ...stored,
+    credential: wholeCredential(stored.credential),
+    queue: wholeQueue(stored.queue),
+    domains: usableDomains(stored.domains),
+    pausedUntil: pause(stored.pausedUntil),
+    webPausedUntil: pause(stored.webPausedUntil),
+  }
+}
+function wholeCredential(c: Credential | undefined): Credential | undefined {
+  if (!c || [c.server, c.tenantId, c.deviceId, c.deviceSecret, c.userEmail].some((v) => typeof v !== "string")) return undefined
+  try { return validateServer(c.server) === c.server ? c : undefined } catch { return undefined }
+}
 const save = (patch: Partial<Local>) => ext.storage.local.set(patch as Record<string, unknown>)
 
 const isPaused = (local: Local) => pauseRuns(local.pausedUntil) || pauseRuns(local.webPausedUntil)
@@ -253,6 +269,18 @@ function run(work: () => Promise<void>): void {
   }).catch(() => undefined)
 }
 
+// One look is enough for all that happened before it. Without this a website that changes its title a
+// thousand times a second makes a line of looks, and a click on Pause waits at the end of it.
+let looking = false
+function look(): void {
+  if (looking) return
+  looking = true
+  run(() => {
+    looking = false
+    return step()
+  })
+}
+
 ext.idle.setDetectionInterval(IDLE_SECONDS)
 void ext.alarms.create("tick", { periodInMinutes: 1 })
 
@@ -264,16 +292,17 @@ ext.alarms.onAlarm.addListener((alarm) => {
     await sync()
   })
 })
-ext.tabs.onActivated.addListener(() => run(() => step()))
+ext.tabs.onActivated.addListener(look)
 ext.tabs.onUpdated.addListener((_id, change, tab) => {
-  if (tab.active && (change.title !== undefined || change.url !== undefined)) run(() => step())
+  if (tab.active && (change.title !== undefined || change.url !== undefined)) look()
 })
-ext.windows.onFocusChanged.addListener(() => run(() => step()))
+ext.windows.onFocusChanged.addListener(look)
 ext.permissions.onAdded.addListener(() => run(() => completePendingPair()))
-ext.idle.onStateChanged.addListener(() => run(() => step()))
+ext.idle.onStateChanged.addListener(look)
 
 ext.runtime.onMessage.addListener((raw, _sender, sendResponse) => {
   const message = raw as Message
+  if (message.type === "pause" || message.type === "unpair") api.abort() // it stays queued
   serial(async () => {
     let reply: Reply
     try {

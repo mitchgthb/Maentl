@@ -14,6 +14,15 @@ export interface QueueState {
 
 export const emptyQueue = (): QueueState => ({ pending: [], sent: [] })
 
+/** The queue as it was stored; what is damaged is left out, so that one bad block does not stop everything. */
+export function wholeQueue(stored: unknown): QueueState {
+  const list = (value: unknown) =>
+    (Array.isArray(value) ? value : []).filter((a): a is ActivityRequest =>
+      typeof a === "object" && a !== null && typeof a.contentHash === "string" && !Number.isNaN(Date.parse(String(a.startedAt))) && !Number.isNaN(Date.parse(String(a.endedAt))))
+  const queue = (typeof stored === "object" && stored !== null ? stored : {}) as Partial<QueueState>
+  return { pending: list(queue.pending), sent: list(queue.sent) }
+}
+
 /** "Chrome", "Edge" or "Firefox", from the browser's own user agent. */
 export function browserName(userAgent: string): string {
   if (/\bEdg\//.test(userAgent)) return "Edge"

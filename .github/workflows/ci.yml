@@ -173,6 +173,10 @@ jobs:
       - name: Test
         run: npm test
 
+      # The built extension in the Chrome, Edge and Firefox of the runner; one that is missing is skipped.
+      - name: Test in real browsers
+        run: npm run test:browser
+
       - name: Build (Chrome/Edge and Firefox)
         run: npm run build
 

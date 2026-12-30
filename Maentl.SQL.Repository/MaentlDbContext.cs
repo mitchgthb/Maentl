@@ -72,6 +72,7 @@ namespace Maentl.SQL.Repository
         {
             base.OnModelCreating(modelBuilder);
             modelBuilder.UseOpenIddict();
+            modelBuilder.HasDbFunction(() => SearchText.Translate("", "", "")).HasName("translate").IsBuiltIn();
 
             modelBuilder.Entity<AppUser>(user =>
             {

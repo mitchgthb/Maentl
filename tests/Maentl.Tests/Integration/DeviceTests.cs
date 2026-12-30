@@ -184,6 +184,18 @@ public sealed class DeviceTests(TestApp app) : IClassFixture<TestApp>
         Assert.Equal(HttpStatusCode.BadRequest, (await RequestTokenAsync(credential)).StatusCode);
     }
 
+    /// <summary>Found by the automatic scan (F44): this gave an error 500.</summary>
+    [Fact]
+    public async Task Pairing_inside_a_session_is_refused_and_leaves_the_code_unused()
+    {
+        app.SkipIfUnavailable();
+        var alice = await app.SignInAsync(TestApp.AliceA);
+        var code = (await (await alice.PostAsync("/api/devices/enrolment-codes", null, Ct)).Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("code").GetString();
+        var request = new { code, name = "Laptop", kind = "Desktop" };
+        Assert.Equal(HttpStatusCode.Conflict, (await alice.PostAsJsonAsync("/api/devices/enrol", request, Json, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await app.CreateClient().PostAsJsonAsync("/api/devices/enrol", request, Json, Ct)).StatusCode);
+    }
+
     [Fact]
     public async Task Wrong_secret_or_other_firm_gets_no_token()
     {

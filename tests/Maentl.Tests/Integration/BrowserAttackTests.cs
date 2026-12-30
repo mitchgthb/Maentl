@@ -23,7 +23,7 @@ public sealed partial class BrowserAttackTests(TestApp app) : IClassFixture<Test
     private const string Colleague = "colleague@a.test";
 
     private static readonly string Repository = FindRepository();
-    private static readonly string WebApp = Path.Combine(Repository, "Maentl.SPA", "dist");
+    internal static readonly string WebApp = Path.Combine(Repository, "Maentl.SPA", "dist");
 
     private static string FindRepository()
     {
@@ -35,7 +35,7 @@ public sealed partial class BrowserAttackTests(TestApp app) : IClassFixture<Test
     // ---------- The set-up ----------
 
     /// <summary>What every page gets before its own scripts: it counts requests, and notices when injected code runs.</summary>
-    private const string Watcher = """
+    internal const string Watcher = """
         window.__hits = []; window.__refused = []; window.__errors = []; window.__asked = []; window.__busy = 0
         window.hit = (n) => window.__hits.push(String(n))
         window.confirm = (text) => { window.__asked.push(text); return false }
@@ -62,7 +62,7 @@ public sealed partial class BrowserAttackTests(TestApp app) : IClassFixture<Test
     }
 
     /// <summary>Until the page has nothing left to load.</summary>
-    private static async Task SettleAsync(Chrome browser)
+    internal static async Task SettleAsync(Chrome browser)
     {
         var calm = 0;
         for (var i = 0; i < 200 && calm < 4; i++)

@@ -57,7 +57,7 @@ namespace Midiora.Desktop.Services
                     }
                     catch (Exception e) when (e is not OperationCanceledException)
                     {
-                        logger.LogWarning(e, "Capture sample failed; continuing.");
+                        logger.LogWarning("Capture sample failed ({Kind}); continuing.", e.GetType().Name); // not the text: it can hold a path
                     }
                 }
             }
@@ -65,7 +65,8 @@ namespace Midiora.Desktop.Services
             finally
             {
                 SystemEvents.SessionSwitch -= OnSessionSwitch;
-                await FinishAsync(segmenter.Flush(DateTime.UtcNow)); // shutdown: keep the last block
+                try { await FinishAsync(segmenter.Flush(DateTime.UtcNow)); } // shutdown: keep the last block
+                catch (Exception e) { logger.LogWarning("The last block was not kept ({Kind}).", e.GetType().Name); }
             }
         }
 
@@ -82,7 +83,7 @@ namespace Midiora.Desktop.Services
             catch (OperationCanceledException) { /* slow or huge document: name and path only */ }
             catch (Exception e)
             {
-                logger.LogDebug(e, "Document scan failed.");
+                logger.LogDebug("Document scan failed ({Kind}).", e.GetType().Name);
             }
         }, CancellationToken.None);
 

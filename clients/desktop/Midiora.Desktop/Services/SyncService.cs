@@ -41,17 +41,17 @@ namespace Midiora.Desktop.Services
                     var result = await engine.SyncOnceAsync(device, stoppingToken);
                     if (result.Outcome == SyncOutcome.Revoked)
                     {
-                        logger.LogWarning("Device revoked: {Message}", result.Message);
+                        logger.LogWarning("Device revoked.");
                         state.Unpaired("This computer was disconnected from Midiora by your firm. Unsent activity was removed. Pair it again to continue.");
                         continue;
                     }
-                    if (result.Dropped > 0) logger.LogWarning("{Count} blocks refused: {Message}", result.Dropped, result.Message);
+                    if (result.Dropped > 0) logger.LogWarning("{Count} blocks refused.", result.Dropped);
                     state.Synced(result);
                 }
                 catch (OperationCanceledException) { break; }
                 catch (Exception e)
                 {
-                    logger.LogWarning(e, "Sync failed; will retry.");
+                    logger.LogWarning("Sync failed ({Kind}); will retry.", e.GetType().Name);
                     state.Synced(new SyncResult(SyncOutcome.Offline, 0, 0, e.Message));
                 }
             }

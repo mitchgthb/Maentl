@@ -23,9 +23,9 @@ namespace BL.Clients
             // "1001 jansen": every word must be in the name or start the client number. Typed % and _ are literal.
             foreach (var word in (search ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Take(5))
             {
-                var escaped = word.Replace(@"\", @"\\").Replace("%", @"\%").Replace("_", @"\_");
+                var escaped = SearchText.Fold(word).Replace(@"\", @"\\").Replace("%", @"\%").Replace("_", @"\_");
                 var (like, prefix) = ("%" + escaped + "%", escaped + "%");
-                query = query.Where(c => EF.Functions.ILike(c.Name, like, @"\") || EF.Functions.ILike(c.ClientNumber, prefix, @"\"));
+                query = query.Where(c => EF.Functions.ILike(SearchText.Translate(c.Name, SearchText.Marked, SearchText.Plain), like, @"\") || EF.Functions.ILike(c.ClientNumber, prefix, @"\"));
             }
 
             var clients = await query.OrderBy(c => c.Name).Take(500).ToListAsync();

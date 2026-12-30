@@ -1,6 +1,6 @@
 import { clean } from "./redact.ts"
 import { fromText, normalize } from "./signals.ts"
-import { isBusinessSite, pageAddress } from "./sites.ts"
+import { isBusinessSite, pageAddress, withoutQuery } from "./sites.ts"
 
 // Turns "which page is in front right now" into work blocks, the same shape as the desktop
 // app's: one block per page while the browser has focus and the user is active, 3 seconds to
@@ -44,7 +44,7 @@ export function describe(page: Page | null, domains: readonly string[]): PageInf
   const address = pageAddress(page.url)
   if (!address) return null
   if (!isBusinessSite(address.host, domains)) return { title: OTHER_BROWSING, reference: null, signals: [] }
-  const title = clean(page.title, 500)
+  const title = clean(withoutQuery(page.title), 500)
   return { title, reference: address.reference, signals: normalize(fromText(title)) }
 }
 

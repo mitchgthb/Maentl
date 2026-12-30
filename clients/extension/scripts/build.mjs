@@ -1,12 +1,14 @@
 // Builds the extension for Chrome/Edge and for Firefox from the same source:
 //   dist/chrome   (load unpacked in chrome://extensions or edge://extensions)
 //   dist/firefox  (load as temporary add-on in about:debugging)
+// or into another folder: node scripts/build.mjs <folder> (the browser test does, so it leaves dist alone)
 // Each script is bundled into one plain file (no modules, no minifying: store reviewers read it).
 import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises"
 import path from "node:path"
 import { build } from "vite"
 
 const root = path.resolve(import.meta.dirname, "..")
+const dist = process.argv[2] ? path.resolve(process.argv[2]) : path.join(root, "dist")
 const pkg = JSON.parse(await readFile(path.join(root, "package.json"), "utf8"))
 
 const base = {
@@ -39,7 +41,7 @@ const targets = {
 }
 
 for (const [target, manifest] of Object.entries(targets)) {
-  const outDir = path.join(root, "dist", target)
+  const outDir = path.join(dist, target)
   await rm(outDir, { recursive: true, force: true })
   await mkdir(outDir, { recursive: true })
   for (const entry of ["background", "popup"]) {
@@ -59,5 +61,5 @@ for (const [target, manifest] of Object.entries(targets)) {
   }
   await cp(path.join(root, "static"), outDir, { recursive: true })
   await writeFile(path.join(outDir, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n")
-  console.log(`built dist/${target}`)
+  console.log(`built ${path.relative(root, outDir)}`)
 }

@@ -126,7 +126,7 @@ namespace Midiora.Desktop.Core.Capture
                 Source = ActivitySource.Desktop,
                 StartedAt = DateTime.SpecifyKind(block.StartedAt, DateTimeKind.Utc),
                 EndedAt = DateTime.SpecifyKind(block.EndedAt, DateTimeKind.Utc),
-                App = block.App.Length <= 200 ? block.App : block.App[..200],
+                App = Redactor.Clean(block.App, 200) ?? "unknown", // a program chooses its own file name
                 Title = title,
                 Reference = reference,
                 ContentHash = hash,

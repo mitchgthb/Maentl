@@ -1,5 +1,6 @@
 using System.Drawing;
 using Microsoft.Extensions.Configuration;
+using Midiora.Desktop.Core;
 using Midiora.Desktop.Core.Sync;
 
 namespace Midiora.Desktop.UI

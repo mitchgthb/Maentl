@@ -89,7 +89,7 @@ public partial class InputLimitsTests
 
     // ---------- Uploaded client lists ----------
 
-    private static byte[] Workbook(string sharedStrings, string sheetData)
+    internal static byte[] Workbook(string sharedStrings, string sheetData)
     {
         using var buffer = new MemoryStream();
         using (var zip = new ZipArchive(buffer, ZipArchiveMode.Create, leaveOpen: true))

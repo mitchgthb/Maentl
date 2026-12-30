@@ -144,12 +144,12 @@ namespace BL.Work
             // "jansen ib 2025": every word must match the client's name or number, the service or the year.
             foreach (var word in Words(search))
             {
-                var escaped = EscapeLike(word);
+                var escaped = EscapeLike(SearchText.Fold(word));
                 var (like, prefix) = ("%" + escaped + "%", escaped + "%");
                 var year = int.TryParse(word, out var y) ? y : (int?)null;
                 query = query.Where(d =>
-                    EF.Functions.ILike(d.Client!.Name, like, "\\") || EF.Functions.ILike(d.Client!.ClientNumber, prefix, "\\")
-                    || EF.Functions.ILike(d.ServiceType!.Name, like, "\\") || d.TaxYear == year);
+                    EF.Functions.ILike(SearchText.Translate(d.Client!.Name, SearchText.Marked, SearchText.Plain), like, "\\") || EF.Functions.ILike(d.Client!.ClientNumber, prefix, "\\")
+                    || EF.Functions.ILike(SearchText.Translate(d.ServiceType!.Name, SearchText.Marked, SearchText.Plain), like, "\\") || d.TaxYear == year);
             }
             if (clientId is not null) query = query.Where(d => d.ClientId == clientId);
             if (taxYear is not null) query = query.Where(d => d.TaxYear == taxYear);

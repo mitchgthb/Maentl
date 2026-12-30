@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Midiora.Desktop.Core;
 using Midiora.Desktop.Core.Documents;
 using Midiora.Desktop.Core.Sync;
@@ -18,17 +19,18 @@ namespace Midiora.Desktop
             // Before anything builds a regex: a time limit for the ones libraries make (ours set their own).
             DTO.RegexTimeout.SetProcessDefault();
 
+            // Started by the tray app itself to read one document; this then ends here. Without Windows' error
+            // report for a document that breaks it: that report can hold the document.
+            Native.NoErrorReports();
+            DocumentProcess.RunIfAsked(args);
+
             // One tray app per Windows session.
             using var single = new Mutex(initiallyOwned: true, @"Local\Midiora.Desktop", out var first);
             if (!first) return;
 
             ApplicationConfiguration.Initialize();
 
-            var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings
-            {
-                Args = args,
-                ContentRootPath = AppContext.BaseDirectory,
-            });
+            var builder = CreateBuilder();
 
             var dataFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Midiora");
             var recentFolder = Environment.GetFolderPath(Environment.SpecialFolder.Recent);
@@ -38,12 +40,7 @@ namespace Midiora.Desktop
             builder.Services.AddSingleton<IDataProtector, DpapiProtector>();
             builder.Services.AddSingleton(sp => new LocalStore(dataFolder, sp.GetRequiredService<IDataProtector>()));
             builder.Services.AddSingleton<AgentState>();
-            builder.Services.AddSingleton(_ => new MidioraApiClient(new HttpClient(new SocketsHttpHandler
-            {
-                PooledConnectionLifetime = TimeSpan.FromMinutes(5),
-                AllowAutoRedirect = false, // never follow a redirect to another host with the token
-            })
-            { Timeout = TimeSpan.FromSeconds(30) }));
+            builder.Services.AddSingleton(_ => new MidioraApiClient(MidioraApiClient.CreateHttp()));
             builder.Services.AddSingleton<SyncEngine>();
             builder.Services.AddSingleton<ForegroundSampler>();
             // Where an open document's full path is found: Windows' recent items, then Office's own
@@ -69,6 +66,20 @@ namespace Midiora.Desktop
             host.Start();
             Application.Run(host.Services.GetRequiredService<TrayApplication>());
             host.StopAsync(TimeSpan.FromSeconds(10)).GetAwaiter().GetResult();
+        }
+
+        /// <summary>
+        /// Settings come from appsettings.json next to the program and nowhere else. By default they can also be
+        /// given on the command line and in environment variables: a shortcut someone sends could then fill in
+        /// another server's address on the pairing window.
+        /// </summary>
+        private static HostApplicationBuilder CreateBuilder()
+        {
+            var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { DisableDefaults = true, ContentRootPath = AppContext.BaseDirectory });
+            builder.Configuration.AddJsonFile(Path.Combine(AppContext.BaseDirectory, "appsettings.json"), optional: true, reloadOnChange: false);
+            // Windows' event log, which others on this computer can read: only our own warnings, which name no document, title or token.
+            builder.Logging.AddEventLog().AddDebug().AddFilter((category, level) => level >= LogLevel.Warning && category?.StartsWith("Midiora.", StringComparison.Ordinal) == true);
+            return builder;
         }
     }
 }

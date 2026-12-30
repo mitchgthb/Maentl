@@ -27,7 +27,19 @@ export function stripUrlQueries(text: string): string {
 
 /** Everything that leaves the extension as a title or reference goes through here. */
 export function clean(text: string | null | undefined, maxLength: number): string | null {
-  if (!text || !text.trim()) return null
-  const cleaned = stripUrlQueries(redactBsns(text.trim()))
-  return cleaned.length <= maxLength ? cleaned : cleaned.slice(0, maxLength)
+  if (!text) return null
+  // First the characters nobody sees: one in the middle would hide a BSN from the check.
+  const cleaned = stripUrlQueries(redactBsns(oneLine(text)))
+  return cleaned ? cut(cleaned, maxLength) : null
+}
+
+/** Without invisible characters and halves of characters, and with a space for each line break or control character. */
+export function oneLine(text: string, maxLength = Infinity): string {
+  return cut(text.replace(/\p{Cc}/gu, " ").replace(/[\p{Cs}\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/gu, "").trim(), maxLength)
+}
+
+// Not through the middle of a character of two halves, such as an emoji: the server refuses half a one, with all that is sent along.
+function cut(text: string, max: number): string {
+  if (text.length <= max) return text
+  return text.slice(0, /[\uD800-\uDBFF]/.test(text[max - 1]) ? max - 1 : max)
 }

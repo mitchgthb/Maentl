@@ -44,8 +44,27 @@ namespace Midiora.Desktop.Core.Capture
         public static string? Clean(string? text, int maxLength)
         {
             if (string.IsNullOrWhiteSpace(text)) return null;
-            var cleaned = StripUrlQueries(RedactBsns(text.Trim()));
-            return cleaned.Length <= maxLength ? cleaned : cleaned[..maxLength];
+            // First the characters nobody sees: one in the middle would hide a BSN from the check.
+            var cleaned = StripUrlQueries(RedactBsns(OneLine(text, int.MaxValue)));
+            return cleaned.Length == 0 ? null : Cut(cleaned, maxLength);
         }
+
+        /// <summary>Without invisible characters and halves of characters, and with a space for each line break or control character.</summary>
+        public static string OneLine(string text, int maxLength)
+        {
+            var kept = new System.Text.StringBuilder(text.Length);
+            for (var i = 0; i < text.Length; i++)
+            {
+                var c = text[i];
+                if (char.IsHighSurrogate(c) && i + 1 < text.Length && char.IsLowSurrogate(text[i + 1])) kept.Append(c).Append(text[++i]);
+                else if (char.IsControl(c)) kept.Append(' ');
+                else if (!char.IsSurrogate(c) && !NoHiddenCharactersAttribute.IsHidden(c)) kept.Append(c);
+            }
+            return Cut(kept.ToString().Trim(), maxLength);
+        }
+
+        // Not through the middle of a character of two halves, such as an emoji: that is no text any more.
+        private static string Cut(string text, int max) =>
+            text.Length <= max ? text : text[..(char.IsHighSurrogate(text[max - 1]) ? max - 1 : max)];
     }
 }

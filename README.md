@@ -173,10 +173,16 @@ thread busy or fill memory. Two rules guard against that, and tests fail when ne
   keep patterns simple there (no nested repetition such as `(a+)+`) and check the length first.
 - **Every reader of files from outside caps what it keeps**, whatever the file says about itself: the upload
   size, unpacked size per part, rows, columns, characters per cell (Excel's own 32,767) and text in total.
-  Text is read in small pieces, so one enormous value is refused or cut off before it is held whole. The tray
-  app reads one document at a time and each file version at most once, so a document that makes the PDF
-  library hang costs one thread, not one per window switch. A new file format gets the same treatment and a
-  test with a small file that unpacks to something huge.
+  Text is read in small pieces, so one enormous value is refused or cut off before it is held whole. XML from
+  outside is opened with `DTO/SafeXml.cs` only. Messages quote at most 100 characters of a file. A new file
+  format gets the same treatment, a test with a small file that unpacks to something huge, and a place in
+  `DamagedFileTests`.
+- **The tray app reads documents in a second process of its own** (`DocumentProcess.cs`: `Midiora.exe
+  --read-document`), with at most 10 seconds and 512 MB. A PDF can overflow the stack, which no program can
+  catch; now it ends only that process. One document at a time, each file version at most once.
+
+`DamagedFileTests` (backend and tray app) feed thousands of damaged files to every reader, the same ones at each
+run. For a longer hunt with new files, set `MAENTL_FUZZ_MINUTES` and `MAENTL_FUZZ_KEEP` (a folder for what it finds).
 
 ### Client import
 
@@ -483,9 +489,13 @@ even the time:
 Windows (`ApplicationFrameHost`); the tray app takes the name of the program inside it.
 
 Local data lives in `%LOCALAPPDATA%\Midiora`, encrypted with DPAPI for the Windows user: the device
-credential and activity waiting to be sent (kept while offline). "See my data" shows today's blocks
-exactly as sent, and lets the user remove blocks before they are sent. Unpairing, or the firm revoking
-the device, removes everything.
+credential, activity waiting to be sent (kept while offline), the firm's list of programs and a pause, which
+so also holds after a restart. "See my data" shows today's blocks exactly as sent, and lets the user remove
+blocks before they are sent. Unpairing, or the firm revoking the device, removes everything, and so does pairing.
+
+Settings come only from `appsettings.json` next to the program, not from the command line or environment variables.
+Waiting activity is removed only when Midiora itself refuses it with a reason; after any other answer it waits.
+Windows' event log gets the app's own warnings, never a title, path or text of an error: keep it that way.
 
 ## Browser extension (Chrome, Edge, Firefox)
 
@@ -494,6 +504,7 @@ source is built twice: `dist/chrome` (Chrome and Edge) and `dist/firefox`.
 
 ```powershell
 cd clients/extension; npm ci; npm test; npm run build
+npm run test:browser   # the built extension in the installed Chrome, Edge and Firefox, about 1.5 minutes
 ```
 
 Load it for testing:
@@ -517,6 +528,7 @@ What it records, only while a browser window has focus and the user is active (2
 Permissions: `tabs` (title and address of the tab in front), `idle`, `storage`, `alarms`, and the one
 Midiora host chosen when pairing. The popup shows the status, pause, and today's blocks; blocks not
 yet sent can be removed there. Unpairing, or the firm revoking the browser, deletes everything stored.
+Only Midiora's own "revoked" counts: any other answer, from a proxy or hotel network, leaves everything waiting.
 
 Publishing (Phase 2): Chrome Web Store, Edge Add-ons and Firefox Add-ons (set the Gecko ID in
 `scripts/build.mjs` first). Firm IT can force-install it through browser policy.
@@ -589,8 +601,12 @@ The backend tests come in three levels, with one script. It takes the passwords 
 | Command | What it runs | When |
 |---|---|---|
 | `.\scripts\test.ps1 -Also SignInTests` | Quick, about 1.5 minutes: who may do what, firms kept apart, the database's rules, input and code rules, plus the test classes you name | While working: name the tests of what you change |
-| `.\scripts\test.ps1 browser` | About 7 minutes: the browser and connection tests, the web app and the extension | After changes to the web app, signing in, headers or other server settings |
-| `.\scripts\test.ps1 all` | Everything, more than 11 minutes | After all vulnerability rounds and before a release. GitHub does this at every push |
+| `.\scripts\test.ps1 browser` | About 13 minutes: a working day of every role in a real browser, the browser and connection tests, the web app and the extension | After changes to the web app, signing in, headers or other server settings |
+| `.\scripts\test.ps1 all` | Everything, more than 15 minutes | After all vulnerability rounds and before a release. GitHub does this at every push |
+
+`.\scripts\scan.ps1` attacks separate copies of Midiora with the scanner ZAP, about 15 minutes. It needs Docker and 6 GB of
+memory; run it before a release. Each finding of high or medium risk needs a look: the scanner also gives false alarms
+(the known ones are in the security test report).
 
 This only works when a red run on GitHub is looked at before the next piece of work starts.
 
@@ -607,7 +623,7 @@ dotnet test --solution Maentl.sln
 dotnet tool restore; dotnet ef migrations has-pending-model-changes --project Maentl.SQL.Repository --startup-project Maentl
 cd Maentl.SPA; npm ci; npm run cooldown; npm audit --audit-level=high; npm run lint; npm run build
 npm run api:generate; git diff --exit-code -- openapi src/api/generated   # contract is current
-cd ../clients/extension; npm ci; npm run cooldown; npm audit --audit-level=high; npm run typecheck; npm test; npm run build
+cd ../clients/extension; npm ci; npm run cooldown; npm audit --audit-level=high; npm run typecheck; npm test; npm run test:browser; npm run build
 ```
 
 ## Dependency updates: 7-day cooldown

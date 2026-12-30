@@ -1,4 +1,4 @@
-import { redactBsns } from "./redact.ts"
+import { BSN_MARKER, oneLine, redactBsns } from "./redact.ts"
 
 /** Where a page is: its host (without "www.") and the address without query string, fragment or sign-in details. */
 export interface PageAddress {
@@ -19,8 +19,24 @@ export function pageAddress(url: string | null | undefined): PageAddress | null 
   const host = parsed.hostname.toLowerCase().replace(/^www\./, "")
   if (!host) return null
   // origin + path only: no user:password@, no ?query, no #fragment.
-  const reference = redactBsns(`${parsed.protocol}//${parsed.host}${parsed.pathname}`).slice(0, 1000)
+  let path = redactBsns(parsed.pathname)
+  try {
+    // In an address a space is %20: a BSN written with spaces shows only after decoding.
+    const readable = oneLine(decodeURIComponent(path))
+    if (redactBsns(readable) !== readable) path = `/${BSN_MARKER}`
+  } catch { /* no valid encoding: checked as it is */ }
+  const reference = `${parsed.protocol}//${redactBsns(parsed.host)}${path}`.slice(0, 1000)
   return { host, reference }
+}
+
+/**
+ * A page without a title (or that is still loading) gets its address as the title from the browser, often without
+ * https:// and with the query string, which can hold a token. Then only the part before that is kept.
+ */
+export function withoutQuery(title: string | null | undefined): string | null {
+  if (!title) return null
+  const address = /^\s*(?:https?:\/\/)?[^\s/?#]+[.:][^\s/?#]+(?:\/[^?#]*)?(?=[?#])/i.exec(title)
+  return address ? address[0] : title
 }
 
 /** True when the host is one of the firm's business sites or a subdomain of one. */

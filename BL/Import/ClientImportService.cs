@@ -74,6 +74,17 @@ namespace BL.Import
         [GeneratedRegex(TextPatterns.FolderPattern, RegexOptions.None, RegexTimeout.Milliseconds)]
         private static partial Regex FolderRegex();
 
+        /// <summary>More than fifty domains or folder names of any usual length.</summary>
+        private const int MaxUsedCell = 5_000;
+        /// <summary>Domains or folder names in one cell; a client keeps at most fifty.</summary>
+        private const int MaxParts = 100;
+        /// <summary>The same as a client typed in by hand.</summary>
+        private const int MaxContacts = 50;
+        private const int MaxMessages = 20;
+
+        /// <summary>A value from the file as it is quoted in a message.</summary>
+        private static string Short(string value) => value.Length > 100 ? value[..100] + "…" : value;
+
         private sealed class Draft
         {
             public required int FirstRow;
@@ -84,6 +95,12 @@ namespace BL.Import
             public readonly List<(string Name, string? Email, string? Phone)> Contacts = [];
             public readonly List<string> Messages = [];
             public bool HasError;
+
+            public void Tell(string message)
+            {
+                if (Messages.Count < MaxMessages) Messages.Add(message);
+                else if (Messages.Count == MaxMessages) Messages.Add("There is more to say about this client; the rest is left out.");
+            }
         }
 
         public async Task<ClientImportResult> ImportAsync(Stream content, string fileName, bool dryRun)
@@ -172,19 +189,27 @@ namespace BL.Import
 
                 if (!ClientNumberRegex().IsMatch(number))
                 {
-                    errors.Add(new ImportRowResult(rowNumber, number, ImportRowStatus.Error,
-                        [string.IsNullOrEmpty(number) ? "Client number is missing." : $"Client number \"{number}\" contains characters that are not allowed."]));
+                    errors.Add(new ImportRowResult(rowNumber, Short(number), ImportRowStatus.Error,
+                        [string.IsNullOrEmpty(number) ? "Client number is missing." : $"Client number \"{Short(number)}\" contains characters that are not allowed."]));
                     continue;
                 }
 
                 if (!drafts.TryGetValue(number, out var draft))
                     drafts[number] = draft = new Draft { FirstRow = rowNumber, ClientNumber = number };
 
+                // One long cell can stand in every row of a small workbook: then the work, and the answer, would be thousands of times the file.
+                if (columns.Values.Any(i => row[i].Length > MaxUsedCell))
+                {
+                    draft.HasError = true;
+                    draft.Tell($"Row {rowNumber} has a cell of more than {MaxUsedCell:N0} characters; the row was not imported.");
+                    continue;
+                }
+
                 // Refuse anything that looks like a BSN in any used cell.
                 if (columns.Values.Any(i => ClientRules.LooksLikeBsn(row[i]) && i != columns.GetValueOrDefault(Field.Kvk, -1)))
                 {
                     draft.HasError = true;
-                    draft.Messages.Add($"Row {rowNumber} contains what looks like a BSN; the row was not imported.");
+                    draft.Tell($"Row {rowNumber} contains what looks like a BSN; the row was not imported.");
                     continue;
                 }
 
@@ -194,7 +219,7 @@ namespace BL.Import
                     if (string.IsNullOrWhiteSpace(name) || !IsName(name))
                     {
                         draft.HasError = true;
-                        draft.Messages.Add("Name is missing, longer than 200 characters or contains characters that are not allowed.");
+                        draft.Tell("Name is missing, longer than 200 characters or contains characters that are not allowed.");
                     }
                     draft.Name = name;
                 }
@@ -203,24 +228,26 @@ namespace BL.Import
                 if (!string.IsNullOrWhiteSpace(kvk))
                 {
                     draft.Kvk = ClientRules.NormalizeKvk(kvk);
-                    if (draft.Kvk is null) draft.Messages.Add($"KvK number \"{kvk}\" is not 8 digits and was skipped.");
+                    if (draft.Kvk is null) draft.Tell($"KvK number \"{Short(kvk)}\" is not 8 digits and was skipped.");
                 }
 
                 var vat = Cell(row, Field.Vat);
                 if (!string.IsNullOrWhiteSpace(vat))
                 {
                     draft.Vat = ClientRules.NormalizeVat(vat);
-                    if (draft.Vat is null) draft.Messages.Add($"VAT number \"{vat}\" is not a Dutch VAT number (NL123456789B01) and was skipped.");
+                    if (draft.Vat is null) draft.Tell($"VAT number \"{Short(vat)}\" is not a Dutch VAT number (NL123456789B01) and was skipped.");
                 }
 
                 var (domains, domainProblems) = ClientRules.CleanDomains(SplitList(Cell(row, Field.Domains)));
-                draft.Domains.AddRange(domains);
-                draft.Messages.AddRange(domainProblems);
+                if (draft.Domains.Count < MaxParts) draft.Domains.AddRange(domains.Except(draft.Domains)); // often the same on every row
+                foreach (var problem in domainProblems.Take(MaxMessages)) draft.Tell(Short(problem));
 
                 foreach (var folder in SplitNames(Cell(row, Field.Folders)))
                 {
+                    if (draft.Folders.Count >= MaxParts) break;
+                    if (draft.Folders.Contains(folder)) continue;
                     if (FolderRegex().IsMatch(folder)) draft.Folders.Add(folder);
-                    else draft.Messages.Add($"Folder \"{folder}\" is not a folder name of 3 to 100 characters and was skipped.");
+                    else draft.Tell($"Folder \"{Short(folder)}\" is not a folder name of 3 to 100 characters and was skipped.");
                 }
 
                 var contactName = Cell(row, Field.ContactName);
@@ -228,20 +255,22 @@ namespace BL.Import
                 var contactPhone = Cell(row, Field.ContactPhone);
                 if (!string.IsNullOrWhiteSpace(contactEmail) && (contactEmail.Length > 256 || !EmailRegex().IsMatch(contactEmail)))
                 {
-                    draft.Messages.Add($"Email \"{contactEmail}\" is not valid and was skipped.");
+                    draft.Tell($"Email \"{Short(contactEmail)}\" is not valid and was skipped.");
                     contactEmail = string.Empty;
                 }
                 if (!string.IsNullOrWhiteSpace(contactPhone) && !PhoneRegex().IsMatch(contactPhone))
                 {
-                    draft.Messages.Add($"Phone \"{contactPhone}\" is not valid and was skipped.");
+                    draft.Tell($"Phone \"{Short(contactPhone)}\" is not valid and was skipped.");
                     contactPhone = string.Empty;
                 }
                 if (!string.IsNullOrWhiteSpace(contactName) && !IsName(contactName))
                 {
-                    draft.Messages.Add("A contact name was too long or contained characters that are not allowed and was skipped.");
+                    draft.Tell("A contact name was too long or contained characters that are not allowed and was skipped.");
                     contactName = string.Empty;
                 }
-                if (!string.IsNullOrWhiteSpace(contactName) || !string.IsNullOrWhiteSpace(contactEmail))
+                if ((!string.IsNullOrWhiteSpace(contactName) || !string.IsNullOrWhiteSpace(contactEmail)) && draft.Contacts.Count >= MaxContacts)
+                    draft.Tell($"Row {rowNumber}: a client has at most {MaxContacts} contacts; this one was skipped.");
+                else if (!string.IsNullOrWhiteSpace(contactName) || !string.IsNullOrWhiteSpace(contactEmail))
                 {
                     draft.Contacts.Add((
                         string.IsNullOrWhiteSpace(contactName) ? contactEmail : contactName,
@@ -283,10 +312,10 @@ namespace BL.Import
         }
 
         private static IEnumerable<string> SplitList(string value) =>
-            value.Split([',', ';', '|', ' ', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            value.Split([',', ';', '|', ' ', '\n'], MaxParts + 1, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Take(MaxParts);
 
         /// <summary>Like SplitList, but a space stays inside a name: "1001 Jansen; 1001-Jansen" is two folder names.</summary>
         private static IEnumerable<string> SplitNames(string value) =>
-            value.Split([',', ';', '|', (char)10], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            value.Split([',', ';', '|', (char)10], MaxParts + 1, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Take(MaxParts);
     }
 }

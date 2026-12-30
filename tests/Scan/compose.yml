@@ -1,0 +1,63 @@
+# One separate copy of Midiora for the automatic scan (scripts/scan.ps1): made-up people, a database in memory, and a
+# network without internet. Nothing of it stays, and it never touches the copy of docker-compose.yml.
+services:
+  db:
+    image: postgres:18.7-alpine
+    environment:
+      POSTGRES_DB: maentl
+      POSTGRES_USER: maentl
+      POSTGRES_PASSWORD: ${SCAN_PASSWORD:?}
+      APP_DB_PASSWORD: ${SCAN_PASSWORD:?}
+    volumes: ["../../db/init:/docker-entrypoint-initdb.d:ro"]
+    tmpfs: [/var/lib/postgresql]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U maentl -d maentl"]
+      interval: 1s
+      retries: 60
+    networks: [closed]
+
+  api:
+    image: midiora-scan-api
+    depends_on: { db: { condition: service_healthy } }
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_HTTP_PORTS: "8080"
+      ConnectionStrings__DefaultConnection: "Host=db;Database=maentl;Username=maentl_app;Password=${SCAN_PASSWORD:?}"
+      ConnectionStrings__MigrationConnection: "Host=db;Database=maentl;Username=maentl;Password=${SCAN_PASSWORD:?}"
+      Seed__DemoPassword: ${SCAN_PASSWORD:?}
+      # The limits have their own tests; here they would only keep the scanner out.
+      RateLimits__AuthPerMinute: "1000000"
+      RateLimits__DevicesPerMinute: "1000000"
+      Audit__AnchorFile: /tmp/anchors.jsonl
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    networks: [closed]
+
+  relay:
+    image: node:22-alpine
+    depends_on: [api]
+    network_mode: service:api
+    environment: { SCAN_AS: "${SCAN_AS:?}", SCAN_PASSWORD: "${SCAN_PASSWORD:?}" }
+    volumes:
+      - ./relay.mjs:/relay.mjs:ro
+      - ../../Maentl.SPA/openapi/midiora-api.json:/api.json:ro
+      - ${SCAN_OUT:?}:/out
+    command: [node, /relay.mjs]
+    healthcheck:
+      test: ["CMD", "test", "-f", "/out/plan.yaml"]
+      interval: 1s
+      retries: 90
+
+  zap:
+    # ZAP 2.17.1, the small version without a browser, by its fingerprint.
+    image: ghcr.io/zaproxy/zaproxy@sha256:e9421ba95e28b0a901738be36ef3bc5697844185b839e1ae12ff1089a85821bc
+    depends_on: { relay: { condition: service_healthy } }
+    network_mode: service:api
+    mem_limit: 2g
+    cpus: 4
+    volumes: ["${SCAN_OUT:?}:/zap/wrk"]
+    command: [/zap/zap.sh, -cmd, -silent, -Xmx1g, -port, "9090", -autorun, /zap/wrk/plan.yaml]
+
+networks:
+  closed: { internal: true }

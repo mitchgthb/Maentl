@@ -1,6 +1,7 @@
 using System.IO.Compression;
 using System.Text;
 using System.Xml;
+using DTO;
 using UglyToad.PdfPig;
 
 namespace Midiora.Desktop.Core.Documents
@@ -12,18 +13,35 @@ namespace Midiora.Desktop.Core.Documents
     /// Files are copied to memory first (no lock on the user's file), size-limited, and parsed
     /// with DTDs and external entities disabled. Text is read in small pieces and never kept past
     /// what the scan needs, so a crafted document (one huge text run, a packed part that unpacks to
-    /// gigabytes) costs no more memory than an ordinary one.
+    /// gigabytes) costs no more memory than an ordinary one. That does not hold for PDFs, which a library reads:
+    /// use it through <see cref="DocumentProcess"/>.
     /// </summary>
     public static class DocumentReader
     {
         /// <summary>About one page of text, for formats without real pages.</summary>
         public const int CharsPerPage = 4000;
 
+        /// <summary>No document gives more text than this, whatever it holds.</summary>
+        public const int MaxChars = 3 * CharsPerPage * 2;
+
         private const long MaxZipEntryBytes = 20 * 1024 * 1024;
         /// <summary>Excel's own limit for one cell.</summary>
         private const int MaxCellChars = 32_767;
         /// <summary>All of a workbook's shared strings that are kept to look cells up in.</summary>
         private const int MaxSharedChars = 1_000_000;
+
+        private static readonly string[] Extensions = [".docx", ".docm", ".xlsx", ".xlsm", ".pptx", ".pdf", ".txt", ".csv", ".eml"];
+
+        /// <summary>Whether it is a file of a kind and size that is read at all.</summary>
+        public static bool CanRead(string path, long maxBytes)
+        {
+            if (!Extensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase)) return false;
+            try { return new FileInfo(path) is { Exists: true, Length: > 0 } file && file.Length <= maxBytes; }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { return false; }
+        }
+
+        /// <summary>Used again for every piece of text: a file can hold millions.</summary>
+        [ThreadStatic] private static char[]? _chunk;
 
         public static string? ReadStart(string path, int pages, long maxBytes, CancellationToken ct = default)
         {
@@ -45,7 +63,7 @@ namespace Midiora.Desktop.Core.Documents
 
             try
             {
-                return Path.GetExtension(path).ToLowerInvariant() switch
+                var text = Path.GetExtension(path).ToLowerInvariant() switch
                 {
                     ".docx" or ".docm" => Word(bytes, pages, ct),
                     ".xlsx" or ".xlsm" => Excel(bytes, pages, ct),
@@ -54,6 +72,7 @@ namespace Midiora.Desktop.Core.Documents
                     ".txt" or ".csv" or ".eml" => PlainText(bytes, pages),
                     _ => null,
                 };
+                return text?.Length > MaxChars ? text[..MaxChars] : text;
             }
             catch (OperationCanceledException) { throw; }
             catch (Exception)
@@ -135,7 +154,7 @@ namespace Midiora.Desktop.Core.Documents
             using var sheetReader = OpenXml(zip, sheet.FullName)!;
             string? type = null;
             sheetReader.Read();
-            while (!sheetReader.EOF && cells < pages * 250)
+            while (!sheetReader.EOF && cells < pages * 250 && text.Length < MaxChars)
             {
                 ct.ThrowIfCancellationRequested();
                 if (sheetReader.NodeType == XmlNodeType.Element)
@@ -188,22 +207,14 @@ namespace Midiora.Desktop.Core.Documents
         {
             var entry = zip.GetEntry(entryName);
             if (entry is null || entry.Length > MaxZipEntryBytes) return null; // zip bombs
-            return XmlReader.Create(entry.Open(), new XmlReaderSettings
-            {
-                DtdProcessing = DtdProcessing.Prohibit,
-                XmlResolver = null,
-                IgnoreComments = true,
-                IgnoreProcessingInstructions = true,
-                MaxCharactersInDocument = MaxZipEntryBytes,
-                CloseInput = true,
-            });
+            return SafeXml.Open(entry.Open(), MaxZipEntryBytes, maxTagBytes: 1024 * 1024);
         }
 
         /// <summary>All text below the reader's position, at most <paramref name="max"/> characters; the rest is skipped unread.</summary>
         private static string ReadAllText(XmlReader reader, int max, CancellationToken ct)
         {
             var text = new StringBuilder();
-            var chunk = new char[4096];
+            var chunk = _chunk ??= new char[4096];
             while (reader.Read())
             {
                 ct.ThrowIfCancellationRequested();
@@ -227,7 +238,7 @@ namespace Midiora.Desktop.Core.Documents
             if (reader.IsEmptyElement) { reader.Read(); return string.Empty; }
             var depth = reader.Depth;
             var text = new StringBuilder();
-            var chunk = new char[4096];
+            var chunk = _chunk ??= new char[4096];
             reader.Read();
             while (!reader.EOF && reader.Depth > depth)
             {
