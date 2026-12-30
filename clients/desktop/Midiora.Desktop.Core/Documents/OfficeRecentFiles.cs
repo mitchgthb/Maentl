@@ -54,7 +54,9 @@ namespace Midiora.Desktop.Core.Documents
             if (star < 0) return null;
             var path = entry[(star + 1)..].Trim();
             // Local drives and network shares only; cloud entries (https://...) have no file to read.
-            if (!(path.Length > 2 && path[1] == ':' || path.StartsWith(@"\\", StringComparison.Ordinal))) return null;
+            // Elsewhere than on Windows a path starts with a slash; only the tests run there.
+            if (!(path.Length > 2 && path[1] == ':' || path.StartsWith(@"\\", StringComparison.Ordinal)
+                  || !OperatingSystem.IsWindows() && path.StartsWith('/'))) return null;
             var time = OpenedTag().Match(entry[..star]);
             var opened = time.Success
                          && long.TryParse(time.Groups[1].Value, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var fileTime)

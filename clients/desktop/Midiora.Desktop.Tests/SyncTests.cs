@@ -63,8 +63,9 @@ public sealed class SyncTests : IDisposable
     private static ActivityRequest Activity(int i, string title = "A.xlsx - Excel") => new()
     {
         Source = ActivitySource.Desktop,
-        StartedAt = DateTime.UtcNow.AddMinutes(-i - 1),
-        EndedAt = DateTime.UtcNow.AddMinutes(-i),
+        // All of them now, and not i minutes ago: the store keeps only what was sent today, also just after midnight.
+        StartedAt = DateTime.UtcNow,
+        EndedAt = DateTime.UtcNow.AddMinutes(1),
         App = "EXCEL",
         Title = title,
         ContentHash = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(BitConverter.GetBytes(i))),

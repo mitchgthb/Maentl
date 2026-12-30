@@ -542,6 +542,18 @@ Locally the certificate is optional. Without it the keys are readable in your ow
 
 ## Checks (also run in CI)
 
+The backend tests come in three levels, with one script. It takes the passwords from `.env` and needs the database:
+
+| Command | What it runs | When |
+|---|---|---|
+| `.\scripts\test.ps1 -Also SignInTests` | Quick, about 1.5 minutes: who may do what, firms kept apart, the database's rules, input and code rules, plus the test classes you name | While working: name the tests of what you change |
+| `.\scripts\test.ps1 browser` | About 7 minutes: the browser and connection tests, the web app and the extension | After changes to the web app, signing in, headers or other server settings |
+| `.\scripts\test.ps1 all` | Everything, more than 11 minutes | After all vulnerability rounds and before a release. GitHub does this at every push |
+
+This only works when a red run on GitHub is looked at before the next piece of work starts.
+
+The same checks by hand:
+
 ```powershell
 dotnet restore Maentl.sln -p:ContinuousIntegrationBuild=true   # locked restore
 dotnet build Maentl.sln
