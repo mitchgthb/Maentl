@@ -7,6 +7,7 @@ using BL.Work;
 using Maentl.Auth;
 using Maentl.Commands;
 using Maentl.Data;
+using Maentl.Features;
 using Maentl.Hubs;
 using Maentl.Infrastructure;
 using Maentl.SQL.Repository;
@@ -187,6 +188,7 @@ app.UseAuthorization();
 app.MapBffEndpoints();
 app.MapOpenIddictEndpoints();
 app.MapControllers();
+app.MapWrongSuggestions(); // the pilot's "This is wrong" button, off unless switched on
 // The connection ends when the session it was opened with expires, and at once when that session is ended (LiveSessions).
 app.MapHub<WorkObserverHub>("/hubs/work", o => o.CloseOnAuthenticationExpiration = true);
 

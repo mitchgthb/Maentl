@@ -21,7 +21,7 @@ $started = Get-Date
 # Always run: who may do what, firms kept apart, the database's own rules, and the rules for code.
 $fixed = 'PermissionMatrixTests', 'SecurityTests', 'DatabaseRulesTests', 'InputValidationTests', 'InputLimitsTests', 'RawSqlTests'
 # Heavy: a real browser and hundreds of connections. For changes to the web app, signing in or the server's settings.
-$browser = 'WorkingDayTests', 'BrowserAttackTests', 'OriginAttackTests', 'LiveUpdateTests', 'HttpHardeningTests'
+$browser = 'WorkingDayTests', 'BrowserAttackTests', 'OriginAttackTests', 'LiveUpdateTests', 'HttpHardeningTests', 'WrongSuggestionTests'
 
 function Stop-WhenFailed([string]$What) {
     if ($LASTEXITCODE -ne 0) { throw "$What failed." }

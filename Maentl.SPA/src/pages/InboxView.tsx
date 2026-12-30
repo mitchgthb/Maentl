@@ -12,6 +12,7 @@ import {
 } from "@/api/generated/endpoints/suggestions/suggestions"
 import { MicrosoftRead, ChargeBasis, SuggestionStatus, type SuggestionResponse } from "@/api/generated/model"
 import FirstDay from "@/components/FirstDay"
+import WrongSuggestion from "@/components/WrongSuggestion"
 import { Button } from "@/components/ui/button"
 import { ShowMore } from "@/components/ui/show-more"
 import { useShowMore } from "@/lib/showMore"
@@ -149,6 +150,7 @@ const SuggestionCard: React.FC<{ s: SuggestionResponse; onChanged: () => Promise
           <Button size="sm" variant="ghost" disabled={busy} onClick={() => reject.mutate({ id: s.id })}>
             <X /> Not work
           </Button>
+          <WrongSuggestion id={s.id} />
           {s.activities.length > 0 && (
             <Button size="sm" variant="ghost" className="ml-auto" onClick={() => setDetails((v) => !v)}>
               {details ? <ChevronUp /> : <ChevronDown />} What you worked on

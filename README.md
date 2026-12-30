@@ -359,6 +359,21 @@ switching it off deletes them. Rules that keep it anonymous, all tested:
   person did in between. It works as each person in turn, like retention, and runs before it. Activity must be kept
   for at least 14 days.
 
+**"This is wrong"** is a button on a suggestion for the pilot. It is **off** unless switched on, and off means gone: no
+button, and the server has no such address. On: set `WRONG_SUGGESTION_BUTTON=true` in `.env` and run `docker compose up -d api`
+(without Docker: `Features__WrongSuggestion=true` and `Features__WrongSuggestionFile`, the file for the counts). Off: `false`,
+and the same command. The person picks a reason from a list and sees what is sent. Kept is one number per reason and source
+for the whole server, in a file (`/data/wrong-suggestions.json`), never who, which firm, when or about what, and nothing in the
+database. One suggestion counts once a day, at most 100 a day per person (kept in memory, so for one API instance).
+
+To take it out for good, remove `Maentl/Features/WrongSuggestions.cs`, `Maentl.SPA/src/components/WrongSuggestion.tsx`,
+`WrongSuggestionTests.cs` and the counts file on the server, and then every line this still finds (a handful of single lines).
+There is no migration and no API client to redo:
+
+```powershell
+git grep -n -i -E "wrong_?suggestion|Maentl\.Features|string\[\] Features|features: string"
+```
+
 The inbox is **live**: after a device sends activity, the API tells that user's open browser tabs which
 days changed (SignalR, `/hubs/work`, message `activityChanged` with only the days, never content), and
 the inbox rebuilds the day on screen after 5 quiet seconds. Messages go to a per-user group, never the

@@ -18,7 +18,7 @@ namespace Maentl.Auth
         public sealed record InvitationRequest(Guid UserId, string Token, string Password);
         public sealed record LoginResponse(string Status);
         public sealed record SessionUser(
-            Guid Id, string Name, string Email, string[] Roles, string[] Permissions, Guid? TenantId, bool Mfa, bool MfaEnrolled, bool HasPasskey);
+            Guid Id, string Name, string Email, string[] Roles, string[] Permissions, Guid? TenantId, bool Mfa, bool MfaEnrolled, bool HasPasskey, string[] Features);
         public sealed record MfaSetupResponse(string SharedKey, string AuthenticatorUri);
         public sealed record MfaEnabledResponse(string[] RecoveryCodes);
 
@@ -125,7 +125,7 @@ namespace Maentl.Auth
             return result.Succeeded ? Results.Ok(new LoginResponse("signed_in")) : SignInFailed();
         }
 
-        private static async Task<IResult> GetUserAsync(HttpContext http, UserManager<AppUser> users, BL.Access.IAccessService access)
+        private static async Task<IResult> GetUserAsync(HttpContext http, UserManager<AppUser> users, BL.Access.IAccessService access, IConfiguration config)
         {
             if (http.User.Identity?.IsAuthenticated != true) return Results.Unauthorized();
 
@@ -142,7 +142,8 @@ namespace Maentl.Auth
                 http.User.GetTenantId(),
                 Mfa: http.User.HasMfa(),
                 MfaEnrolled: user.TwoFactorEnabled,
-                HasPasskey: (await users.GetPasskeysAsync(user)).Count > 0));
+                HasPasskey: (await users.GetPasskeysAsync(user)).Count > 0,
+                Features: Maentl.Features.WrongSuggestions.IsOn(config) ? [Maentl.Features.WrongSuggestions.Feature] : []));
         }
 
         // Closes the session itself, not only this browser's cookie: a copy of it stops working too.

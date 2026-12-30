@@ -19,6 +19,8 @@ export interface SessionUser {
   /** The account has an authenticator app set up. */
   mfaEnrolled: boolean
   hasPasskey: boolean
+  /** Parts of the web app that this server has switched on. */
+  features: string[]
 }
 
 export type LoginStatus = "signed_in" | "mfa_required" | "mfa_enrollment_required"

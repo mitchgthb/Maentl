@@ -51,6 +51,9 @@ services:
       Microsoft365__Certificate__Password: ${MICROSOFT365_CERTIFICATE_PASSWORD:-}
       # Hashes of the audit log, kept apart from the database.
       Audit__AnchorFile: /data/audit-anchors.jsonl
+      # The "This is wrong" button in the inbox (README).
+      Features__WrongSuggestion: ${WRONG_SUGGESTION_BUTTON:-false}
+      Features__WrongSuggestionFile: /data/wrong-suggestions.json
     ports:
       - "127.0.0.1:8080:8080"
     volumes:

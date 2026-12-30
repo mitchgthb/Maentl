@@ -31,7 +31,7 @@ public sealed class Screen(Chrome browser, string site)
           const nameOf = (e) => {
             const label = e.labels?.[0] ?? e.closest("label")
             if (e.getAttribute("aria-label")) return clean(e.getAttribute("aria-label"))
-            if (e.matches("input[type=checkbox]")) return clean(label?.innerText)
+            if (e.matches("input[type=checkbox],input[type=radio]")) return clean(label?.innerText)
             if (e.matches("input,select,textarea")) return clean([...(label?.childNodes ?? [])].map((n) => n.nodeType === 3 ? n.data : n.innerText).find(clean) ?? e.placeholder)
             return clean(e.innerText)
           }
@@ -59,8 +59,8 @@ public sealed class Screen(Chrome browser, string site)
         }
         """;
 
-    private const string Clickable = "button, a, summary, [role=option], input[type=checkbox]";
-    private const string Fields = "input:not([type=checkbox]), select, textarea";
+    private const string Clickable = "button, a, summary, [role=option], input[type=checkbox], input[type=radio]";
+    private const string Fields = "input:not([type=checkbox]):not([type=radio]), select, textarea";
 
     private static string Js(string? text) => JsonSerializer.Serialize(text);
 
@@ -91,7 +91,7 @@ public sealed class Screen(Chrome browser, string site)
         var path = await PathAsync();
         if (await TextAsync("(document.body.innerText.match(/.{0,30}(\\bundefined\\b|\\bNaN\\b|\\bnull\\b|\\[object|Invalid Date).{0,30}/) ?? [''])[0]") is { Length: > 0 } odd)
             Wrong.Add($"{_who}, {path}: shows \"{odd}\"");
-        if (await TextAsync("[...document.querySelectorAll('select,input:not([type=checkbox]):not([type=file])')].filter((e) => { const s = getComputedStyle(e); return e.clientHeight > 1 && e.clientHeight - parseFloat(s.paddingTop) - parseFloat(s.paddingBottom) < parseFloat(s.fontSize) * 1.3 }).map((e) => e.getAttribute('aria-label') ?? e.closest('label')?.innerText ?? e.placeholder).join(', ')") is { Length: > 0 } cut)
+        if (await TextAsync("[...document.querySelectorAll('select,input:not([type=checkbox]):not([type=radio]):not([type=file])')].filter((e) => { const s = getComputedStyle(e); return e.clientHeight > 1 && e.clientHeight - parseFloat(s.paddingTop) - parseFloat(s.paddingBottom) < parseFloat(s.fontSize) * 1.3 }).map((e) => e.getAttribute('aria-label') ?? e.closest('label')?.innerText ?? e.placeholder).join(', ')") is { Length: > 0 } cut)
             Wrong.Add($"{_who}, {path}: text cut off in {cut}");
         if (await TextAsync("document.documentElement.scrollWidth > window.innerWidth + 1") == "True") Wrong.Add($"{_who}, {path}: wider than the screen");
     }
