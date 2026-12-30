@@ -11,6 +11,7 @@ import {
   useSplitSuggestion,
 } from "@/api/generated/endpoints/suggestions/suggestions"
 import { MicrosoftRead, ChargeBasis, SuggestionStatus, type SuggestionResponse } from "@/api/generated/model"
+import FirstDay from "@/components/FirstDay"
 import { Button } from "@/components/ui/button"
 import { ShowMore } from "@/components/ui/show-more"
 import { useShowMore } from "@/lib/showMore"
@@ -255,6 +256,8 @@ const InboxView: React.FC = () => {
           <RefreshCw className={build.isPending ? "animate-spin" : undefined} /> Refresh
         </Button>
       </PageHeader>
+
+      <FirstDay />
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <Button variant="outline" size="sm" aria-label="Previous day" onClick={() => setDay(shiftDay(day, -1))}>

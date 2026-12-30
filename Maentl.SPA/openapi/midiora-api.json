@@ -940,6 +940,46 @@
         }
       }
     },
+    "/api/setup/firm": {
+      "get": {
+        "tags": [
+          "Setup"
+        ],
+        "operationId": "getFirmSetup",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FirmSetupResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/setup/me": {
+      "get": {
+        "tags": [
+          "Setup"
+        ],
+        "operationId": "getMySetup",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MySetupResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/firm/settings": {
       "get": {
         "tags": [
@@ -4268,6 +4308,58 @@
           }
         }
       },
+      "FirmSetupResponse": {
+        "required": [
+          "people",
+          "unusedInvitations",
+          "hasPartner",
+          "teams",
+          "services",
+          "clients",
+          "dossiers",
+          "hasDevice",
+          "microsoft365"
+        ],
+        "type": "object",
+        "properties": {
+          "people": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "unusedInvitations": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "hasPartner": {
+            "type": "boolean"
+          },
+          "teams": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "services": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "clients": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "dossiers": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "hasDevice": {
+            "type": "boolean"
+          },
+          "microsoft365": {
+            "type": "boolean"
+          }
+        }
+      },
       "IFormFile": {
         "type": "string",
         "format": "binary"
@@ -4481,6 +4573,29 @@
               "string"
             ],
             "format": "date-time"
+          }
+        }
+      },
+      "MySetupResponse": {
+        "required": [
+          "desktop",
+          "browser",
+          "captured",
+          "booked"
+        ],
+        "type": "object",
+        "properties": {
+          "desktop": {
+            "type": "boolean"
+          },
+          "browser": {
+            "type": "boolean"
+          },
+          "captured": {
+            "type": "boolean"
+          },
+          "booked": {
+            "type": "boolean"
           }
         }
       },
@@ -6039,6 +6154,9 @@
     },
     {
       "name": "Microsoft365"
+    },
+    {
+      "name": "Setup"
     },
     {
       "name": "FirmSettings"

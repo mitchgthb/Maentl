@@ -78,6 +78,7 @@ export const describeAudit = (e: AuditEventResponse, names: ReadonlyMap<string, 
   else if (e.entityType === "Device" && changed("RevokedAt")) what = "Device revoked"
   else if (e.entityType === "MicrosoftDirectory") what = `Microsoft 365 switched ${e.action === "Deleted" ? "off" : "on"} for the firm`
   else if (e.entityType === "MicrosoftConnection") what = e.action === "Deleted" ? "Microsoft 365 disconnected" : "Microsoft 365 connected"
+  else if (e.entityType === "Tenant" && e.action === "Created") what = "Firm created"
   else if (e.entityType === "AuditExport") what = "Audit log exported"
   else if (e.entityType === "TimeExport") what = "Approved time exported"
   else if (e.entityType === "TimeSelfApproval") what = "Partner approved their own time"

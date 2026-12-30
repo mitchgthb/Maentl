@@ -21,6 +21,7 @@ import InvitationView from "@/pages/InvitationView"
 import LoginView from "@/pages/LoginView"
 import MyDataView from "@/pages/MyDataView"
 import PilotReportView from "@/pages/PilotReportView"
+import SetupView from "@/pages/SetupView"
 import SecurityView from "@/pages/SecurityView"
 import ProfileView from "@/pages/ProfileView"
 import FirmMicrosoft365Card from "@/components/FirmMicrosoft365Card"
@@ -34,6 +35,8 @@ import Header from "@/components/Header"
 import { useAuth } from "@/context/AuthContext"
 import { account, firmSettings, moved, reports, tabsFor } from "@/lib/pages"
 import { can, homePath, type Permission } from "@/lib/roles"
+import { stepsLeft } from "@/lib/setup"
+import { useFirmSteps } from "@/lib/useSetup"
 
 // Signed-in pages. This guard is UX only: the API rejects every request without a
 // valid, MFA-verified session regardless of what the browser shows.
@@ -82,7 +85,16 @@ const Services: React.FC = () => {
   return managed ? <Moved to="/settings/services" /> : <ServiceTypesView />
 }
 
-const Home: React.FC = () => <Navigate to={homePath(useAuth().user)} replace />
+/** Someone who only configures starts with setting up, as long as there is something left to do there. */
+const Home: React.FC = () => {
+  const { user } = useAuth()
+  const { steps, loading } = useFirmSteps()
+  if (can(user, "OwnWork")) return <Navigate to={homePath(user)} replace />
+  if (loading) return null
+  return <Navigate to={steps && stepsLeft(steps) > 0 ? "/setup" : homePath(user)} replace />
+}
+
+const Setup: React.FC = () => (useFirmSteps().allowed ? <SetupView /> : <NoAccess />)
 
 const AppRoutes: React.FC = () => (
   <Routes>
@@ -101,6 +113,7 @@ const AppRoutes: React.FC = () => (
       <Route element={<Needs permission="TimeApprove" />}>
         <Route path="/approvals" element={<ApprovalsView />} />
       </Route>
+      <Route path="/setup" element={<Setup />} />
       <Route path="/dossiers" element={<DossiersView />} />
       <Route path="/clients" element={<ClientsView />} />
       <Route path="/services" element={<Services />} />

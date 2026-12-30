@@ -5,6 +5,7 @@ using BL.Interfaces;
 using BL.Services;
 using BL.Work;
 using Maentl.Auth;
+using Maentl.Commands;
 using Maentl.Data;
 using Maentl.Hubs;
 using Maentl.Infrastructure;
@@ -15,7 +16,10 @@ using Microsoft.EntityFrameworkCore;
 
 // Before anything builds a regex: a time limit for the ones libraries make (ours set their own).
 DTO.RegexTimeout.SetProcessDefault();
-var builder = WebApplication.CreateBuilder(args);
+// A command for whoever runs the server (making a firm) instead of the web server. Its words are not settings.
+var command = !BuildTime.GeneratingOpenApi && FirmCommands.IsCommand(args);
+var builder = WebApplication.CreateBuilder(command ? [] : args);
+if (command) builder.Logging.SetMinimumLevel(LogLevel.Warning).AddFilter(null, LogLevel.Warning);
 builder.AddHttpHardening();
 
 // The app connects as the restricted role (maentl_app): no DDL, subject to row-level security.
@@ -59,6 +63,7 @@ builder.Services.AddAppAuth(builder.Environment, builder.Configuration);
 // Business logic
 builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddScoped<ITeamService, TeamService>();
+builder.Services.AddScoped<BL.Firms.ISetupService, BL.Firms.SetupService>();
 builder.Services.AddScoped<BL.Access.ITimeScopeService, BL.Access.TimeScopeService>();
 builder.Services.AddScoped<IClientService, ClientService>();
 builder.Services.AddScoped<IClientImportService, ClientImportService>();
@@ -143,6 +148,13 @@ var app = builder.Build();
 if (generatingOpenApi)
 {
     // Writing the OpenAPI document at build time: no database work.
+}
+else if (command)
+{
+    using (var scope = app.Services.CreateScope())
+        if (!OpenIddictSetup.IsLocal(app.Environment)) await KeyProtection.RequireEncryptedKeysAsync(scope.ServiceProvider.GetRequiredService<MaentlDbContext>());
+    Environment.ExitCode = await FirmCommands.RunAsync(args, app.Services, AuthServiceCollectionExtensions.WebAppOrigins(app.Configuration, app.Configuration["Passkeys:ServerDomain"] ?? "localhost")[0], Console.Out);
+    return;
 }
 else if (app.Environment.IsDevelopment())
 {

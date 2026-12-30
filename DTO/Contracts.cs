@@ -600,8 +600,44 @@ namespace DTO
     /// <summary>Lets one person set their password, once. Shown to the admin only now, to pass on; not stored.</summary>
     public sealed record InvitationResponse(Guid UserId, string Token, DateTime ExpiresAt);
 
+    /// <summary>A new firm and its first admin. For the operator's command only: no endpoint takes this.</summary>
+    public sealed class NewFirmRequest
+    {
+        [Required, StringLength(200, MinimumLength = 1), RegularExpression(TextPatterns.Line), NoHiddenCharacters]
+        public required string FirmName { get; init; }
+
+        [Required, StringLength(256), RegularExpression(TextPatterns.Email)]
+        public required string AdminEmail { get; init; }
+
+        [Required, StringLength(100, MinimumLength = 1), RegularExpression(TextPatterns.Line), NoHiddenCharacters]
+        public required string AdminName { get; init; }
+
+        /// <summary>For a firm of one person: nobody can give themselves a role later.</summary>
+        public bool AdminIsPartner { get; init; }
+    }
+
+    /// <summary>For the operator's command only, like NewFirmRequest.</summary>
+    public sealed class InviteAgainRequest
+    {
+        [Required, StringLength(256), RegularExpression(TextPatterns.Email)]
+        public required string AdminEmail { get; init; }
+    }
+
     /// <summary>A colleague's name, for pickers and lists. No address, roles or account details.</summary>
     public sealed record ColleagueResponse(Guid Id, string DisplayName, bool IsActive);
+
+    // ---------- Setting up ----------
+
+    /// <summary>What a firm has already. Totals and yes or no, never who.</summary>
+    /// <param name="UnusedInvitations">People who have not set a password yet; null for who does not manage people.</param>
+    /// <param name="HasDevice">Whether anyone ever connected a computer or browser.</param>
+    public sealed record FirmSetupResponse(
+        int People, int? UnusedInvitations, bool HasPartner, int Teams, int Services, int Clients, int Dossiers, bool HasDevice, bool Microsoft365);
+
+    /// <summary>What the signed-in person has done of their first day.</summary>
+    /// <param name="Captured">Whether there is any captured activity of theirs.</param>
+    /// <param name="Booked">Whether they confirmed any time.</param>
+    public sealed record MySetupResponse(bool Desktop, bool Browser, bool Captured, bool Booked);
 
     // ---------- Teams ----------
 

@@ -14,6 +14,7 @@ param(
     [string[]]$Also = @()
 )
 $ErrorActionPreference = 'Stop'
+$Also = @($Also -split ',' | Where-Object { $_ }) # started with -File, a list arrives as one text
 $root = Split-Path $PSScriptRoot
 $started = Get-Date
 

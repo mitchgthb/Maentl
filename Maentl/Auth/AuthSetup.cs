@@ -175,6 +175,10 @@ namespace Maentl.Auth
 
     public static class AuthServiceCollectionExtensions
     {
+        /// <summary>Where people open the web app. The first is the one that goes in links.</summary>
+        public static string[] WebAppOrigins(IConfiguration config, string domain) =>
+            config.GetSection("Passkeys:Origins").Get<string[]>() is { Length: > 0 } origins ? origins : [$"https://{domain}"];
+
         public static IServiceCollection AddAppAuth(this IServiceCollection services, IWebHostEnvironment env, IConfiguration config)
         {
             services.AddHttpContextAccessor();
@@ -287,7 +291,7 @@ namespace Maentl.Auth
             var passkeyDomain = config["Passkeys:ServerDomain"];
             if (string.IsNullOrWhiteSpace(passkeyDomain))
                 passkeyDomain = OpenIddictSetup.IsLocal(env) ? "localhost" : throw new InvalidOperationException("Passkeys:ServerDomain is not set (the host name of the web app).");
-            var passkeyOrigins = config.GetSection("Passkeys:Origins").Get<string[]>() is { Length: > 0 } origins ? origins : [$"https://{passkeyDomain}"];
+            var passkeyOrigins = WebAppOrigins(config, passkeyDomain);
             services.Configure<IdentityPasskeyOptions>(o =>
             {
                 o.ServerDomain = passkeyDomain;

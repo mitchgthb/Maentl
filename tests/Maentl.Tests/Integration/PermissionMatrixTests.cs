@@ -68,6 +68,7 @@ public sealed partial class PermissionMatrixTests(TestApp app) : IClassFixture<T
         ["getFirmOverview"] = Partners, ["exportTimeEntries"] = Partners, ["listTimeExports"] = Partners,
 
         // Configuration
+        ["getFirmSetup"] = [Partner, Admin], ["getMySetup"] = Workers, // what each sees: SetupTests
         ["listUsers"] = Admins, ["saveUser"] = Admins, ["deactivateUser"] = Admins, ["reactivateUser"] = Admins,
         ["resetUserMfa"] = Admins, ["inviteUser"] = Admins, ["exportAuditEvents"] = Admins, ["updateFirmSettings"] = Admins,
         ["listTeams"] = Admins, ["createTeam"] = Admins, ["updateTeam"] = Admins, ["deleteTeam"] = Admins,

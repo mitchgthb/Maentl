@@ -11,6 +11,7 @@ export * from './microsoft365/microsoft365.zod';
 export * from './my-data/my-data.zod';
 export * from './pilot-report/pilot-report.zod';
 export * from './service-types/service-types.zod';
+export * from './setup/setup.zod';
 export * from './suggestions/suggestions.zod';
 export * from './teams/teams.zod';
 export * from './time-entries/time-entries.zod';

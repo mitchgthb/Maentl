@@ -11,6 +11,7 @@ export * from './microsoft365/microsoft365';
 export * from './my-data/my-data';
 export * from './pilot-report/pilot-report';
 export * from './service-types/service-types';
+export * from './setup/setup';
 export * from './suggestions/suggestions';
 export * from './teams/teams';
 export * from './time-entries/time-entries';

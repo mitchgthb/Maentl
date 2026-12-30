@@ -249,6 +249,36 @@ that range.
 - Ingest does not store activity that is already past the period (a device that was offline a long
   time); the batch result counts it as `expired`.
 
+### A new firm
+
+Whoever runs the server makes a firm, with a command on that server. No endpoint does it (`Maentl/Commands/FirmCommands.cs`):
+
+```powershell
+docker compose exec api dotnet Maentl.WebApi.dll new-firm --name "Firm name" --admin-email name@firm.nl --admin-name "First Last"
+```
+
+From the code it is `dotnet run --project Maentl -- new-firm ...`. It needs the settings of the web server, does its work and stops.
+
+- It shows an invitation link for the first admin: works once, for 3 days, not stored. Pass it on over a channel only they read.
+- `--partner` also makes this admin a partner, for a firm of one person: nobody can give themselves a role later.
+- Lost or too late: `invite-again --admin-email name@firm.nl`. Only while nobody in that firm has set a password; after that the
+  firm invites its own people, so whoever runs the server has no way in through this command.
+- The link starts with the first of `Passkeys:Origins`, or else `https://` and `Passkeys:ServerDomain`.
+- The firm starts empty, with the standard retention and business sites. The admin invites people under Firm settings; a partner
+  adds services and rates. The firm's own audit log shows that `system:operator` made it.
+
+### Setting up and the first day
+
+- **Set up your firm** (`/setup`, for firm admins and partners) lists the steps in order, with a button to the page of each step or
+  who does it instead. It is in the sidebar with the number of steps to go, until the firm has a partner, a service, a client, a
+  dossier and one connected device. After that the page still works at its address.
+- **Your first day** is a card above the inbox of everyone who does client work. It goes away once they have connected a device (or
+  have captured activity) and confirmed time. **Hide** is remembered in that browser only.
+
+Nothing is stored about the steps: `BL/Firms/SetupService.cs` works them out from the data, so a step cannot be ticked while it is
+not done. `GET /api/setup/firm` gives totals and yes or no, never who; only a firm admin also gets how many invitations are unused.
+`GET /api/setup/me` is about the caller only. The steps and their texts are in `Maentl.SPA/src/lib/setup.ts`.
+
 ### A firm with one partner
 
 A partner's time is approved by another partner. With only one active partner nobody can, so a firm admin
@@ -481,8 +511,8 @@ Publishing (Phase 2): Chrome Web Store, Edge Add-ons and Firefox Add-ons (set th
 
 ## Where a page goes in the web app
 
-The sidebar holds daily work only: inbox, my time, clients, dossiers, approvals. Everything else is a tab in a section,
-listed with its permissions in `Maentl.SPA/src/lib/pages.ts`:
+The sidebar holds daily work only: inbox, my time, clients, dossiers, approvals. Setting up a new firm is there until it is done.
+Everything else is a tab in a section, listed with its permissions in `Maentl.SPA/src/lib/pages.ts`:
 
 - **My account** (`/account`, the name at the top right): profile, security, devices, my data, accuracy.
 - **Reports** (`/reports`): firm overview, team week, pilot report, export.

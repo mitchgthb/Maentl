@@ -1,10 +1,12 @@
 import type React from "react"
 import { NavLink } from "react-router"
-import { Briefcase, ChartColumn, CheckCheck, Clock, Inbox, Settings, Users } from "lucide-react"
+import { Briefcase, ChartColumn, CheckCheck, Clock, Inbox, ListChecks, Settings, Users } from "lucide-react"
 import { useGetTimeTodo } from "@/api/generated/endpoints/time-entries/time-entries"
 import { useAuth } from "@/context/AuthContext"
 import { firmSettings, reports, tabsFor } from "@/lib/pages"
 import { can } from "@/lib/roles"
+import { stepsLeft } from "@/lib/setup"
+import { useFirmSteps } from "@/lib/useSetup"
 
 interface NavItem {
   path: string
@@ -43,7 +45,12 @@ const Sidebar: React.FC = () => {
   const has = (section: typeof reports) => tabsFor(section, (permission) => can(user, permission)).length > 0
   const todo = useGetTimeTodo({ query: { enabled: works, refetchInterval: 5 * 60_000 } }).data?.data
 
+  const { steps } = useFirmSteps()
+  const left = steps ? stepsLeft(steps) : 0
+
   const daily: NavItem[] = [
+    // Only until the firm can work; the page itself stays reachable at its address.
+    ...(left > 0 ? [{ path: "/setup", label: "Set up your firm", icon: ListChecks }] : []),
     ...(works
       ? [
           { path: "/inbox", label: "Inbox", icon: Inbox },
@@ -63,6 +70,7 @@ const Sidebar: React.FC = () => {
         <Links
           items={daily}
           counts={{
+            "/setup": { count: left, what: left === 1 ? "step to do" : "steps to do" },
             "/time": { count: todo?.returned ?? 0, what: "returned" },
             "/approvals": { count: todo?.waiting ?? 0, what: "waiting for approval" },
           }}

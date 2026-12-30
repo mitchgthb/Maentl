@@ -173,7 +173,7 @@ namespace BL.Services
 
         // Identity's own signed token: it names the person, the purpose and their security stamp, and
         // expires. Setting the password changes the stamp, so it works once.
-        private const string Invitation = "Invitation";
+        internal const string Invitation = "Invitation";
 
         /// <summary>How long an invitation works.</summary>
         public static readonly TimeSpan InvitationLifetime = TimeSpan.FromDays(3);
@@ -240,7 +240,7 @@ namespace BL.Services
             return TenantUsers.FirstOrDefaultAsync(u => u.NormalizedEmail == normalized);
         }
 
-        private static void ThrowOnError(IdentityResult result)
+        internal static void ThrowOnError(IdentityResult result)
         {
             if (!result.Succeeded)
                 throw DomainException.Invalid(string.Join(" ", result.Errors.Select(e => e.Description)));
