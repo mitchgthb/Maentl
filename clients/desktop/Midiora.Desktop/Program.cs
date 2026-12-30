@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Midiora.Desktop.Core;
+using Midiora.Desktop.Core.Capture;
 using Midiora.Desktop.Core.Documents;
 using Midiora.Desktop.Core.Sync;
 using Midiora.Desktop.Platform;
@@ -42,6 +43,7 @@ namespace Midiora.Desktop
             builder.Services.AddSingleton<AgentState>();
             builder.Services.AddSingleton(_ => new MidioraApiClient(MidioraApiClient.CreateHttp()));
             builder.Services.AddSingleton<SyncEngine>();
+            builder.Services.AddSingleton(_ => new PrivateWindows(Native.IsOpen));
             builder.Services.AddSingleton<ForegroundSampler>();
             // Where an open document's full path is found: Windows' recent items, then Office's own
             // recent files (still there when a firm turns Windows' list off).

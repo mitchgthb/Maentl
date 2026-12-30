@@ -68,6 +68,62 @@ public sealed class SignalExtractorTests
     }
 }
 
+/// <summary>"Don't record a window" in the tray menu.</summary>
+public sealed class PrivateWindowTests
+{
+    private readonly HashSet<WindowId> _open = [.. Enumerable.Range(1, 20).Select(i => W(i))];
+    private static WindowId W(int handle, uint process = 7) => new(handle, process);
+    private PrivateWindows Create() => new(_open.Contains);
+
+    [Fact]
+    public void Only_the_picked_window_is_private_and_until_it_is_taken_back()
+    {
+        var windows = Create();
+        Assert.False(windows.Seen(W(1), "WINWORD"));
+        Assert.False(windows.Seen(W(2), "WINWORD")); // the same program
+
+        windows.Set(W(1), true);
+        Assert.True(windows.Seen(W(1), "WINWORD"));
+        Assert.False(windows.Seen(W(2), "WINWORD"));
+        Assert.Equal([(W(2), "WINWORD", false), (W(1), "WINWORD", true)], windows.List());
+
+        windows.Set(W(1), false);
+        Assert.False(windows.Seen(W(1), "WINWORD"));
+        Assert.Equal(0, windows.Count);
+    }
+
+    [Fact]
+    public void A_closed_window_is_forgotten_and_another_that_gets_its_number_is_not_private()
+    {
+        var windows = Create();
+        windows.Seen(W(1), "WINWORD");
+        windows.Set(W(1), true);
+        _open.Remove(W(1));
+        _open.Add(W(1, process: 8));
+        Assert.False(windows.Seen(W(1, process: 8), "EXCEL"));
+        Assert.Equal([(W(1, 8), "EXCEL", false)], windows.List());
+
+        windows.Set(W(1), true); // the menu was still open on the old one
+        Assert.Equal(0, windows.Count);
+    }
+
+    [Fact]
+    public void The_menu_stays_short_and_a_private_window_never_drops_out_of_it()
+    {
+        var windows = Create();
+        windows.Seen(W(1), "Signal");
+        windows.Set(W(1), true);
+        for (var i = 2; i <= 20; i++) windows.Seen(W(i), "EXCEL");
+        windows.Seen(W(20), "EXCEL");
+        windows.Seen(W(3), "explorer", offer: false); // the taskbar, on the way to the menu
+        var list = windows.List();
+        Assert.Equal(PrivateWindows.Offered + 1, list.Count);
+        Assert.Equal(W(20), list[0].Window);
+        Assert.Equal((W(1), "Signal", true), list[^1]);
+        Assert.True(windows.Seen(W(1), "Signal"));
+    }
+}
+
 public sealed class SegmenterTests
 {
     private static readonly DateTime T0 = new(2026, 12, 3, 9, 0, 0, DateTimeKind.Utc);

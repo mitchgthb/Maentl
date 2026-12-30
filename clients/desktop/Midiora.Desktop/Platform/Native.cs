@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using Midiora.Desktop.Core.Capture;
 
 // Windows' own libraries from Windows' own folder, never one that lies next to the program or a document.
 [assembly: DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
@@ -35,6 +36,20 @@ namespace Midiora.Desktop.Platform
         [LibraryImport("user32.dll", EntryPoint = "FindWindowExW", StringMarshalling = StringMarshalling.Utf16)]
         private static partial nint FindWindowEx(nint parent, nint after, string className, string? title);
 
+        [LibraryImport("user32.dll", EntryPoint = "GetClassNameW")]
+        private static partial int GetClassName(nint window, char* name, int max);
+
+        [LibraryImport("user32.dll")]
+        private static partial nint GetWindow(nint window, uint which);
+
+        [LibraryImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static partial bool IsWindowVisible(nint window);
+
+        [LibraryImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static partial bool IsWindow(nint window);
+
         [LibraryImport("user32.dll")]
         [return: MarshalAs(UnmanagedType.Bool)]
         private static partial bool GetLastInputInfo(ref LastInputInfo info);
@@ -56,22 +71,51 @@ namespace Midiora.Desktop.Platform
         /// <summary>No window and no report to Microsoft when this process, or one it starts, breaks down: both can hold what the user works on.</summary>
         public static void NoErrorReports() => SetErrorMode(0x0001 | 0x0002); // SEM_FAILCRITICALERRORS, SEM_NOGPFAULTERRORBOX
 
-        /// <summary>The foreground window's title and process id, or nulls (e.g. on the lock screen).</summary>
-        public static (string? Title, uint ProcessId) Foreground()
+        /// <summary>The window a dialog belongs to ("Save as" to its document), or the window itself.</summary>
+        public static WindowId MainWindow(nint window)
+        {
+            // Not further than what is on the screen: some programs hang all their windows on one hidden window.
+            for (var i = 0; i < 20 && GetWindow(window, 4) is var owner and not 0 && IsWindowVisible(owner); i++) window = owner; // GW_OWNER
+            GetWindowThreadProcessId(window, out var processId);
+            return new WindowId(window, processId);
+        }
+
+        public static bool IsOpen(WindowId window)
+        {
+            if (!IsWindow(window.Handle)) return false;
+            GetWindowThreadProcessId(window.Handle, out var processId);
+            return processId == window.ProcessId;
+        }
+
+        /// <summary>The taskbar, the icons next to the clock and the desktop: in front for a moment on the way to Midiora's menu.</summary>
+        public static bool IsShell(WindowId window)
+        {
+            var buffer = stackalloc char[128];
+            return new string(buffer, 0, GetClassName(window.Handle, buffer, 128)) is "Shell_TrayWnd" or "Shell_SecondaryTrayWnd"
+                or "NotifyIconOverflowWindow" or "TopLevelWindowForXamlIslands" or "XamlExplorerHostIslandWindow" or "Progman" or "WorkerW";
+        }
+
+        /// <summary>The foreground window's title and process id, or nulls (e.g. on the lock screen), and the window it belongs to.</summary>
+        public static (string? Title, uint ProcessId, WindowId Main) Foreground()
         {
             var window = GetForegroundWindow();
-            if (window == 0) return (null, 0);
+            if (window == 0) return (null, 0, default);
             GetWindowThreadProcessId(window, out var processId);
             // Many apps from the Microsoft Store sit in a frame of Windows itself (ApplicationFrameHost). The app
             // is the window inside it; without this they would all have the same name.
             if (FindWindowEx(window, 0, "Windows.UI.Core.CoreWindow", null) is var inner and not 0)
                 GetWindowThreadProcessId(inner, out processId);
 
+            return (Title(window), processId, MainWindow(window));
+        }
+
+        public static string? Title(nint window)
+        {
             var length = Math.Min(GetWindowTextLength(window), 1024);
-            if (length <= 0) return (null, processId);
+            if (length <= 0) return null;
             var buffer = stackalloc char[length + 1];
             var read = GetWindowText(window, buffer, length + 1);
-            return (read > 0 ? new string(buffer, 0, read) : null, processId);
+            return read > 0 ? new string(buffer, 0, read) : null;
         }
 
         /// <summary>Executable name without .exe ("EXCEL"), or null when the process cannot be queried.</summary>

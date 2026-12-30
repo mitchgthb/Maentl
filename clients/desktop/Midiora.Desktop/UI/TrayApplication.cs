@@ -2,7 +2,9 @@ using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using Midiora.Desktop.Core;
+using Midiora.Desktop.Core.Capture;
 using Midiora.Desktop.Platform;
 using Midiora.Desktop.Services;
 
@@ -17,12 +19,15 @@ namespace Midiora.Desktop.UI
         private readonly IServiceProvider _services;
         private readonly AgentState _state;
         private readonly SyncService _sync;
+        private readonly PrivateWindows _windows;
+        private readonly CaptureOptions _options;
         private readonly NotifyIcon _icon;
         private readonly Control _ui = new();
         private readonly ToolStripMenuItem _header = new() { Enabled = false };
         private readonly ToolStripMenuItem _detail = new() { Enabled = false };
         private readonly ToolStripMenuItem _pause = new("Pause");
         private readonly ToolStripMenuItem _resume = new("Resume tracking");
+        private readonly ToolStripMenuItem _private = new("Don't record a window");
         private readonly ToolStripMenuItem _myData = new("See my data…");
         private readonly ToolStripMenuItem _open = new("Open Midiora");
         private readonly ToolStripMenuItem _pair = new("Pair this computer…");
@@ -31,11 +36,13 @@ namespace Midiora.Desktop.UI
         private Icon? _currentIcon;
         private AgentStatus? _lastStatus;
 
-        public TrayApplication(IServiceProvider services, AgentState state, SyncService sync)
+        public TrayApplication(IServiceProvider services, AgentState state, SyncService sync, PrivateWindows windows, IOptions<CaptureOptions> options)
         {
             _services = services;
             _state = state;
             _sync = sync;
+            _windows = windows;
+            _options = options.Value;
             _ui.CreateControl(); // a handle to marshal background events onto the UI thread
 
             _pause.DropDownItems.Add("15 minutes", null, (_, _) => _state.Pause(TimeSpan.FromMinutes(15)));
@@ -52,11 +59,11 @@ namespace Midiora.Desktop.UI
             var menu = new ContextMenuStrip();
             menu.Items.AddRange([
                 _header, _detail, new ToolStripSeparator(),
-                _pause, _resume, _myData, _open, new ToolStripSeparator(),
+                _pause, _resume, _private, _myData, _open, new ToolStripSeparator(),
                 _pair, _unpair, _autostart, new ToolStripSeparator(),
                 new ToolStripMenuItem("Exit", null, (_, _) => ExitThread()),
             ]);
-            menu.Opening += (_, _) => Refresh();
+            menu.Opening += (_, _) => { Refresh(); ListWindows(); };
 
             _icon = new NotifyIcon { ContextMenuStrip = menu, Visible = true };
             _icon.DoubleClick += (_, _) => { if (_state.Device is null) ShowPairing(); else ShowMyData(); };
@@ -81,6 +88,8 @@ namespace Midiora.Desktop.UI
                 AgentStatus.Offline => $"Offline · {_state.Pending} waiting",
                 _ => _state.LastSync is { } at ? $"Tracking · sent {at:HH:mm} · {_state.Pending} waiting" : $"Tracking · {_state.Pending} waiting",
             };
+            if (device is not null && _windows.Count is > 0 and var hidden) _detail.Text += $" · {hidden} window{(hidden == 1 ? "" : "s")} not recorded";
+            _private.Visible = device is not null;
             _pause.Visible = status is AgentStatus.Tracking or AgentStatus.Offline;
             _resume.Visible = status == AgentStatus.Paused && !_state.IsPausedInWeb;
             _myData.Enabled = device is not null;
@@ -103,6 +112,29 @@ namespace Midiora.Desktop.UI
 
             if (_state.LastMessage is { } message && device is null)
                 _icon.ShowBalloonTip(10_000, "Midiora", message, ToolTipIcon.Warning);
+        }
+
+        /// <summary>The windows used last, by the title they have now. A tick: not recorded, until it is taken off or the window closes.</summary>
+        private void ListWindows()
+        {
+            foreach (var old in _private.DropDownItems.Cast<ToolStripItem>().ToList()) old.Dispose(); // also takes it out of the menu
+            foreach (var (window, app, isPrivate) in _windows.List())
+            {
+                var title = Redactor.OneLine(Native.Title(window.Handle) ?? "", 60);
+                var item = new ToolStripMenuItem((title.Length > 0 ? $"{title} ({app})" : app).Replace("&", "&&")) { Checked = isPrivate };
+                item.Click += (_, _) => SetPrivate(window, app, !isPrivate);
+                _private.DropDownItems.Add(item);
+            }
+            _private.DropDownItems.Add(new ToolStripMenuItem(_private.DropDownItems.Count == 0 ? "No windows yet" : "Ticked: not recorded until you close it") { Enabled = false });
+        }
+
+        private void SetPrivate(WindowId window, string app, bool isPrivate)
+        {
+            _windows.Set(window, isPrivate);
+            Refresh();
+            if (isPrivate && _options.IsBrowser(app))
+                _icon.ShowBalloonTip(10_000, "Midiora", "This app no longer records that browser window. The Midiora browser extension still does. "
+                    + "To stop both, open a private (incognito) window and tick that one here.", ToolTipIcon.Info);
         }
 
         private void ShowPairing()

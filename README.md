@@ -499,6 +499,13 @@ before is no longer used. Its name and path still count. The tray app hears it a
 network. Until it has heard that reading is allowed, just after pairing for example, it reads nothing. The server cannot check
 this: it sees identifiers, not where they were found. What was already found in a document before the switch stays on its block.
 
+**Don't record a window** (tray menu, `PrivateWindows.cs`): a list of the windows used last; a ticked one is not recorded, not even the
+time, and neither are its dialogs. Until the user takes the tick off, the window closes or Midiora stops: after a restart of
+Midiora it must be ticked again. It counts from then on; earlier blocks can be removed in "See my data". The list is in
+memory only, and nobody else can see it. It is about the tray app: in a ticked browser window the browser extension still records (the app says
+so), and mail sent from a ticked Outlook window is still fetched when Microsoft 365 is connected. For a browser, a
+private (incognito) window with a tick leaves nothing.
+
 **Programs the firm never records.** A firm admin lists them under Firm settings → General, by process name (`signal` for
 Signal.exe; `DTO/AppNames.cs` makes one spelling of it). Everyone sees the list on My devices. Nothing about them is kept, not
 even the time:

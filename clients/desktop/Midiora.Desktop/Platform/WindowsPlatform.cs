@@ -7,15 +7,17 @@ using Midiora.Desktop.Core.Sync;
 namespace Midiora.Desktop.Platform
 {
     /// <summary>Samples what is in front of the user, once per poll.</summary>
-    public sealed class ForegroundSampler
+    public sealed class ForegroundSampler(PrivateWindows privateWindows)
     {
         private readonly uint _ownProcess = (uint)Environment.ProcessId;
 
         public ForegroundSample Sample()
         {
-            var (title, processId) = Native.Foreground();
+            var (title, processId, window) = Native.Foreground();
             // Midiora's own windows ("See my data") are not work.
             var app = processId == _ownProcess ? null : Native.ProcessName(processId);
+            // The user chose not to have this window recorded: from here on it does not exist.
+            if (app is not null && privateWindows.Seen(window, app, offer: !Native.IsShell(window))) (app, title) = (null, null);
             return new ForegroundSample(DateTime.UtcNow, app, title, Native.Idle());
         }
     }
