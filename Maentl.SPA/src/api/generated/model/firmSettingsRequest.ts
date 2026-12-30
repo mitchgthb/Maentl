@@ -26,4 +26,6 @@ export interface FirmSettingsRequest {
   partnerSelfApproval?: boolean | null;
   /** @nullable */
   pilotReport?: boolean | null;
+  /** @nullable */
+  readDocuments?: boolean | null;
 }

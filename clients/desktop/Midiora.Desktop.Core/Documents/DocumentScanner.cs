@@ -14,7 +14,8 @@ namespace Midiora.Desktop.Core.Documents
     /// makes the reader slow or stuck (a crafted PDF) cannot start a pile of readers. Reading happens in a
     /// process of its own, which is stopped when it takes too long.
     /// </summary>
-    public sealed class DocumentScanner(IDocumentLocator documents, CaptureOptions options)
+    /// <param name="mayRead">Whether the firm lets documents be read, asked every time. False: they are not opened, and their name and path still count.</param>
+    public sealed class DocumentScanner(IDocumentLocator documents, CaptureOptions options, Func<bool> mayRead)
     {
         private readonly ConcurrentDictionary<(string Path, DateTime Written), IReadOnlyList<string>> _cache = new();
         private readonly SemaphoreSlim _reading = new(1, 1);
@@ -43,6 +44,7 @@ namespace Midiora.Desktop.Core.Documents
 
         private IReadOnlyList<string> ContentSignals(string path, CancellationToken ct)
         {
+            if (options.DocumentPages < 1 || !mayRead()) return []; // also what an earlier read found
             DateTime written;
             try { written = File.GetLastWriteTimeUtc(path); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return []; }
@@ -54,13 +56,14 @@ namespace Midiora.Desktop.Core.Documents
             try
             {
                 if (_cache.Count > 500) _cache.Clear(); // a working day's worth of documents
+                if (!mayRead()) return []; // switched off while this one waited its turn
                 // Claimed before reading: if this read fails, hangs or is given up, the file is not tried again.
                 if (!_cache.TryAdd((path, written), [])) return _cache.GetValueOrDefault((path, written)) ?? [];
 
                 var text = DocumentProcess.ReadStart(path, options.DocumentPages, options.MaxDocumentBytes, ct);
                 IReadOnlyList<string> found = SignalExtractor.FromText(text).ToList();
                 _cache[(path, written)] = found;
-                return found;
+                return mayRead() ? found : [];
             }
             finally
             {

@@ -191,6 +191,8 @@ public sealed class WorkingDayTests(TestApp app) : IClassFixture<TestApp>
         await screen.ClickAsync("General");
         await screen.TypeAsync("Programs, one per line", "spotify\nkeepass");
         await screen.ClickAsync("Save programs");
+        await screen.ClickAsync("Read the first pages of open documents");
+        Assert.Equal("False", (await screen.Browser.RunAsync("window.__find('input[type=checkbox]', 'Read the first pages of open documents', null).checked")).ToString());
         await screen.PictureAsync("general");
         await screen.GoAsync("/settings/general");
         Assert.Equal("keepass\nspotify", string.Join("\n", (await screen.Browser.RunAsync("[...document.querySelectorAll('textarea')].map((t) => t.value).find((v) => v.includes('spotify')) ?? 'gone'")).ToString().Split('\n').Order()));

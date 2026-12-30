@@ -156,6 +156,33 @@ public sealed class DeviceTests(TestApp app) : IClassFixture<TestApp>
     }
 
     [Fact]
+    public async Task Reading_documents_is_on_until_a_firm_admin_switches_it_off_for_that_firm()
+    {
+        app.SkipIfUnavailable();
+        async Task<HttpStatusCode> SetAsync(HttpClient who, object? read) => (await who.PutAsJsonAsync("/api/firm/settings", new { readDocuments = read }, Ct)).StatusCode;
+        async Task<bool> SaysAsync(HttpClient who, string url = "/api/firm/settings") => (await who.GetFromJsonAsync<JsonElement>(url, Json, Ct)).GetProperty("readDocuments").GetBoolean();
+        var (carol, alice) = (await app.SignInAsync(TestApp.CarolB), await app.SignInAsync(TestApp.AliceA));
+        var (hers, other) = (await DeviceClientAsync(await PairAsync(carol)), await DeviceClientAsync(await PairAsync(alice)));
+        try
+        {
+            Assert.True(await SaysAsync(hers, "/api/ingest/session"));
+            Assert.Equal(HttpStatusCode.OK, await SetAsync(carol, false));
+            Assert.False(await SaysAsync(carol) || await SaysAsync(hers, "/api/ingest/session"));
+            Assert.True(await SaysAsync(alice) && await SaysAsync(other, "/api/ingest/session")); // another firm
+
+            // Only an admin, only yes or no, and another setting leaves it alone.
+            foreach (var who in new[] { alice, await app.SignInAsync(TestApp.PaulaA), hers }) Assert.Equal(HttpStatusCode.Forbidden, await SetAsync(who, true));
+            foreach (var wrong in new object[] { "true", 1, "yes", new[] { true } }) Assert.Equal(HttpStatusCode.BadRequest, await SetAsync(carol, wrong));
+            Assert.Equal(HttpStatusCode.OK, await SetAsync(carol, null));
+            Assert.Equal(HttpStatusCode.OK, (await carol.PutAsJsonAsync("/api/firm/settings", new { partnerSelfApproval = false }, Ct)).StatusCode);
+            Assert.False(await SaysAsync(hers, "/api/ingest/session"));
+
+            Assert.Equal(1, await app.ScalarAsync<long>($"SELECT count(*) FROM \"AuditEvents\" WHERE \"TenantId\" = '{TestApp.FirmB}' AND \"ActorEmail\" = '{TestApp.CarolB}' AND \"After\"::text LIKE '%ReadDocuments%false%'"));
+        }
+        finally { Assert.Equal(HttpStatusCode.OK, await SetAsync(carol, true)); }
+    }
+
+    [Fact]
     public async Task Pairing_code_works_once()
     {
         app.SkipIfUnavailable();

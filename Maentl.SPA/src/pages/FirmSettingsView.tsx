@@ -162,6 +162,28 @@ const AppsEditor: React.FC<{ settings: FirmSettingsResponse }> = ({ settings }) 
   )
 }
 
+/** The tray app follows it within a minute. It never sends the text, whichever way this is set. */
+const DocumentsEditor: React.FC<{ settings: FirmSettingsResponse }> = ({ settings }) => {
+  const queryClient = useQueryClient()
+  const update = useUpdateFirmSettings({
+    mutation: { onSuccess: () => queryClient.invalidateQueries({ queryKey: getGetFirmSettingsQueryKey() }) },
+  })
+  const change = (on: boolean) => {
+    if (on && !window.confirm("Let Midiora read the first pages of open documents? Did you tell everyone who works with Midiora, and the works council if you have one?")) return
+    update.mutate({ data: { readDocuments: on } })
+  }
+
+  return (
+    <div className="space-y-2">
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" checked={settings.readDocuments} disabled={update.isPending} onChange={(e) => change(e.target.checked)} />
+        Read the first pages of open documents
+      </label>
+      <ErrorText>{update.error ? errorMessage(update.error) : null}</ErrorText>
+    </div>
+  )
+}
+
 /** For a firm where nobody stands above the one partner. The API decides who that is, on every request. */
 const SelfApprovalEditor: React.FC<{ settings: FirmSettingsResponse }> = ({ settings }) => {
   const queryClient = useQueryClient()
@@ -260,6 +282,19 @@ const FirmSettingsView: React.FC = () => {
             </CardHeader>
             <CardContent>
               <AppsEditor key={data.excludedApps.join(",")} settings={data} />
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle>Reading documents</CardTitle>
+              <CardDescription>
+                The desktop app looks on the first pages of an open document for a client number, KvK or VAT number or e-mail address, to
+                suggest the right client. The text never leaves the computer. Off: no document is opened, for everyone in the firm. Its name and
+                folder are still recorded, so fewer suggestions will have a client.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <DocumentsEditor settings={data} />
             </CardContent>
           </Card>
           <Card>

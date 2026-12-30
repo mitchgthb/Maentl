@@ -156,9 +156,9 @@ namespace BL.Devices
         {
             var device = await db.Devices.AsNoTracking().FirstOrDefaultAsync(d => d.Id == deviceId) ?? throw DomainException.NotFound("Device");
             var user = await db.Users.AsNoTracking().FirstAsync(u => u.Id == device.UserId);
-            var firm = await db.Tenants.AsNoTracking().Where(t => t.Id == device.TenantId).Select(t => new { t.BrowserDomains, t.ExcludedApps }).FirstAsync();
+            var firm = await db.Tenants.AsNoTracking().Where(t => t.Id == device.TenantId).Select(t => new { t.BrowserDomains, t.ExcludedApps, t.ReadDocuments }).FirstAsync();
             var pause = await pauses.GetAsync();
-            return new DeviceSessionResponse(device.Id, device.Name, device.Kind, user.Email ?? string.Empty, user.DisplayName, firm.BrowserDomains, pause.Paused, pause.Until, firm.ExcludedApps);
+            return new DeviceSessionResponse(device.Id, device.Name, device.Kind, user.Email ?? string.Empty, user.DisplayName, firm.BrowserDomains, pause.Paused, pause.Until, firm.ExcludedApps, firm.ReadDocuments);
         }
 
         // A heartbeat, written straight to the row: no audit event, no ModifiedAt change.

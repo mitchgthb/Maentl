@@ -105,7 +105,7 @@ public sealed class BrowserPdfTests
     [Fact]
     public void A_known_path_gives_the_client_from_its_folder()
     {
-        var scan = new DocumentScanner(new Recent(), new CaptureOptions()).ScanFile(Files[0], TestContext.Current.CancellationToken);
+        var scan = new DocumentScanner(new Recent(), new CaptureOptions(), () => true).ScanFile(Files[0], TestContext.Current.CancellationToken);
         Assert.Equal(Files[0], scan.Path);
         Assert.Contains("client:1043", scan.Signals);
     }

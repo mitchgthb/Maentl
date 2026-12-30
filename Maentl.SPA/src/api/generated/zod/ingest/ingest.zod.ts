@@ -60,6 +60,7 @@ export const GetDeviceSessionResponse = zod.object({
   "browserDomains": zod.array(zod.string()),
   "paused": zod.boolean().default(getDeviceSessionResponsePausedDefault),
   "pausedUntil": zod.iso.datetime({"offset":true}).nullish(),
-  "excludedApps": zod.array(zod.string()).nullish()
+  "excludedApps": zod.array(zod.string()).nullish(),
+  "readDocuments": zod.boolean().nullish()
 })
 

@@ -78,6 +78,16 @@ const RecordedCards: React.FC = () => {
       </Card>
       <Card className="mt-8">
         <CardHeader>
+          <CardTitle>Reading documents</CardTitle>
+          <CardDescription>
+            {data.readDocuments
+              ? "The desktop app looks on the first pages of an open document for a client number, KvK or VAT number or e-mail address. Only those are kept; the text never leaves your computer."
+              : "Off. Your firm chose that Midiora does not open your documents. Only their name and folder are recorded."}
+          </CardDescription>
+        </CardHeader>
+      </Card>
+      <Card className="mt-8">
+        <CardHeader>
           <CardTitle>How long activity is kept</CardTitle>
           <CardDescription>
             Captured activity is deleted automatically after {data.activityRetentionDays} days. Confirmed time entries

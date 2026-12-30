@@ -57,6 +57,13 @@ namespace BL.Retention
                 }
             }
 
+            if (request.ReadDocuments is { } read && read != firm.ReadDocuments)
+            {
+                before[nameof(firm.ReadDocuments)] = firm.ReadDocuments;
+                after[nameof(firm.ReadDocuments)] = read;
+                firm.ReadDocuments = read;
+            }
+
             if (request.PartnerSelfApproval is { } selfApproval && selfApproval != firm.PartnerSelfApproval)
             {
                 before[nameof(firm.PartnerSelfApproval)] = firm.PartnerSelfApproval;
@@ -150,7 +157,7 @@ namespace BL.Retention
         }
 
         private static FirmSettingsResponse ToResponse(Tenant firm) =>
-            new(firm.Name, firm.ActivityRetentionDays, RetentionLimits.MinDays, RetentionLimits.MaxDays, firm.BrowserDomains, firm.ExcludedApps, firm.PartnerSelfApproval, firm.PilotReportFrom);
+            new(firm.Name, firm.ActivityRetentionDays, RetentionLimits.MinDays, RetentionLimits.MaxDays, firm.BrowserDomains, firm.ExcludedApps, firm.PartnerSelfApproval, firm.PilotReportFrom, firm.ReadDocuments);
     }
 
     public sealed record RetentionResult(DateTime Cutoff, int Activities, int Suggestions, int SuggestionsUnlinked, int Memories = 0);

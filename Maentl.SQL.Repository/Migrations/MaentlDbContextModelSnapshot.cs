@@ -1239,6 +1239,9 @@ namespace Maentl.SQL.Repository.Migrations
                     b.Property<DateOnly?>("PilotReportFrom")
                         .HasColumnType("date");
 
+                    b.Property<bool>("ReadDocuments")
+                        .HasColumnType("boolean");
+
                     b.HasKey("Id");
 
                     b.ToTable("Tenants", t =>

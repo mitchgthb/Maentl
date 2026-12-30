@@ -474,11 +474,12 @@ namespace DTO
         string? RevokedBy);
 
     /// <param name="ExcludedApps">Programs the firm never records, by process name in lower case. Null: an older server, which has no list.</param>
+    /// <param name="ReadDocuments">Whether the tray app may read the first pages of open documents. Null: an older server, which says nothing about it.</param>
     /// <param name="Paused">Paused in the web app, for all devices: capture nothing until PausedUntil, or until this is false.</param>
     /// <summary>What a capture client shows in its status ("signed in as ... on ...").</summary>
     public sealed record DeviceSessionResponse(
         Guid DeviceId, string DeviceName, DeviceKind Kind, string UserEmail, string? UserName, IReadOnlyList<string> BrowserDomains,
-        bool Paused = false, DateTime? PausedUntil = null, IReadOnlyList<string>? ExcludedApps = null);
+        bool Paused = false, DateTime? PausedUntil = null, IReadOnlyList<string>? ExcludedApps = null, bool? ReadDocuments = null);
 
     // ---------- My data and privacy ----------
 
@@ -536,11 +537,14 @@ namespace DTO
 
         /// <summary>Count weekly totals of how suggestions ended, for the firm's partners. Switching it off deletes them. Omit to leave unchanged.</summary>
         public bool? PilotReport { get; init; }
+
+        /// <summary>The tray app reads the first pages of open documents for client identifiers. Omit to leave unchanged.</summary>
+        public bool? ReadDocuments { get; init; }
     }
 
     public sealed record FirmSettingsResponse(
         string FirmName, int ActivityRetentionDays, int MinRetentionDays, int MaxRetentionDays, IReadOnlyList<string> BrowserDomains,
-        IReadOnlyList<string> ExcludedApps, bool PartnerSelfApproval, DateOnly? PilotReportFrom);
+        IReadOnlyList<string> ExcludedApps, bool PartnerSelfApproval, DateOnly? PilotReportFrom, bool ReadDocuments);
 
     // ---------- Pilot report (totals of the firm, never about fewer than MinPeople people) ----------
 

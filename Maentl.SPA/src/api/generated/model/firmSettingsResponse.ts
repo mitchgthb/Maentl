@@ -15,4 +15,5 @@ export interface FirmSettingsResponse {
   partnerSelfApproval: boolean;
   /** @nullable */
   pilotReportFrom: string | null;
+  readDocuments: boolean;
 }

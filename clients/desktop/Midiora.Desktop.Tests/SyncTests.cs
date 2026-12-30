@@ -21,6 +21,7 @@ internal sealed class FakeServer : HttpMessageHandler
     public bool Down { get; set; }
     public bool Paused { get; set; }
     public string[]? ExcludedApps { get; set; }
+    public object? ReadDocuments { get; set; }
     public List<string?> Apps { get; } = [];
     public string? RefuseTitleContaining { get; set; }
     public List<int> BatchSizes { get; } = [];
@@ -38,7 +39,7 @@ internal sealed class FakeServer : HttpMessageHandler
             return Json(HttpStatusCode.OK, new
             {
                 deviceId = Guid.NewGuid(), deviceName = "Laptop", kind = "Desktop", userEmail = "alice@a.test", userName = "Alice",
-                browserDomains = Array.Empty<string>(), paused = Paused, pausedUntil = (DateTime?)null, excludedApps = ExcludedApps,
+                browserDomains = Array.Empty<string>(), paused = Paused, pausedUntil = (DateTime?)null, excludedApps = ExcludedApps, readDocuments = ReadDocuments,
             });
 
         if (path == "/api/ingest/activities")
@@ -189,6 +190,41 @@ public sealed class SyncTests : IDisposable
         store.Clear(); // paired with another firm after this
         Assert.Empty(store.ExcludedApps);
         Assert.Empty(new LocalStore(_folder, new XorProtector()).ExcludedApps);
+    }
+
+    [Fact]
+    public async Task Documents_are_read_only_once_the_server_said_so()
+    {
+        var (engine, store, server) = Create();
+        LocalStore Restarted() => new(_folder, new XorProtector());
+        async Task HearAsync(object? answer) { server.ReadDocuments = answer; await engine.SyncOnceAsync(_device, CancellationToken.None); }
+
+        Assert.False(store.ReadsDocuments); // just paired: not known yet
+        await HearAsync(true);
+        Assert.True(store.ReadsDocuments && Restarted().ReadsDocuments);
+
+        await HearAsync(false);
+        Assert.False(store.ReadsDocuments || Restarted().ReadsDocuments); // also after a restart without network
+        server.Down = true;
+        await engine.SyncOnceAsync(_device, CancellationToken.None);
+        server.Down = false;
+        await HearAsync(null); // nothing said, or something strange: as it was
+        await HearAsync("yes");
+        await HearAsync(1);
+        Assert.False(store.ReadsDocuments || Restarted().ReadsDocuments);
+
+        // A damaged file is no permission.
+        await HearAsync(true);
+        File.WriteAllBytes(Path.Combine(_folder, "documents.bin"), [1, 2, 3]);
+        Assert.False(Restarted().ReadsDocuments);
+
+        // Another firm starts from nothing.
+        store.Clear();
+        Assert.False(store.ReadsDocuments);
+        store.SetReadsDocuments(true); // a round of sending that was still under way
+        Assert.False(store.ReadsDocuments || File.Exists(Path.Combine(_folder, "documents.bin")));
+        store.SaveCredential(_device);
+        Assert.False(store.ReadsDocuments);
     }
 
     [Fact]

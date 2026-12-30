@@ -486,12 +486,18 @@ What it captures, once per second, with no hooks:
   reader. Never for private windows or for files in the download and temporary folders (browsers list
   downloads by themselves). It needs Windows' recent files to be on and the file name in the title;
 - the document behind the window, found through Windows' recent-files shortcuts (no COM, no hooks);
-- identifiers in the document's first pages (default 2, `Capture:DocumentPages` 1–3): client number and
+- identifiers in the document's first pages (default 2, `Capture:DocumentPages` 1–3, 0 for none): client number and
   name from folder names, labelled KvK numbers, VAT numbers, e-mail addresses and domains. The text
   itself is dropped right after; only these signals are sent.
 
 What it never does: record keystrokes, screenshots or document text; record titles of private/incognito
 windows; send BSNs (replaced with `[bsn]` before anything is stored); run while paused, locked or unpaired.
+
+**Reading documents, on or off.** A firm admin can switch it off for the whole firm (Firm settings → General, `ReadDocuments`, on
+by default, in the audit log); everyone sees on My devices which it is. Off: no document is opened, and what was found in one
+before is no longer used. Its name and path still count. The tray app hears it at every sync and keeps it for when there is no
+network. Until it has heard that reading is allowed, just after pairing for example, it reads nothing. The server cannot check
+this: it sees identifiers, not where they were found. What was already found in a document before the switch stays on its block.
 
 **Programs the firm never records.** A firm admin lists them under Firm settings → General, by process name (`signal` for
 Signal.exe; `DTO/AppNames.cs` makes one spelling of it). Everyone sees the list on My devices. Nothing about them is kept, not
@@ -507,7 +513,7 @@ even the time:
 Windows (`ApplicationFrameHost`); the tray app takes the name of the program inside it.
 
 Local data lives in `%LOCALAPPDATA%\Midiora`, encrypted with DPAPI for the Windows user: the device
-credential, activity waiting to be sent (kept while offline), the firm's list of programs and a pause, which
+credential, activity waiting to be sent (kept while offline), the firm's list of programs, whether documents may be read, and a pause, which
 so also holds after a restart. "See my data" shows today's blocks exactly as sent, and lets the user remove
 blocks before they are sent. Unpairing, or the firm revoking the device, removes everything, and so does pairing.
 

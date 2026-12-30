@@ -388,7 +388,7 @@ public sealed class OwnFilesAttackTests : DesktopAttacks
         {
             if (!path.EndsWith("session", StringComparison.Ordinal)) return null;
             state.Unpaired(null); // the user clicks it just now
-            return (200, """{"deviceId":"7d1f4e0a-0000-0000-0000-000000000001","deviceName":"L","kind":"Desktop","userEmail":"a@a.test","browserDomains":[],"excludedApps":["signal"],"paused":true}""");
+            return (200, """{"deviceId":"7d1f4e0a-0000-0000-0000-000000000001","deviceName":"L","kind":"Desktop","userEmail":"a@a.test","browserDomains":[],"excludedApps":["signal"],"readDocuments":true,"paused":true}""");
         });
         using var api = new MidioraApiClient(new HttpClient(server));
         state.Synced(await new SyncEngine(api, store).SyncOnceAsync(Device, Ct));
@@ -468,7 +468,7 @@ public sealed class HostileProgramAttackTests : DesktopAttacks
         var name = $"midiora-{Guid.NewGuid():N}.txt";
         await using var pipe = new NamedPipeServerStream(name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
         var touched = pipe.WaitForConnectionAsync(Ct);
-        var scan = Task.Run(() => new DocumentScanner(new Fixed(prefix + name), new CaptureOptions()).Scan(name, CancellationToken.None), Ct);
+        var scan = Task.Run(() => new DocumentScanner(new Fixed(prefix + name), new CaptureOptions(), () => true).Scan(name, CancellationToken.None), Ct);
         await Task.WhenAny(scan, Task.Delay(8_000, Ct));
         Assert.True(scan.IsCompleted, "still waiting for it");
         Assert.False(touched.IsCompleted, "opened");

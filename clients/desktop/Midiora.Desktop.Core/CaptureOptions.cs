@@ -17,7 +17,7 @@ namespace Midiora.Desktop.Core
         /// <summary>Long blocks are split, so a crash or sleep never loses more than this.</summary>
         public TimeSpan MaximumBlock { get; set; } = TimeSpan.FromMinutes(30);
 
-        /// <summary>Pages read at the start of an open document to find client identifiers (1–3).</summary>
+        /// <summary>Pages read at the start of an open document to find client identifiers (1–3). 0: none are read on this computer, whatever the firm set.</summary>
         public int DocumentPages { get; set; } = 2;
 
         /// <summary>Documents larger than this are not read (only their name and path are used).</summary>

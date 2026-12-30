@@ -31,9 +31,13 @@ namespace Midiora.Desktop.Core.Sync
         private QueueFile? _queue;
         private List<string>? _excludedApps;
 
+        private sealed record DocumentRule(bool Read);
+        private DocumentRule? _documents;
+
         private string QueuePath => Path.Combine(folder, "queue.bin");
         private string CredentialPath => Path.Combine(folder, "device.bin");
         private string FirmPath => Path.Combine(folder, "firm.bin");
+        private string DocumentsPath => Path.Combine(folder, "documents.bin");
         private string PausePath => Path.Combine(folder, "pause.bin");
 
         /// <summary>Unpaired: nothing is written any more, also not by a round of sending or a block that was still under way.</summary>
@@ -88,6 +92,24 @@ namespace Midiora.Desktop.Core.Sync
         /// <summary>What can be a list of the firm, whoever sent it: at most as many names as the server allows, each on one line.</summary>
         private static List<string> Usable(IReadOnlyList<string> apps) =>
             apps.Where(a => a is { Length: > 0 and <= 200 } && !a.Any(char.IsControl)).Take(AppNames.Max).ToList();
+
+        // ----- whether the firm lets documents be read -----
+
+        /// <summary>
+        /// As last heard from the server; kept, so that it also holds after a restart without network. False until the
+        /// server said so, and when the file is damaged: nothing is read before it is known that it may be.
+        /// </summary>
+        public bool ReadsDocuments { get { lock (_gate) return !_closed && (_documents ??= Read<DocumentRule>(DocumentsPath) ?? new(false)).Read; } }
+
+        public void SetReadsDocuments(bool read)
+        {
+            lock (_gate)
+            {
+                if (_closed || read == ReadsDocuments) return;
+                _documents = new(read); // first: it holds from now, also when the file cannot be written
+                Write(DocumentsPath, _documents);
+            }
+        }
 
         // ----- queue -----
 
@@ -152,8 +174,9 @@ namespace Midiora.Desktop.Core.Sync
                 _closed = true;
                 _queue = new QueueFile();
                 _excludedApps = [];
+                _documents = null;
                 Exception? problem = null;
-                foreach (var path in new[] { CredentialPath, QueuePath, FirmPath, PausePath }.SelectMany(p => new[] { p, p + ".tmp" }))
+                foreach (var path in new[] { CredentialPath, QueuePath, FirmPath, DocumentsPath, PausePath }.SelectMany(p => new[] { p, p + ".tmp" }))
                     try { WhenFree(() => { if (File.Exists(path)) File.Delete(path); return true; }); }
                     catch (Exception e) when (e is IOException or UnauthorizedAccessException) { problem = e; } // the others still go
                 if (problem is not null) throw new IOException("Not everything could be removed from this computer.", problem);

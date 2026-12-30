@@ -44,6 +44,12 @@ namespace Maentl.SQL.Model
         /// skips them; the server drops them when they arrive anyway.
         /// </summary>
         public List<string> ExcludedApps { get; set; } = [];
+
+        /// <summary>
+        /// The tray app may read the first pages of open documents, on the computer itself, for client identifiers.
+        /// False: no document is opened anywhere in the firm; its name and path still count.
+        /// </summary>
+        public bool ReadDocuments { get; set; } = true;
     }
 
     /// <summary>The browser allow-list a firm starts with; the firm admin changes it on the Devices page.</summary>

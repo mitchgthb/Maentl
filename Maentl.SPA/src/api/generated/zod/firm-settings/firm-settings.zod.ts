@@ -15,7 +15,8 @@ export const GetFirmSettingsResponse = zod.object({
   "browserDomains": zod.array(zod.string()),
   "excludedApps": zod.array(zod.string()),
   "partnerSelfApproval": zod.boolean(),
-  "pilotReportFrom": zod.iso.date().nullable()
+  "pilotReportFrom": zod.iso.date().nullable(),
+  "readDocuments": zod.boolean()
 })
 
 export const updateFirmSettingsBodyActivityRetentionDaysMin = 7;
@@ -32,7 +33,8 @@ export const UpdateFirmSettingsBody = zod.object({
   "browserDomains": zod.array(zod.string()).max(updateFirmSettingsBodyBrowserDomainsMax).nullish(),
   "excludedApps": zod.array(zod.string()).max(updateFirmSettingsBodyExcludedAppsMax).nullish(),
   "partnerSelfApproval": zod.boolean().nullish(),
-  "pilotReport": zod.boolean().nullish()
+  "pilotReport": zod.boolean().nullish(),
+  "readDocuments": zod.boolean().nullish()
 })
 
 export const UpdateFirmSettingsResponse = zod.object({
@@ -43,6 +45,7 @@ export const UpdateFirmSettingsResponse = zod.object({
   "browserDomains": zod.array(zod.string()),
   "excludedApps": zod.array(zod.string()),
   "partnerSelfApproval": zod.boolean(),
-  "pilotReportFrom": zod.iso.date().nullable()
+  "pilotReportFrom": zod.iso.date().nullable(),
+  "readDocuments": zod.boolean()
 })
 

@@ -50,7 +50,8 @@ namespace Midiora.Desktop
                 new OfficeRecentFiles(OfficeRegistry.RecentFileEntries)));
             builder.Services.AddSingleton(sp => new DocumentScanner(
                 sp.GetRequiredService<IDocumentLocator>(),
-                sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<CaptureOptions>>().Value));
+                sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<CaptureOptions>>().Value,
+                () => sp.GetRequiredService<LocalStore>().ReadsDocuments));
 
             builder.Services.AddSingleton(_ => new BrowserPdfs(new RecentDocuments(recentFolder), DownloadFolders.All()));
 

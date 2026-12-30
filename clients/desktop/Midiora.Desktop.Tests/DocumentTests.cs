@@ -228,7 +228,7 @@ public sealed class DocumentReaderTests : IDisposable
         File.WriteAllBytes(document, Samples.Docx("Voorblad", "KvK 12345678, piet@jansen.nl"));
         File.WriteAllBytes(Path.Combine(recent, "IB 2025.docx.lnk"), Samples.Lnk(document, unicode: true));
 
-        var scanner = new DocumentScanner(new RecentDocuments(recent), new CaptureOptions());
+        var scanner = new DocumentScanner(new RecentDocuments(recent), new CaptureOptions(), () => true);
         var scan = scanner.Scan("IB 2025.docx - Word", CancellationToken.None);
 
         Assert.Equal(document, scan.Path);
@@ -236,6 +236,34 @@ public sealed class DocumentReaderTests : IDisposable
         Assert.Contains("name:Jansen BV", scan.Signals);
         Assert.Contains("kvk:12345678", scan.Signals);
         Assert.Contains("domain:jansen.nl", scan.Signals);
+    }
+
+    [Fact]
+    public void A_document_that_may_not_be_read_is_not_opened_and_its_name_and_path_still_count()
+    {
+        var clientFolder = Directory.CreateDirectory(Path.Combine(_folder, "Klanten", "1044 Smit BV")).FullName;
+        var document = Path.Combine(clientFolder, "Brief 23456789.docx");
+        File.WriteAllBytes(document, Samples.Docx("KvK 12345678"));
+        var allowed = true;
+        var scanner = new DocumentScanner(new OfficeRecentFiles(() => [$"[F00000000][T01DD858DB0FD34D0][O00000000]*{document}"]), new CaptureOptions(), () => allowed);
+        string[] Found() => [.. scanner.Scan("Brief 23456789.docx - Word", CancellationToken.None).Signals.Distinct()];
+        Assert.Contains("kvk:12345678", Found());
+
+        allowed = false; // also not what was found before
+        var scan = scanner.Scan("Brief 23456789.docx - Word", CancellationToken.None);
+        Assert.Equal((document, true), (scan.Path, scan.Signals.Contains("client:1044")));
+        Assert.DoesNotContain("kvk:12345678", scan.Signals);
+
+        // Not even opened: another program that holds it for itself alone does not notice, and a later version is unread too.
+        File.WriteAllBytes(document, Samples.Docx("KvK 87654321"));
+        File.SetLastWriteTimeUtc(document, DateTime.UtcNow.AddHours(1));
+        Assert.DoesNotContain(Found(), s => s.StartsWith("kvk:", StringComparison.Ordinal));
+        allowed = true;
+        Assert.Contains("kvk:87654321", Found()); // so it was not remembered as read either
+
+        // Zero pages: off on this computer, whatever the firm set.
+        var off = new DocumentScanner(new OfficeRecentFiles(() => []), new CaptureOptions { DocumentPages = 0 }, () => true);
+        Assert.DoesNotContain(off.ScanFile(document, CancellationToken.None).Signals, s => s.StartsWith("kvk:", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -265,7 +293,7 @@ public sealed class DocumentReaderTests : IDisposable
             $"[F00000000][T01DD000000000000][O00000000]*{older}",
             $"[F00000000][T01DD858DB0FD34D0][O00000000]*{document}",
         ]);
-        var scanner = new DocumentScanner(new DocumentLocators(new RecentDocuments(emptyRecent), office), new CaptureOptions());
+        var scanner = new DocumentScanner(new DocumentLocators(new RecentDocuments(emptyRecent), office), new CaptureOptions(), () => true);
         var scan = scanner.Scan("Btw 2026 - Word", CancellationToken.None); // Word hides the extension
 
         Assert.Equal(document, scan.Path); // the most recently opened one
