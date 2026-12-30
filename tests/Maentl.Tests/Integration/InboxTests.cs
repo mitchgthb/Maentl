@@ -138,11 +138,13 @@ public sealed class InboxTests(TestApp app) : IClassFixture<TestApp>
         var unknown = (await ListAsync(alice, first)).Single();
         Assert.Null(unknown.ClientId);
 
-        // The user books it to Jansen's dossier: that is remembered, as hashes only.
+        // The user books it to Jansen's dossier: that is remembered, as hashes only. The other tests also teach
+        // Alice's inbox about Jansen, and may run first: only what this booking adds counts.
+        var taught = $"SELECT count(*) FROM \"AttributionMemories\" WHERE \"ClientId\" = '{app.ClientAId}' AND \"KeyHash\" ~ '^[0-9a-f]{{64}}$' AND \"Count\" = 1 AND \"UserId\" = '{await app.UserIdAsync(TestApp.AliceA)}'";
+        var before = await app.ScalarAsync<long>(taught);
         Assert.Equal(HttpStatusCode.OK,
             (await alice.PostAsJsonAsync($"/api/suggestions/{unknown.Id}/accept", new { dossierId = app.DossierAId }, Ct)).StatusCode);
-        Assert.Equal(2L, await app.ScalarAsync<long>(
-            $"SELECT count(*) FROM \"AttributionMemories\" WHERE \"ClientId\" = '{app.ClientAId}' AND \"KeyHash\" ~ '^[0-9a-f]{{64}}$' AND \"Count\" = 1 AND \"UserId\" = '{await app.UserIdAsync(TestApp.AliceA)}'"));
+        Assert.Equal(before + 2, await app.ScalarAsync<long>(taught));
         Assert.Equal(0L, await app.ScalarAsync<long>("SELECT count(*) FROM \"AttributionMemories\" WHERE \"KeyHash\" ILIKE '%aanslag%'"));
 
         // The same document another day is suggested for Jansen, saying why.

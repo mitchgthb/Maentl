@@ -36,7 +36,8 @@ function Invoke-Backend([string[]]$Classes) {
         $filter += '--filter-class', "*.$class"
     }
     # A skipped test counts as failed: without the database nearly everything would be skipped.
-    dotnet test --project "$root\tests\Maentl.Tests" --fail-skips on @filter
+    # Release: its own folder, so that a backend you have running (Debug) does not hold the files.
+    dotnet test --project "$root\tests\Maentl.Tests" -c Release --fail-skips on @filter
     Stop-WhenFailed 'The backend tests'
 }
 
@@ -80,7 +81,7 @@ try {
         'all' {
             Invoke-Npm 'Maentl.SPA' 'lint', 'test', 'build'
             Invoke-Npm 'clients\extension' 'typecheck', 'test', 'build'
-            dotnet test --project "$root\clients\desktop\Midiora.Desktop.Tests"
+            dotnet test --project "$root\clients\desktop\Midiora.Desktop.Tests" -c Release
             Stop-WhenFailed 'The tray app tests'
             Invoke-Backend @()
         }
