@@ -9,7 +9,7 @@ import {
   useListMyActivities,
 } from "@/api/generated/endpoints/activities/activities"
 import { useGetFirmSettings } from "@/api/generated/endpoints/firm-settings/firm-settings"
-import { useListMyTimeDecisions, usePauseMyCapture, useResumeMyCapture } from "@/api/generated/endpoints/my-data/my-data"
+import { useForgetWhatMyInboxLearned, useListMyTimeDecisions, usePauseMyCapture, useResumeMyCapture } from "@/api/generated/endpoints/my-data/my-data"
 import type { ActivityResponse, CapturePauseResponse, MyDataResponse } from "@/api/generated/model"
 import { Button } from "@/components/ui/button"
 import { ShowMore } from "@/components/ui/show-more"
@@ -168,6 +168,33 @@ const Captured: React.FC<{ data: MyDataResponse }> = ({ data }) => {
   )
 }
 
+/** What bookings taught the inbox, and forgetting it. */
+const Learned: React.FC<{ count: number }> = ({ count }) => {
+  const queryClient = useQueryClient()
+  const forget = useForgetWhatMyInboxLearned({ mutation: { onSettled: () => refreshMyData(queryClient) } })
+  const confirm = () => {
+    if (window.confirm("Clear everything your inbox learned? This cannot be undone. Time you already booked stays.")) forget.mutate()
+  }
+
+  return (
+    <section className="mt-8">
+      <h2 className="text-lg font-semibold">What your inbox learned</h2>
+      <p className="mb-4 max-w-3xl text-sm text-muted-foreground">
+        When you book time, your inbox remembers which client that title or address was for, so it can suggest the same client next time. It is
+        kept in scrambled form, only for your own suggestions, and goes by itself after a year without use. After clearing, it learns again from what
+        you book next.
+      </p>
+      <div className="flex flex-wrap items-center gap-3 text-sm">
+        <span>{count === 0 ? "Nothing is remembered right now." : `Remembered now: ${count} ${count === 1 ? "title or address" : "titles and addresses"}.`}</span>
+        <Button variant="outline" disabled={forget.isPending || count === 0} onClick={confirm}>
+          <Trash2 /> Clear what it learned
+        </Button>
+      </div>
+      <ErrorText>{forget.error ? errorMessage(forget.error) : null}</ErrorText>
+    </section>
+  )
+}
+
 /** Who can see confirmed time, and what they did with it. */
 const WhoSawMyTime: React.FC<{ data: MyDataResponse }> = ({ data }) => {
   const { user } = useAuth()
@@ -273,6 +300,7 @@ const MyDataView: React.FC = () => {
           <PauseCard pause={data.pause} />
           <Microsoft365Card />
           <Captured data={data} />
+          <Learned count={data.learned} />
           <WhoSawMyTime data={data} />
           <PilotReportNote />
         </>

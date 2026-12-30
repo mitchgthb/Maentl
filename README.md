@@ -304,6 +304,9 @@ The **My data and privacy** page (My account, and a link in the inbox; everyone;
 - **Delete** one captured block, or a whole day (`DELETE /api/activities?from&to`). Open suggestions made
   from it go too, and the day is worked out again from what is left. Booked time stays, without its
   link to the deleted activity.
+- **Clear what the inbox learned** (`DELETE /api/my-data/learned`): all of the user's `AttributionMemories` at once. Open
+  suggestions that came from them are worked out again without them; booked time and suggestions the user split stay.
+  Like deleting activity it is in no audit log. The inbox learns again from the next booking.
 - **Who sees my time**: who leads the user and which partners see confirmed time (from `TimeScope`), and
   who approved, returned or exported it (from the audit log). Looking is not recorded, and the page says so.
 
@@ -329,7 +332,7 @@ calls `POST /api/suggestions/build?day=…`; nothing is booked until the user co
    another client replaces what it taught, and deleting a draft takes it back, as long as the captured activity
    is still there. A key booked to several clients (under 75% for one)
    says nothing, so generic portal pages cancel out. Memories unused for a year are deleted by the
-   retention job.
+   retention job, and the user can clear them all at once (My data and privacy).
 3. **Planner** (`SuggestionPlanner.cs`): one suggestion per stretch of work for one client (breaks up
    to 5 minutes joined, never counted); a glance elsewhere under 2 minutes stays with the client.
    Business-site browsing (pages the extension recorded in detail) of up to 15 minutes between work

@@ -44,6 +44,9 @@ namespace BL.Suggestions
 
         /// <summary>The same for everything that started in a period. Returns how many blocks went.</summary>
         Task<int> DeleteActivitiesAsync(DateTime from, DateTime to);
+
+        /// <summary>Forgets everything the signed-in user's inbox learned from their bookings. Those stay.</summary>
+        Task ForgetLearnedAsync();
     }
 
     /// <summary>
@@ -242,6 +245,21 @@ namespace BL.Suggestions
             });
             foreach (var day in days) await BuildMineAsync(day);
             return count;
+        }
+
+        public async Task ForgetLearnedAsync()
+        {
+            var userId = UserId;
+            var days = await db.InUserLockAsync(userId, async () =>
+            {
+                await db.AttributionMemories.Where(m => m.UserId == userId).ExecuteDeleteAsync();
+                // Open suggestions still say what was learned: their days are worked out again without it.
+                var open = await db.Suggestions.AsNoTracking()
+                    .Where(s => s.UserId == userId && s.Status == SuggestionStatus.Open && !s.EditedByUser && s.Reason.Contains(LearnedMatches.Reason))
+                    .Select(s => s.StartedAt).ToListAsync();
+                return open.Select(FirmClock.LocalDate).ToHashSet();
+            });
+            foreach (var day in days) await BuildMineAsync(day);
         }
 
         private Guid UserId => tenant.UserId ?? throw new InvalidOperationException("No signed-in user for this request.");

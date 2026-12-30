@@ -11,6 +11,9 @@ namespace BL.Suggestions
     {
         public static readonly LearnedMatches None = new(new Dictionary<string, IReadOnlyList<(Guid, int)>>());
 
+        /// <summary>How the reason of a suggestion says that it comes from an earlier booking.</summary>
+        public const string Reason = "You booked this to ";
+
         /// <summary>One booking: "likely". Twice: more so. Three times or more, consistently: "sure".</summary>
         public const double Once = 0.65, Twice = 0.75, Often = 0.8;
 

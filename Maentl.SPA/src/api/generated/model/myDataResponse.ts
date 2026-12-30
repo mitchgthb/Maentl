@@ -14,6 +14,7 @@ export interface MyDataResponse {
   activities: number;
   /** @nullable */
   oldest: string | null;
+  learned: number;
   viewers: TimeViewer[];
   teams: MyTeam[];
 }

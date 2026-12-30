@@ -112,7 +112,7 @@ namespace Maentl.WebApi.Controllers
     /// <summary>What Midiora keeps about the signed-in user and who sees it. Always about the caller, never about someone else.</summary>
     [Route("api/my-data")]
     [ApiController]
-    public sealed class MyDataController(BL.Privacy.IMyDataService myData, BL.Privacy.ICapturePauseService pauses) : ControllerBase
+    public sealed class MyDataController(BL.Privacy.IMyDataService myData, BL.Privacy.ICapturePauseService pauses, ISuggestionService suggestions) : ControllerBase
     {
         [HttpGet(Name = "getMyData")]
         [RequirePermission(Permission.DirectoryRead)]
@@ -132,6 +132,15 @@ namespace Maentl.WebApi.Controllers
         [HttpPost("resume", Name = "resumeMyCapture")]
         [RequirePermission(Permission.OwnWork)]
         public async Task<ActionResult<CapturePauseResponse>> Resume() => Ok(await pauses.ResumeAsync());
+
+        /// <summary>Forgets what the caller's inbox learned from their bookings, for good. Booked time stays.</summary>
+        [HttpDelete("learned", Name = "forgetWhatMyInboxLearned")]
+        [RequirePermission(Permission.OwnWork)]
+        public async Task<IActionResult> ForgetLearned()
+        {
+            await suggestions.ForgetLearnedAsync();
+            return NoContent();
+        }
     }
 
     /// <summary>

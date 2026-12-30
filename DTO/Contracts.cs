@@ -500,9 +500,10 @@ namespace DTO
 
     /// <param name="RetentionDays">After this many days captured activity is deleted.</param>
     /// <param name="Activities">How many captured blocks are kept now, and when the oldest started.</param>
+    /// <param name="Learned">How many titles and addresses the inbox remembers from bookings, as hashes.</param>
     /// <param name="Viewers">Who can see this user's confirmed time. Captured activity: nobody.</param>
     public sealed record MyDataResponse(
-        int RetentionDays, CapturePauseResponse Pause, int Activities, DateTime? Oldest, IReadOnlyList<TimeViewer> Viewers,
+        int RetentionDays, CapturePauseResponse Pause, int Activities, DateTime? Oldest, int Learned, IReadOnlyList<TimeViewer> Viewers,
         IReadOnlyList<MyTeam> Teams);
 
     /// <param name="What">Approved, Returned or Exported.</param>

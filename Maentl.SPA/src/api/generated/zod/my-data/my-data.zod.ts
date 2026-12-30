@@ -15,6 +15,7 @@ export const GetMyDataResponse = zod.object({
 }),
   "activities": zod.int(),
   "oldest": zod.iso.datetime({"offset":true}).nullable(),
+  "learned": zod.int(),
   "viewers": zod.array(zod.object({
   "name": zod.string(),
   "approves": zod.boolean()
@@ -56,4 +57,6 @@ export const ResumeMyCaptureResponse = zod.object({
   "paused": zod.boolean(),
   "until": zod.iso.datetime({"offset":true}).nullable()
 })
+
+export const ForgetWhatMyInboxLearnedResponse = zod.unknown()
 

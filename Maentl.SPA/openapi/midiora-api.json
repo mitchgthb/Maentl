@@ -2023,6 +2023,19 @@
         }
       }
     },
+    "/api/my-data/learned": {
+      "delete": {
+        "tags": [
+          "MyData"
+        ],
+        "operationId": "forgetWhatMyInboxLearned",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/suggestions": {
       "get": {
         "tags": [
@@ -4544,6 +4557,7 @@
           "pause",
           "activities",
           "oldest",
+          "learned",
           "viewers",
           "teams"
         ],
@@ -4566,6 +4580,10 @@
               "string"
             ],
             "format": "date-time"
+          },
+          "learned": {
+            "type": "integer",
+            "format": "int32"
           },
           "viewers": {
             "type": "array",

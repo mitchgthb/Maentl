@@ -228,6 +228,63 @@ public sealed class InboxTests(TestApp app) : IClassFixture<TestApp>
         Assert.Equal("Jansen 1, other 1", await MemoryAsync());
     }
 
+    [Fact]
+    public async Task Clearing_what_the_inbox_learned_forgets_it_everywhere_and_only_for_yourself()
+    {
+        app.SkipIfUnavailable();
+        const string Mail = "forgets@a.test", Colleague = "remembers@a.test";
+        var (me, other) = (await app.AddUserAsync(Mail, UserRole.Consultant), await app.AddUserAsync(Colleague, UserRole.Consultant));
+        var days = Enumerable.Range(4, 4).Select(back => FirmClock.Today.AddDays(-back)).ToArray(); // newest first
+        ActivityRequest Letter(DateOnly day) => new()
+        {
+            Source = ActivitySource.Desktop, StartedAt = FirmClock.Day(day).From.AddHours(11), EndedAt = FirmClock.Day(day).From.AddHours(11).AddMinutes(20),
+            App = "WINWORD", Title = "Notitie zonder naam.docx - Word", Reference = @"C:\Werk\Notitie zonder naam.docx",
+        };
+        async Task<HttpClient> TeachAsync(string who)
+        {
+            await IngestForAsync(who, [.. days.Select(Letter)]);
+            var client = await app.SignInAsync(who);
+            await BuildAsync(client, days[^1]);
+            var first = (await ListAsync(client, days[^1])).Single();
+            Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync($"/api/suggestions/{first.Id}/accept", new { dossierId = app.DossierAId }, Ct)).StatusCode);
+            foreach (var day in days[..^1]) await BuildAsync(client, day);
+            return client;
+        }
+        async Task<int> LearnedAsync(HttpClient who) => (await who.GetFromJsonAsync<System.Text.Json.JsonElement>("/api/my-data", Ct)).GetProperty("learned").GetInt32();
+        Task<long> RowsAsync(Guid user) => app.ScalarAsync<long>($"SELECT count(*) FROM \"AttributionMemories\" WHERE \"UserId\" = '{user}'");
+        Task<long> SaysSoAsync(Guid user) => app.ScalarAsync<long>($"SELECT count(*) FROM \"Suggestions\" WHERE \"UserId\" = '{user}' AND \"Status\" = 0 AND \"Reason\" LIKE '%You booked this to%'");
+
+        var (mine, theirs) = (await TeachAsync(Mail), await TeachAsync(Colleague));
+        Assert.Equal((2, 2L, 3L), (await LearnedAsync(mine), await RowsAsync(me), await SaysSoAsync(me)));
+        // Split by the user: their own work, which stays.
+        var split = (await ListAsync(mine, days[0])).Single();
+        Assert.Equal(HttpStatusCode.OK, (await mine.PostAsJsonAsync($"/api/suggestions/{split.Id}/split", new { minutes = 5 }, Ct)).StatusCode);
+
+        // Naming someone else changes nothing: it is always about the caller. While the inbox is rebuilt, and twice at once.
+        var answers = await Task.WhenAll(
+            mine.DeleteAsync($"/api/my-data/learned?userId={other}", Ct), mine.DeleteAsync("/api/my-data/learned", Ct),
+            mine.PostAsync($"/api/suggestions/build?day={days[1]:yyyy-MM-dd}", null, Ct));
+        Assert.All(answers, a => Assert.True(a.IsSuccessStatusCode, a.StatusCode.ToString()));
+
+        Assert.Equal((0, 0L), (await LearnedAsync(mine), await RowsAsync(me)));
+        foreach (var day in days[1..^1]) Assert.Null((await ListAsync(mine, day)).Single().ClientId); // without opening the day again
+        var parts = await ListAsync(mine, days[0]); // the part split off never had a client
+        Assert.Equal((2, 1), (parts.Length, parts.Count(s => s.ClientId == app.ClientAId)));
+        Assert.Equal(1L, await app.ScalarAsync<long>($"SELECT count(*) FROM \"TimeEntries\" WHERE \"UserId\" = '{me}' AND \"DossierId\" = '{app.DossierAId}'"));
+        Assert.Equal((2, 3L), (await LearnedAsync(theirs), await SaysSoAsync(other)));
+
+        // Without the header another website cannot send, nothing happens; and nobody hears of the clearing.
+        theirs.DefaultRequestHeaders.Remove("X-CSRF");
+        Assert.False((await theirs.DeleteAsync("/api/my-data/learned", Ct)).IsSuccessStatusCode);
+        Assert.Equal(2L, await RowsAsync(other));
+        Assert.Equal(0L, await app.ScalarAsync<long>("SELECT count(*) FROM \"AuditEvents\" WHERE \"EntityType\" ILIKE '%memor%'"));
+
+        // It learns again from the next booking.
+        var next = (await ListAsync(mine, days[1])).Single();
+        Assert.Equal(HttpStatusCode.OK, (await mine.PostAsJsonAsync($"/api/suggestions/{next.Id}/accept", new { dossierId = app.DossierAId }, Ct)).StatusCode);
+        Assert.Equal(2, await LearnedAsync(mine));
+    }
+
     private async Task<(Guid ClientId, Guid DossierId)> SecondClientAsync()
     {
         await using var db = new MaentlDbContext(new DbContextOptionsBuilder<MaentlDbContext>().UseNpgsql(app.OwnerConnection).Options);

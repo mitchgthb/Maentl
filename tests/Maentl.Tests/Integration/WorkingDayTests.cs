@@ -362,6 +362,10 @@ public sealed class WorkingDayTests(TestApp app) : IClassFixture<TestApp>
         await screen.ClickAsync("Previous day");
         await screen.ClickAsync("Delete", near: "15:00");
         await screen.NotSeeAsync("Webshop");
+        await screen.SeeAsync("What your inbox learned", "Remembered now:");
+        await screen.ClickAsync("Clear what it learned");
+        await screen.SeeAsync("Nothing is remembered right now.");
+        await screen.PictureAsync("inbox learned");
         await screen.ClickAsync("Until I resume");
         await screen.SeeAsync("Recording is paused", "Recording paused");
         await screen.ClickAsync("Resume");

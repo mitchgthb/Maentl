@@ -128,7 +128,7 @@ namespace BL.Suggestions
             // What the user booked this title or address to before (only for clients that are still active).
             foreach (var (clientId, confidence, count) in _learned.For(activity))
                 if (_clientIds.Contains(clientId))
-                    evidence.Add(new Evidence(clientId, confidence, $"You booked this to {ClientName(clientId)} before ({count}x)"));
+                    evidence.Add(new Evidence(clientId, confidence, $"{LearnedMatches.Reason}{ClientName(clientId)} before ({count}x)"));
 
             return Decide(evidence);
         }

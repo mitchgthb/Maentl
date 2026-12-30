@@ -448,3 +448,82 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       > => {
       return useMutation(getResumeMyCaptureMutationOptions(options), queryClient);
     }
+    export type forgetWhatMyInboxLearnedResponse200 = {
+  data: void
+  status: 200
+}
+
+export type forgetWhatMyInboxLearnedResponseSuccess = (forgetWhatMyInboxLearnedResponse200) & {
+  headers: Headers;
+};
+;
+
+export type forgetWhatMyInboxLearnedResponse = (forgetWhatMyInboxLearnedResponseSuccess)
+
+export const getForgetWhatMyInboxLearnedUrl = () => {
+
+
+
+
+  return `/api/my-data/learned`
+}
+
+export const forgetWhatMyInboxLearned = async ( options?: Parameters<typeof apiFetch>[1]): Promise<forgetWhatMyInboxLearnedResponse> => {
+
+  return apiFetch<forgetWhatMyInboxLearnedResponse>(getForgetWhatMyInboxLearnedUrl(),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getForgetWhatMyInboxLearnedMutationKey = () => ['forgetWhatMyInboxLearned'] as const;
+
+export const getForgetWhatMyInboxLearnedMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof forgetWhatMyInboxLearned>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof forgetWhatMyInboxLearned>>, TError,void, TContext> => {
+
+const mutationKey = getForgetWhatMyInboxLearnedMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof forgetWhatMyInboxLearned>>, void> = () => {
+
+
+          return  forgetWhatMyInboxLearned(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ForgetWhatMyInboxLearnedMutationResult = NonNullable<Awaited<ReturnType<typeof forgetWhatMyInboxLearned>>>
+
+    export type ForgetWhatMyInboxLearnedMutationError = unknown
+
+
+    export const useForgetWhatMyInboxLearned = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof forgetWhatMyInboxLearned>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof forgetWhatMyInboxLearned>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getForgetWhatMyInboxLearnedMutationOptions(options), queryClient);
+    }
