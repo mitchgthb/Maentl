@@ -15,6 +15,9 @@ namespace DTO
         public const string Vat = @"^NL[0-9]{9}B[0-9]{2}$";
         public const string Domain = @"^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$";
         public const string Phone = @"^[+0-9 ()-]{6,30}$";
+
+        /// <summary>A program's process name without .exe. No comma or semicolon: they separate names.</summary>
+        public const string App = @"^[^\s\x00-\x1F\x7F\\/:*?""<>|,;]([^\x00-\x1F\x7F\\/:*?""<>|,;]{0,98}[^\s\x00-\x1F\x7F\\/:*?""<>|,;])?$";
     }
 
     // ---------- Clients ----------
@@ -232,7 +235,7 @@ namespace DTO
 
     /// <summary>Expired: older than the firm keeps raw activity, so not stored.</summary>
     /// <param name="Paused">Captured while the user had paused: not stored.</param>
-    public sealed record ActivityBatchResult(int Accepted, int Duplicates, int Expired = 0, int Paused = 0);
+    public sealed record ActivityBatchResult(int Accepted, int Duplicates, int Expired = 0, int Paused = 0, int Excluded = 0);
 
     /// <param name="MeasuredMinutes">How long it took; null when nothing measured it, such as a sent mail. Never an estimate.</param>
     public sealed record ActivityResponse(
@@ -470,11 +473,12 @@ namespace DTO
         DateTime? RevokedAt,
         string? RevokedBy);
 
+    /// <param name="ExcludedApps">Programs the firm never records, by process name in lower case. Null: an older server, which has no list.</param>
     /// <param name="Paused">Paused in the web app, for all devices: capture nothing until PausedUntil, or until this is false.</param>
     /// <summary>What a capture client shows in its status ("signed in as ... on ...").</summary>
     public sealed record DeviceSessionResponse(
         Guid DeviceId, string DeviceName, DeviceKind Kind, string UserEmail, string? UserName, IReadOnlyList<string> BrowserDomains,
-        bool Paused = false, DateTime? PausedUntil = null);
+        bool Paused = false, DateTime? PausedUntil = null, IReadOnlyList<string>? ExcludedApps = null);
 
     // ---------- My data and privacy ----------
 
@@ -519,6 +523,10 @@ namespace DTO
         [MaxLength(Maentl.SQL.Model.BrowserDefaults.MaxDomains), EachMaxLength(300), NoNullItems]
         public List<string>? BrowserDomains { get; init; }
 
+        /// <summary>Programs that are never recorded, by process name (e.g. "signal"). Omit to leave unchanged.</summary>
+        [MaxLength(AppNames.Max), EachMaxLength(300), NoNullItems]
+        public List<string>? ExcludedApps { get; init; }
+
         /// <summary>
         /// The firm's only partner approves their own time. Has no effect while a second partner is active.
         /// Omit to leave unchanged.
@@ -531,7 +539,7 @@ namespace DTO
 
     public sealed record FirmSettingsResponse(
         string FirmName, int ActivityRetentionDays, int MinRetentionDays, int MaxRetentionDays, IReadOnlyList<string> BrowserDomains,
-        bool PartnerSelfApproval, DateOnly? PilotReportFrom);
+        IReadOnlyList<string> ExcludedApps, bool PartnerSelfApproval, DateOnly? PilotReportFrom);
 
     // ---------- Pilot report (totals of the firm, never about fewer than MinPeople people) ----------
 

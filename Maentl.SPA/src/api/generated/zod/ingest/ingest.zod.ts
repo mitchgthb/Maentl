@@ -39,12 +39,14 @@ export const IngestActivitiesBody = zod.object({
 
 export const ingestActivitiesResponseExpiredDefault = 0;
 export const ingestActivitiesResponsePausedDefault = 0;
+export const ingestActivitiesResponseExcludedDefault = 0;
 
 export const IngestActivitiesResponse = zod.object({
   "accepted": zod.int(),
   "duplicates": zod.int(),
   "expired": zod.int().default(ingestActivitiesResponseExpiredDefault),
-  "paused": zod.int().default(ingestActivitiesResponsePausedDefault)
+  "paused": zod.int().default(ingestActivitiesResponsePausedDefault),
+  "excluded": zod.int().default(ingestActivitiesResponseExcludedDefault)
 })
 
 export const getDeviceSessionResponsePausedDefault = false;
@@ -57,6 +59,7 @@ export const GetDeviceSessionResponse = zod.object({
   "userName": zod.string().nullable(),
   "browserDomains": zod.array(zod.string()),
   "paused": zod.boolean().default(getDeviceSessionResponsePausedDefault),
-  "pausedUntil": zod.iso.datetime({"offset":true}).nullish()
+  "pausedUntil": zod.iso.datetime({"offset":true}).nullish(),
+  "excludedApps": zod.array(zod.string()).nullish()
 })
 

@@ -3243,6 +3243,11 @@
             "type": "integer",
             "format": "int32",
             "default": 0
+          },
+          "excluded": {
+            "type": "integer",
+            "format": "int32",
+            "default": 0
           }
         }
       },
@@ -4009,6 +4014,15 @@
               "string"
             ],
             "format": "date-time"
+          },
+          "excludedApps": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
@@ -4249,6 +4263,16 @@
               "type": "string"
             }
           },
+          "excludedApps": {
+            "maxItems": 100,
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
           "partnerSelfApproval": {
             "type": [
               "null",
@@ -4270,6 +4294,7 @@
           "minRetentionDays",
           "maxRetentionDays",
           "browserDomains",
+          "excludedApps",
           "partnerSelfApproval",
           "pilotReportFrom"
         ],
@@ -4291,6 +4316,12 @@
             "format": "int32"
           },
           "browserDomains": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "excludedApps": {
             "type": "array",
             "items": {
               "type": "string"

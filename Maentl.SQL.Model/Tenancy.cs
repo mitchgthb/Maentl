@@ -38,6 +38,12 @@ namespace Maentl.SQL.Model
         /// and its subdomains). Every other site is recorded only as "Other browsing", without address.
         /// </summary>
         public List<string> BrowserDomains { get; set; } = [.. BrowserDefaults.Domains];
+
+        /// <summary>
+        /// Programs that are never recorded for anyone in the firm, by process name in lower case. The tray app
+        /// skips them; the server drops them when they arrive anyway.
+        /// </summary>
+        public List<string> ExcludedApps { get; set; } = [];
     }
 
     /// <summary>The browser allow-list a firm starts with; the firm admin changes it on the Devices page.</summary>

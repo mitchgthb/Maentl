@@ -11,6 +11,7 @@ export interface FirmSettingsResponse {
   minRetentionDays: number;
   maxRetentionDays: number;
   browserDomains: string[];
+  excludedApps: string[];
   partnerSelfApproval: boolean;
   /** @nullable */
   pilotReportFrom: string | null;

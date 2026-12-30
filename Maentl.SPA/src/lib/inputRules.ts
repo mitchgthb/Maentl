@@ -89,6 +89,12 @@ export const rules = {
     maxLength: max,
   }),
 
+  /** Programs, one per line or separated by commas; a whole path may be pasted (the server keeps only the name). */
+  apps: (max: number): InputRule => ({
+    clean: (t) => keep(t, (ch, c) => c === 10 || (!isControl(c) && !isHidden(c) && !'*?"<>|'.includes(ch))).slice(0, max),
+    maxLength: max,
+  }),
+
   /** Folder names, separated by commas: no characters a Windows folder name cannot have. */
   folders: (max: number): InputRule => ({
     clean: (t) => keep(t, (ch, c) => !isControl(c) && !isHidden(c) && !'\\/:*?"<>|'.includes(ch)).slice(0, max),

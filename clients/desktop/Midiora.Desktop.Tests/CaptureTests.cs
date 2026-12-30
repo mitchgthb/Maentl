@@ -1,3 +1,4 @@
+using DTO;
 using Midiora.Desktop.Core;
 using Midiora.Desktop.Core.Capture;
 using Midiora.Desktop.Core.Documents;
@@ -115,6 +116,31 @@ public sealed class SegmenterTests
         Assert.NotNull(split);
         Assert.Equal("EXCEL", s.Current!.App);             // and goes on in a new block
     }
+
+    [Fact]
+    public void The_firms_programs_are_not_recorded_from_the_next_second()
+    {
+        IReadOnlyList<string> firm = [];
+        var s = new ActivitySegmenter(new CaptureOptions(), null, app => AppNames.IsOn(firm, app));
+        s.Add(At(0, "Signal", "Mam"));
+        Assert.Equal("Signal", s.Current!.App);
+
+        firm = ["signal"]; // the list arrives while the program is open
+        Assert.NotNull(s.Add(At(10, "Signal", "Mam"))); // what waits is removed before sending (SyncTests)
+        Assert.Null(s.Current);
+        Assert.Null(s.Add(At(20, "SIGNAL", "Mam")));
+        Assert.Null(s.Current);
+        s.Add(At(30, "SignalViewer", "A")); // only the exact name
+        Assert.NotNull(s.Current);
+    }
+
+    [Theory]
+    [InlineData("Signal", "signal")]
+    [InlineData(" Signal.EXE ", "signal")]
+    [InlineData(@"""C:\Program Files\Signal\Signal.exe""", "signal")]
+    [InlineData("WhatsApp.Root", "whatsapp.root")]
+    [InlineData(null, "")]
+    public void Program_names_have_one_spelling(string? typed, string name) => Assert.Equal(name, AppNames.Normalize(typed));
 
     [Fact]
     public void Requests_are_cleaned_and_hashed_stably()

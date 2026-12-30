@@ -468,7 +468,19 @@ What it captures, once per second, with no hooks:
 
 What it never does: record keystrokes, screenshots or document text; record titles of private/incognito
 windows; send BSNs (replaced with `[bsn]` before anything is stored); run while paused, locked or unpaired.
-Excluded apps (`Capture:ExcludedApps`) are not recorded at all.
+
+**Programs the firm never records.** A firm admin lists them under Firm settings → General, by process name (`signal` for
+Signal.exe; `DTO/AppNames.cs` makes one spelling of it). Everyone sees the list on My devices. Nothing about them is kept, not
+even the time:
+
+- the tray app hears the list at every sync, once a minute, keeps it encrypted for when there is no network, starts no block for
+  these programs, and removes what still waits before it sends anything;
+- the server drops them as well (`excluded` in the answer), for an older tray app;
+- it counts from then on: what was recorded before stays until it is deleted as usual;
+- a browser cannot be on the list, because the extension would still record it: there the business sites decide.
+
+`Capture:ExcludedApps` in `appsettings.json` adds programs for one computer. Apps from the Microsoft Store sit in a frame of
+Windows (`ApplicationFrameHost`); the tray app takes the name of the program inside it.
 
 Local data lives in `%LOCALAPPDATA%\Midiora`, encrypted with DPAPI for the Windows user: the device
 credential and activity waiting to be sent (kept while offline). "See my data" shows today's blocks

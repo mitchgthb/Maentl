@@ -24,6 +24,7 @@ namespace Midiora.Desktop.Core.Sync
             try
             {
                 session = await api.GetSessionAsync(device, ct);
+                if (session.ExcludedApps is { } apps) store.Exclude(apps); // before anything is sent
                 while (!ct.IsCancellationRequested)
                 {
                     var batch = store.PeekPending(BatchSize);

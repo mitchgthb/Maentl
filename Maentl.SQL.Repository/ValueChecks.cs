@@ -17,6 +17,7 @@ namespace Maentl.SQL.Repository
         public const string Phone = @"^[+0-9 ()-]{6,30}$";
         public const string Domain = @"^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$";
         public const string Email = @"^[A-Za-z0-9._%+'-]{1,64}@([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,63}$";
+        public const string App = @"^[^\s\u0001-\u001F\u007F\\/:*?""<>|,;]([^\u0001-\u001F\u007F\\/:*?""<>|,;]{0,98}[^\s\u0001-\u001F\u007F\\/:*?""<>|,;])?$";
         private const string Sha256 = "^[0-9a-f]{64}$";
         private const string Signal = @"^(client|kvk|vat|domain|email|name|dossier):[^\s\u0001-\u001F\u007F][^\u0001-\u001F\u007F]{0,119}$";
         private const string Folder = @"^[^\u0001-\u001F\u007F\\/:*?""<>|]{3,100}$";
@@ -54,7 +55,8 @@ namespace Maentl.SQL.Repository
             // A check passes on NULL, so optional columns need nothing extra.
             Table<Tenant>(
                 ("Name", Name("Name")),
-                ("BrowserDomains", Each("BrowserDomains", Domain, BrowserDefaults.MaxDomains)));
+                ("BrowserDomains", Each("BrowserDomains", Domain, BrowserDefaults.MaxDomains)),
+                ("ExcludedApps", Each("ExcludedApps", App, 100)));
 
             Table<AppUser>(
                 ("Roles", "cardinality(\"Roles\") BETWEEN 1 AND 5"),

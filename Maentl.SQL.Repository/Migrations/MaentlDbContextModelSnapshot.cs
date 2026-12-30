@@ -1211,6 +1211,10 @@ namespace Maentl.SQL.Repository.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.PrimitiveCollection<List<string>>("ExcludedApps")
+                        .IsRequired()
+                        .HasColumnType("text[]");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean");
 
@@ -1230,6 +1234,8 @@ namespace Maentl.SQL.Repository.Migrations
                     b.ToTable("Tenants", t =>
                         {
                             t.HasCheckConstraint("CK_Tenants_BrowserDomains", "cardinality(\"BrowserDomains\") <= 100 AND app_all_match(\"BrowserDomains\", '^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}$')");
+
+                            t.HasCheckConstraint("CK_Tenants_ExcludedApps", "cardinality(\"ExcludedApps\") <= 100 AND app_all_match(\"ExcludedApps\", '^[^\\s\\u0001-\\u001F\\u007F\\\\/:*?\"<>|,;]([^\\u0001-\\u001F\\u007F\\\\/:*?\"<>|,;]{0,98}[^\\s\\u0001-\\u001F\\u007F\\\\/:*?\"<>|,;])?$')");
 
                             t.HasCheckConstraint("CK_Tenants_Name", "btrim(\"Name\") <> '' AND \"Name\" !~ '[\\u0001-\\u001F\\u007F]' AND \"Name\" !~ '[\\u200B-\\u200F\\u202A-\\u202E\\u2060-\\u2069\\uFEFF]'");
                         });

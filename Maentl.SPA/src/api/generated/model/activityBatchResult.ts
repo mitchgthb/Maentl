@@ -10,4 +10,5 @@ export interface ActivityBatchResult {
   duplicates: number;
   expired?: number;
   paused?: number;
+  excluded?: number;
 }

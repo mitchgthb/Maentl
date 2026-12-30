@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using BL.Suggestions;
 using BL.Work;
 using DTO;
@@ -17,7 +18,7 @@ namespace BL.Retention
     }
 
     /// <summary>The signed-in user's own firm. Everyone may read the settings; only firm admins change them.</summary>
-    public sealed class FirmSettingsService(MaentlDbContext db, ITenantProvider tenant) : IFirmSettingsService
+    public sealed partial class FirmSettingsService(MaentlDbContext db, ITenantProvider tenant) : IFirmSettingsService
     {
         public async Task<FirmSettingsResponse> GetAsync() => ToResponse(await LoadAsync());
 
@@ -42,6 +43,17 @@ namespace BL.Retention
                     before[nameof(firm.BrowserDomains)] = firm.BrowserDomains.ToList();
                     after[nameof(firm.BrowserDomains)] = domains;
                     firm.BrowserDomains = domains;
+                }
+            }
+
+            if (request.ExcludedApps is { } names)
+            {
+                var apps = NormalizeApps(names);
+                if (!apps.SequenceEqual(firm.ExcludedApps))
+                {
+                    before[nameof(firm.ExcludedApps)] = firm.ExcludedApps.ToList();
+                    after[nameof(firm.ExcludedApps)] = apps;
+                    firm.ExcludedApps = apps;
                 }
             }
 
@@ -108,6 +120,29 @@ namespace BL.Retention
             return [.. result];
         }
 
+        [GeneratedRegex(Patterns.App, RegexOptions.None, RegexTimeout.Milliseconds)]
+        private static partial Regex AppFormat();
+
+        /// <summary>
+        /// Process names in one spelling, sorted and without duplicates. A browser is refused: the extension
+        /// would still record it, under another name. What is recorded there follows from the business sites.
+        /// </summary>
+        internal static List<string> NormalizeApps(IEnumerable<string> input)
+        {
+            var result = new SortedSet<string>(StringComparer.Ordinal);
+            foreach (var raw in input)
+            {
+                var name = AppNames.Normalize(raw);
+                if (name.Length == 0) continue;
+                if (!AppFormat().IsMatch(name) || name.Any(NoHiddenCharactersAttribute.IsHidden))
+                    throw DomainException.Invalid($"\"{raw}\" is not the name of a program (for example signal).");
+                if (Browsers.IsBrowser(name))
+                    throw DomainException.Invalid($"\"{name}\" is a browser. What is recorded in a browser follows from the business sites.");
+                result.Add(name);
+            }
+            return [.. result];
+        }
+
         private async Task<Tenant> LoadAsync()
         {
             var tenantId = tenant.TenantId ?? throw new InvalidOperationException("No tenant.");
@@ -115,7 +150,7 @@ namespace BL.Retention
         }
 
         private static FirmSettingsResponse ToResponse(Tenant firm) =>
-            new(firm.Name, firm.ActivityRetentionDays, RetentionLimits.MinDays, RetentionLimits.MaxDays, firm.BrowserDomains, firm.PartnerSelfApproval, firm.PilotReportFrom);
+            new(firm.Name, firm.ActivityRetentionDays, RetentionLimits.MinDays, RetentionLimits.MaxDays, firm.BrowserDomains, firm.ExcludedApps, firm.PartnerSelfApproval, firm.PilotReportFrom);
     }
 
     public sealed record RetentionResult(DateTime Cutoff, int Activities, int Suggestions, int SuggestionsUnlinked, int Memories = 0);

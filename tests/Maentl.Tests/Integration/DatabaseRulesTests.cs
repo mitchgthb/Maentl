@@ -394,6 +394,8 @@ public sealed class DatabaseRulesTests(TestApp app) : IClassFixture<TestApp>
     [InlineData("AspNetUsers", "\"Email\" = 'no address'")]
     [InlineData("AspNetUsers", "\"Email\" = NULL")]
     [InlineData("Tenants", "\"BrowserDomains\" = ARRAY['<script>']")]
+    [InlineData("Tenants", "\"ExcludedApps\" = ARRAY['signal', '<script>']")]
+    [InlineData("Tenants", "\"ExcludedApps\" = ARRAY[' ']")]
     [InlineData("Teams", "\"Name\" = ''")]
     [InlineData("ActivityEvents", "\"EndedAt\" = \"StartedAt\" - interval '1 minute'")]
     [InlineData("ActivityEvents", "\"EndedAt\" = \"StartedAt\" + interval '25 hours'")]

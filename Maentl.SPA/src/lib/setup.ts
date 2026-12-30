@@ -24,7 +24,7 @@ const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : 
 export const firmSteps = (s: FirmSetupResponse): SetupStep[] => [
   {
     title: "Check the firm settings",
-    why: "How long captured activity is kept, and on which sites the browser extension records the page. The standard settings work for most firms.",
+    why: "How long captured activity is kept, which programs are never recorded, and on which sites the browser extension records the page. The standard settings work for most firms.",
     path: "/settings/general", action: "Look at the settings", needs: "SettingsManage", who: "A firm admin", optional: true,
   },
   {

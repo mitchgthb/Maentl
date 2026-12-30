@@ -101,6 +101,60 @@ public sealed class DeviceTests(TestApp app) : IClassFixture<TestApp>
         Assert.Contains(mine!, d => d.Id == credential.DeviceId && d.RevokedAt == null);
     }
 
+    private sealed record ExclusionBody(string[] ExcludedApps);
+    private sealed record CountsBody(int Accepted, int Excluded);
+
+    [Fact]
+    public async Task Programs_the_firm_never_records_are_not_stored()
+    {
+        app.SkipIfUnavailable();
+        async Task<HttpResponseMessage> SaveAsync(HttpClient who, params string?[] apps) => await who.PutAsJsonAsync("/api/firm/settings", new { excludedApps = apps }, Ct);
+        async Task<string[]> ListAsync(HttpClient who, string url = "/api/firm/settings") => (await who.GetFromJsonAsync<ExclusionBody>(url, Json, Ct))!.ExcludedApps;
+        static object Block(string program) { var at = DateTime.UtcNow.AddMinutes(-Random.Shared.Next(20, 600)); return new { source = "Desktop", startedAt = at, endedAt = at.AddMinutes(5), app = program, title = "Private " + program }; }
+
+        var carol = await app.SignInAsync(TestApp.CarolB);
+        var alice = await app.SignInAsync(TestApp.AliceA);
+        try
+        {
+            Assert.Empty(await ListAsync(carol));
+
+            // One spelling, sorted, no doubles.
+            Assert.Equal(HttpStatusCode.OK, (await SaveAsync(carol, "Spotify.exe", @"C:\Program Files\Signal\Signal.exe", "SIGNAL", " ")).StatusCode);
+            Assert.Equal(["signal", "spotify"], await ListAsync(carol));
+            Assert.Empty(await ListAsync(alice)); // another firm
+
+            var device = await DeviceClientAsync(await PairAsync(carol));
+            Assert.Equal(["signal", "spotify"], await ListAsync(device, "/api/ingest/session"));
+
+            // An older tray app sends them anyway.
+            var sent = await device.PostAsJsonAsync("/api/ingest/activities", new { activities = new[] { Block("Signal"), Block("SPOTIFY.EXE"), Block("EXCEL") } }, Json, Ct);
+            Assert.Equal(new CountsBody(1, 2), await sent.Content.ReadFromJsonAsync<CountsBody>(Json, Ct));
+            Assert.Equal(0, await app.ScalarAsync<long>("SELECT count(*) FROM \"ActivityEvents\" WHERE \"Title\" IN ('Private Signal', 'Private SPOTIFY.EXE')"));
+
+            // The other firm still records it.
+            var other = await DeviceClientAsync(await PairAsync(alice));
+            sent = await other.PostAsJsonAsync("/api/ingest/activities", new { activities = new[] { Block("Signal") } }, Json, Ct);
+            Assert.Equal(new CountsBody(1, 0), await sent.Content.ReadFromJsonAsync<CountsBody>(Json, Ct));
+
+            // Refused, and the list stays as it was. A browser would still be recorded by the extension.
+            foreach (var wrong in new[] { "<script>", "a|b", "si\u200bgnal", "a\nb", "a,b", "chrome", "MSEDGE.exe", new string('a', 101), new string('a', 5000) })
+                Assert.Equal(HttpStatusCode.BadRequest, (await SaveAsync(carol, wrong)).StatusCode);
+            Assert.Equal(HttpStatusCode.BadRequest, (await SaveAsync(carol, [null])).StatusCode);
+            Assert.Equal(HttpStatusCode.BadRequest, (await SaveAsync(carol, [.. Enumerable.Range(0, 101).Select(i => "app" + i)])).StatusCode);
+            foreach (var who in new[] { alice, await app.SignInAsync(TestApp.PaulaA), device })
+                Assert.Equal(HttpStatusCode.Forbidden, (await SaveAsync(who, "excel")).StatusCode);
+            Assert.Equal(["signal", "spotify"], await ListAsync(carol));
+
+            // Who changed it, and into what, is in the firm's log.
+            Assert.Equal(1, await app.ScalarAsync<long>($"SELECT count(*) FROM \"AuditEvents\" WHERE \"TenantId\" = '{TestApp.FirmB}' AND \"ActorEmail\" = '{TestApp.CarolB}' AND \"After\"::text LIKE '%ExcludedApps%spotify%'"));
+        }
+        finally
+        {
+            await SaveAsync(carol);
+        }
+        Assert.Empty(await ListAsync(carol));
+    }
+
     [Fact]
     public async Task Pairing_code_works_once()
     {

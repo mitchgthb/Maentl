@@ -69,6 +69,15 @@ const RecordedCards: React.FC = () => {
       </Card>
       <Card className="mt-8">
         <CardHeader>
+          <CardTitle>Programs that are never recorded</CardTitle>
+          <CardDescription>Your firm chose these for everyone. From then on Midiora keeps nothing about them, not even the time.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <p className="break-words text-sm">{data.excludedApps.join(", ") || "None. Ask your firm admin if a program should be on this list."}</p>
+        </CardContent>
+      </Card>
+      <Card className="mt-8">
+        <CardHeader>
           <CardTitle>How long activity is kept</CardTitle>
           <CardDescription>
             Captured activity is deleted automatically after {data.activityRetentionDays} days. Confirmed time entries

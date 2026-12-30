@@ -1,6 +1,6 @@
 namespace Midiora.Desktop.Core
 {
-    /// <summary>Capture settings (appsettings.json, section "Capture"). Later sent by the firm through the API.</summary>
+    /// <summary>Capture settings (appsettings.json, section "Capture"). The firm's own list of programs comes from the server.</summary>
     public sealed class CaptureOptions
     {
         public const string Section = "Capture";
@@ -23,7 +23,7 @@ namespace Midiora.Desktop.Core
         /// <summary>Documents larger than this are not read (only their name and path are used).</summary>
         public long MaxDocumentBytes { get; set; } = 25 * 1024 * 1024;
 
-        /// <summary>Process names (without .exe) never recorded at all, e.g. private apps.</summary>
+        /// <summary>Process names (without .exe) never recorded on this computer, on top of the firm's list.</summary>
         public List<string> ExcludedApps { get; set; } = [];
 
         /// <summary>

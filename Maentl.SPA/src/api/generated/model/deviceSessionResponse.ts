@@ -17,4 +17,6 @@ export interface DeviceSessionResponse {
   paused?: boolean;
   /** @nullable */
   pausedUntil?: string | null;
+  /** @nullable */
+  excludedApps?: string[] | null;
 }

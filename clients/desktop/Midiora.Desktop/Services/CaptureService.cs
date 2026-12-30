@@ -1,3 +1,4 @@
+using DTO;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -29,7 +30,7 @@ namespace Midiora.Desktop.Services
 
         protected override async Task ExecuteAsync(CancellationToken stoppingToken)
         {
-            var segmenter = new ActivitySegmenter(options.Value, browserPdfs.Find);
+            var segmenter = new ActivitySegmenter(options.Value, browserPdfs.Find, app => AppNames.IsOn(store.ExcludedApps, app));
             SystemEvents.SessionSwitch += OnSessionSwitch;
             try
             {

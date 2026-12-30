@@ -46,7 +46,8 @@ namespace Midiora.Desktop.Core.Capture
     /// Turns per-second samples into work blocks: a block ends when the window changes, the user is
     /// idle, capture is paused, or it reaches the maximum length. Pure logic, no Windows calls.
     /// </summary>
-    public sealed class ActivitySegmenter(CaptureOptions options, Func<string?, string?>? findBrowserPdf = null)
+    public sealed class ActivitySegmenter(CaptureOptions options, Func<string?, string?>? findBrowserPdf = null,
+        Func<string?, bool>? firmExcludes = null)
     {
         private WorkBlock? _current;
 
@@ -64,7 +65,8 @@ namespace Midiora.Desktop.Core.Capture
                 sample = sample with { Title = pdf?[(pdf.LastIndexOf('\\') + 1)..], DocumentPath = pdf };
             }
 
-            var excluded = sample.App is null || options.ExcludedApps.Contains(sample.App, StringComparer.OrdinalIgnoreCase);
+            var excluded = sample.App is null || options.ExcludedApps.Contains(sample.App, StringComparer.OrdinalIgnoreCase)
+                || firmExcludes?.Invoke(sample.App) == true;
             var idle = sample.Idle >= options.IdleThreshold;
 
             if (_current is not null)

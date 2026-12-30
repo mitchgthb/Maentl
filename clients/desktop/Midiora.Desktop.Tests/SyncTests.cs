@@ -20,6 +20,8 @@ internal sealed class FakeServer : HttpMessageHandler
     public bool Revoked { get; set; }
     public bool Down { get; set; }
     public bool Paused { get; set; }
+    public string[]? ExcludedApps { get; set; }
+    public List<string?> Apps { get; } = [];
     public string? RefuseTitleContaining { get; set; }
     public List<int> BatchSizes { get; } = [];
 
@@ -36,7 +38,7 @@ internal sealed class FakeServer : HttpMessageHandler
             return Json(HttpStatusCode.OK, new
             {
                 deviceId = Guid.NewGuid(), deviceName = "Laptop", kind = "Desktop", userEmail = "alice@a.test", userName = "Alice",
-                browserDomains = Array.Empty<string>(), paused = Paused, pausedUntil = (DateTime?)null,
+                browserDomains = Array.Empty<string>(), paused = Paused, pausedUntil = (DateTime?)null, excludedApps = ExcludedApps,
             });
 
         if (path == "/api/ingest/activities")
@@ -44,6 +46,7 @@ internal sealed class FakeServer : HttpMessageHandler
             if (request.Headers.Authorization?.Parameter != "token") return new HttpResponseMessage(HttpStatusCode.Unauthorized);
             var body = JsonSerializer.Deserialize<ActivityBatchRequest>(await request.Content!.ReadAsStringAsync(ct), MidioraApiClient.Json)!;
             BatchSizes.Add(body.Activities.Count);
+            Apps.AddRange(body.Activities.Select(a => a.App));
             if (RefuseTitleContaining is { } bad && body.Activities.Any(a => a.Title?.Contains(bad) == true))
                 return Json(HttpStatusCode.BadRequest, new { title = "Signal must look like kind:value." });
             return Json(HttpStatusCode.OK, new { accepted = body.Activities.Count, duplicates = 0 });
@@ -60,13 +63,13 @@ public sealed class SyncTests : IDisposable
     private readonly string _folder = Directory.CreateTempSubdirectory("midiora-sync-").FullName;
     private readonly DeviceCredential _device = new(new Uri("https://midiora.test/"), Guid.NewGuid(), Guid.NewGuid(), "secret", "alice@a.test", "Laptop");
 
-    private static ActivityRequest Activity(int i, string title = "A.xlsx - Excel") => new()
+    private static ActivityRequest Activity(int i, string title = "A.xlsx - Excel", string app = "EXCEL") => new()
     {
         Source = ActivitySource.Desktop,
         // All of them now, and not i minutes ago: the store keeps only what was sent today, also just after midnight.
         StartedAt = DateTime.UtcNow,
         EndedAt = DateTime.UtcNow.AddMinutes(1),
-        App = "EXCEL",
+        App = app,
         Title = title,
         ContentHash = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(BitConverter.GetBytes(i))),
     };
@@ -155,6 +158,37 @@ public sealed class SyncTests : IDisposable
 
         server.Down = true;
         Assert.Null((await engine.SyncOnceAsync(_device, CancellationToken.None)).Session); // unknown: the app keeps what it knew
+    }
+
+    [Fact]
+    public async Task What_the_firm_never_records_does_not_leave_the_computer()
+    {
+        var (engine, store, server) = Create();
+        store.Enqueue(Activity(1, "Mam - Signal", "Signal")); // recorded before the firm put it on the list
+        store.Enqueue(Activity(2));
+        server.ExcludedApps = ["signal"];
+
+        await engine.SyncOnceAsync(_device, CancellationToken.None);
+        Assert.Equal(["EXCEL"], server.Apps);
+        Assert.Equal(0, store.PendingCount);
+        Assert.Single(store.Snapshot().SentToday); // removed, not shown as sent
+
+        // Known after a restart without network, and on disk only encrypted.
+        Assert.Equal(["signal"], new LocalStore(_folder, new XorProtector()).ExcludedApps);
+        Assert.DoesNotContain("signal", File.ReadAllText(Path.Combine(_folder, "firm.bin")));
+
+        server.ExcludedApps = null; // an older server says nothing: keep what was known
+        await engine.SyncOnceAsync(_device, CancellationToken.None);
+        Assert.Equal(["signal"], store.ExcludedApps);
+
+        server.ExcludedApps = [];
+        await engine.SyncOnceAsync(_device, CancellationToken.None);
+        Assert.Empty(new LocalStore(_folder, new XorProtector()).ExcludedApps);
+
+        store.Exclude(["signal"]);
+        store.Clear(); // paired with another firm after this
+        Assert.Empty(store.ExcludedApps);
+        Assert.Empty(new LocalStore(_folder, new XorProtector()).ExcludedApps);
     }
 
     [Fact]

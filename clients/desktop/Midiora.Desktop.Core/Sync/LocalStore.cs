@@ -26,9 +26,11 @@ namespace Midiora.Desktop.Core.Sync
 
         private readonly Lock _gate = new();
         private QueueFile? _queue;
+        private List<string>? _excludedApps;
 
         private string QueuePath => Path.Combine(folder, "queue.bin");
         private string CredentialPath => Path.Combine(folder, "device.bin");
+        private string FirmPath => Path.Combine(folder, "firm.bin");
 
         // ----- credential -----
 
@@ -39,6 +41,25 @@ namespace Midiora.Desktop.Core.Sync
         public void DeleteCredential()
         {
             if (File.Exists(CredentialPath)) File.Delete(CredentialPath);
+        }
+
+        // ----- the firm's programs that are never recorded -----
+
+        /// <summary>As last heard from the server; kept, so that it also holds after a restart without network.</summary>
+        public IReadOnlyList<string> ExcludedApps { get { lock (_gate) return _excludedApps ??= Read<List<string>>(FirmPath) ?? []; } }
+
+        /// <summary>Remembers the list and removes what waits of these programs, so it never leaves this computer.</summary>
+        public void Exclude(IReadOnlyList<string> apps)
+        {
+            lock (_gate)
+            {
+                if (!apps.SequenceEqual(ExcludedApps))
+                {
+                    Write(FirmPath, apps);
+                    _excludedApps = [.. apps];
+                }
+                if (Queue.Pending.RemoveAll(p => AppNames.IsOn(apps, p.App)) > 0) SaveQueue();
+            }
         }
 
         // ----- queue -----
@@ -102,6 +123,8 @@ namespace Midiora.Desktop.Core.Sync
             {
                 _queue = new QueueFile();
                 if (File.Exists(QueuePath)) File.Delete(QueuePath);
+                _excludedApps = [];
+                if (File.Exists(FirmPath)) File.Delete(FirmPath);
                 DeleteCredential();
             }
         }

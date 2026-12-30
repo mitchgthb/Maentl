@@ -74,10 +74,15 @@ namespace BL.Work
             var pauses = await db.CapturePauses.AsNoTracking()
                 .Where(p => p.UserId == userId && (p.EndsAt == null || p.EndsAt > now.AddDays(-32))).ToListAsync();
 
-            int accepted = 0, duplicates = 0, expired = 0, paused = 0;
+            // Programs the firm never records. The tray app leaves them out itself; an older version, or one that
+            // did not hear about a change yet, may still send them.
+            var excludedApps = await db.Tenants.AsNoTracking().Where(t => t.Id == tenant.TenantId).Select(t => t.ExcludedApps).FirstAsync();
+
+            int accepted = 0, duplicates = 0, expired = 0, paused = 0, excluded = 0;
             foreach (var a in request.Activities)
             {
                 if (a.StartedAt < cutoff) { expired++; continue; }
+                if (AppNames.IsOn(excludedApps, a.App)) { excluded++; continue; }
                 if (a.ContentHash is not null && !known.Add(a.ContentHash)) { duplicates++; continue; }
                 var parts = Privacy.PausedTime.Outside(a.StartedAt, a.EndedAt, pauses);
                 if (parts.Count == 0) { paused++; continue; }
@@ -104,7 +109,7 @@ namespace BL.Work
                 accepted++;
             }
             await db.SaveChangesAsync();
-            return new ActivityBatchResult(accepted, duplicates, expired, paused);
+            return new ActivityBatchResult(accepted, duplicates, expired, paused, excluded);
         }
 
         /// <summary>

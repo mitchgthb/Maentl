@@ -92,6 +92,76 @@ const SitesEditor: React.FC<{ settings: FirmSettingsResponse }> = ({ settings })
   )
 }
 
+/** Programs people often want left out, by the name Windows gives them. A click adds one; nothing is on the list by itself. */
+const commonApps: { label: string; names: string[] }[] = [
+  { label: "1Password", names: ["1password"] },
+  { label: "Bitwarden", names: ["bitwarden"] },
+  { label: "KeePass", names: ["keepass", "keepassxc"] },
+  { label: "Signal", names: ["signal"] },
+  { label: "Spotify", names: ["spotify"] },
+  { label: "Telegram", names: ["telegram"] },
+  { label: "WhatsApp", names: ["whatsapp", "whatsapp.root"] },
+]
+
+/** Programs nobody's computer records. The tray app follows it within a minute, and the server refuses them too. */
+const AppsEditor: React.FC<{ settings: FirmSettingsResponse }> = ({ settings }) => {
+  const queryClient = useQueryClient()
+  const [text, setText] = useState(settings.excludedApps.join("\n"))
+  const update = useUpdateFirmSettings({
+    mutation: { onSuccess: () => queryClient.invalidateQueries({ queryKey: getGetFirmSettingsQueryKey() }) },
+  })
+  const apps = text.split(/[\n,;]+/).map((a) => a.trim()).filter(Boolean)
+  const listed = new Set(apps.map((a) => a.toLowerCase().replace(/\.exe$/, "")))
+  const missing = commonApps.filter((app) => !app.names.every((name) => listed.has(name)))
+
+  return (
+    <form
+      className="grid gap-2"
+      onSubmit={(e) => {
+        e.preventDefault()
+        update.mutate({ data: { excludedApps: apps } })
+      }}
+    >
+      <label htmlFor="excluded-apps" className="text-sm font-medium">
+        Programs, one per line
+      </label>
+      <Textarea
+        id="excluded-apps"
+        rows={4}
+        aria-describedby="excluded-apps-help"
+        {...constrain({ value: text, onChange: (e) => setText(e.target.value) }, rules.apps(20000))}
+        className="font-mono"
+      />
+      <p id="excluded-apps-help" className="text-sm text-muted-foreground">
+        Use the name of the program&apos;s file, such as <span className="font-mono">signal</span> for Signal.exe. You find it in Windows
+        Task Manager, on the Details tab.
+      </p>
+      {missing.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          Often added:
+          {missing.map((app) => (
+            <Button
+              key={app.label}
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => setText([...apps, ...app.names.filter((name) => !listed.has(name))].join("\n"))}
+            >
+              {app.label}
+            </Button>
+          ))}
+        </div>
+      )}
+      <div className="flex items-center gap-3">
+        <Button type="submit" size="sm" disabled={update.isPending || apps.join("\n") === settings.excludedApps.join("\n")}>
+          Save programs
+        </Button>
+        <ErrorText>{update.error ? errorMessage(update.error) : null}</ErrorText>
+      </div>
+    </form>
+  )
+}
+
 /** For a firm where nobody stands above the one partner. The API decides who that is, on every request. */
 const SelfApprovalEditor: React.FC<{ settings: FirmSettingsResponse }> = ({ settings }) => {
   const queryClient = useQueryClient()
@@ -178,6 +248,18 @@ const FirmSettingsView: React.FC = () => {
             </CardHeader>
             <CardContent>
               <SitesEditor key={data.browserDomains.join(",")} settings={data} />
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle>Programs that are never recorded</CardTitle>
+              <CardDescription>
+                For everyone in the firm, from now on: no name, window title or time. What was recorded before stays until it is
+                deleted as usual. Browsers follow the business sites above.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <AppsEditor key={data.excludedApps.join(",")} settings={data} />
             </CardContent>
           </Card>
           <Card>

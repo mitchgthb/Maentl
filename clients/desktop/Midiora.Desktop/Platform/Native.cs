@@ -29,6 +29,9 @@ namespace Midiora.Desktop.Platform
         [LibraryImport("user32.dll")]
         private static partial uint GetWindowThreadProcessId(nint window, out uint processId);
 
+        [LibraryImport("user32.dll", EntryPoint = "FindWindowExW", StringMarshalling = StringMarshalling.Utf16)]
+        private static partial nint FindWindowEx(nint parent, nint after, string className, string? title);
+
         [LibraryImport("user32.dll")]
         [return: MarshalAs(UnmanagedType.Bool)]
         private static partial bool GetLastInputInfo(ref LastInputInfo info);
@@ -50,6 +53,10 @@ namespace Midiora.Desktop.Platform
             var window = GetForegroundWindow();
             if (window == 0) return (null, 0);
             GetWindowThreadProcessId(window, out var processId);
+            // Many apps from the Microsoft Store sit in a frame of Windows itself (ApplicationFrameHost). The app
+            // is the window inside it; without this they would all have the same name.
+            if (FindWindowEx(window, 0, "Windows.UI.Core.CoreWindow", null) is var inner and not 0)
+                GetWindowThreadProcessId(inner, out processId);
 
             var length = Math.Min(GetWindowTextLength(window), 1024);
             if (length <= 0) return (null, processId);

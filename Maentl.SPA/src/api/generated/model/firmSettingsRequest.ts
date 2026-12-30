@@ -17,6 +17,11 @@ export interface FirmSettingsRequest {
      * @nullable
      */
   browserDomains?: string[] | null;
+  /**
+     * @maxItems 100
+     * @nullable
+     */
+  excludedApps?: string[] | null;
   /** @nullable */
   partnerSelfApproval?: boolean | null;
   /** @nullable */
