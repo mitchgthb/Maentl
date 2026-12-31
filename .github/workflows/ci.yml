@@ -270,6 +270,14 @@ jobs:
           persist-credentials: false
       - name: Build API image
         run: docker build -f Maentl/Dockerfile -t maentl-api:ci .
+      # What goes to a server holds no demo users and no development settings.
+      - name: No development parts in the image
+        run: |
+          docker run --rm --network none --entrypoint sh maentl-api:ci -c '
+            test -f Maentl.WebApi.dll || exit 1
+            test ! -e appsettings.Development.json || exit 1
+            ! grep -l DevSeeder ./*.dll ./*.pdb' \
+            || { echo "::error::The image holds development parts (DevTools in Maentl.WebApi.csproj)."; exit 1; }
 
   secrets:
     name: Secret scan

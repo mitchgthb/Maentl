@@ -20,7 +20,7 @@ function Invoke-Compose([string]$Arguments) {
 }
 function Step([string]$What, [string]$Arguments) { Invoke-Compose $Arguments; if ($code -ne 0) { throw "$What failed." } }
 
-docker build -q -f "$root\Maentl\Dockerfile" -t midiora-load-api $root
+docker build -q --build-arg DEV_TOOLS=true -f "$root\Maentl\Dockerfile" -t midiora-load-api $root
 if ($LASTEXITCODE -ne 0) { throw 'Building Midiora failed.' }
 try {
     Step 'Starting the database' 'up -d --wait db'

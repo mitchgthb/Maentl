@@ -6,7 +6,6 @@ using BL.Services;
 using BL.Work;
 using Maentl.Auth;
 using Maentl.Commands;
-using Maentl.Data;
 using Maentl.Features;
 using Maentl.Hubs;
 using Maentl.Infrastructure;
@@ -166,12 +165,14 @@ else if (command)
     Environment.ExitCode = await FirmCommands.RunAsync(args, app.Services, AuthServiceCollectionExtensions.WebAppOrigins(app.Configuration, app.Configuration["Passkeys:ServerDomain"] ?? "localhost")[0], Console.Out);
     return;
 }
+#if DEV_TOOLS // not in the build for a server (Maentl.WebApi.csproj)
 else if (app.Environment.IsDevelopment())
 {
     // Migrations and demo data. Other environments run migrations as a separate, reviewed step.
-    await DevSeeder.RunAsync(app);
+    await Maentl.Data.DevSeeder.RunAsync(app);
     app.MapOpenApi().AllowAnonymous(); // /openapi/v1.json, also written at build time for the generated client
 }
+#endif
 else
 {
     using var scope = app.Services.CreateScope();

@@ -29,7 +29,9 @@ COPY ["Maentl.SQL.Model/Maentl.SQL.Model.csproj", "Maentl.SQL.Model/packages.loc
 COPY ["Maentl.SQL.Repository/Maentl.SQL.Repository.csproj", "Maentl.SQL.Repository/packages.lock.json", "Maentl.SQL.Repository/"]
 RUN dotnet restore "Maentl/Maentl.WebApi.csproj" --locked-mode
 COPY . .
-RUN dotnet publish "Maentl/Maentl.WebApi.csproj" -c $BUILD_CONFIGURATION -o /app/publish --no-restore /p:UseAppHost=false
+# true only for your own computer and the tests: demo users and development settings.
+ARG DEV_TOOLS=false
+RUN dotnet publish "Maentl/Maentl.WebApi.csproj" -c $BUILD_CONFIGURATION -o /app/publish --no-restore /p:UseAppHost=false -p:DevTools=$DEV_TOOLS
 
 FROM base AS final
 WORKDIR /app

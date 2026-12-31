@@ -19,6 +19,9 @@ cd Maentl.SPA; npm ci; npm run dev
 Open http://localhost:5173. The dev server forwards `/api`, `/bff`, `/connect` and `/hubs` to the API on
 http://localhost:8080, so the browser only ever talks to one origin.
 
+The demo users exist only on your own computer: a build for a server does not hold the code that makes them
+(`DevTools` in `Maentl/Maentl.WebApi.csproj`; `ProductionBuildTests` and GitHub check it).
+
 Demo users (created when `DEMO_USER_PASSWORD` is set in `.env`, all with that password):
 
 | User | Firm | Role |

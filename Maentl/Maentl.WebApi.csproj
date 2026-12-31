@@ -5,6 +5,17 @@
     <DockerDefaultTargetOS>Linux</DockerDefaultTargetOS>
   </PropertyGroup>
 
+  <!-- Demo users and development settings: in a Debug build (your own computer), or when asked for with
+       -p:DevTools=true. A Release build, so what goes to a server, does not hold them. -->
+  <PropertyGroup>
+    <DevTools Condition="'$(DevTools)' == '' and '$(Configuration)' == 'Debug'">true</DevTools>
+    <DefineConstants Condition="'$(DevTools)' == 'true'">$(DefineConstants);DEV_TOOLS</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(DevTools)' != 'true'">
+    <Compile Remove="Data/DevSeeder.cs" />
+    <Content Remove="appsettings.Development.json" />
+  </ItemGroup>
+
   <!-- The API contract: `dotnet build -p:GenerateOpenApi=true` writes the OpenAPI document that
        the web app's typed client and Zod schemas are generated from (npm run api:generate). -->
   <PropertyGroup Condition="'$(GenerateOpenApi)' == 'true'">

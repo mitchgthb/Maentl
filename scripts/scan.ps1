@@ -26,7 +26,7 @@ function Invoke-Compose([string]$Who, [string[]]$Arguments) {
     if ($LASTEXITCODE -ne 0) { throw "docker compose $($Arguments[0]) failed for $Who." }
 }
 
-docker build -q -f "$root\Maentl\Dockerfile" -t midiora-scan-api $root
+docker build -q --build-arg DEV_TOOLS=true -f "$root\Maentl\Dockerfile" -t midiora-scan-api $root
 if ($LASTEXITCODE -ne 0) { throw 'Building Midiora failed.' }
 $bad = @()
 try {

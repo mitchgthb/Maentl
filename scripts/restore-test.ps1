@@ -26,7 +26,7 @@ function Step([string]$What, [string[]]$Arguments) { Invoke-Compose $Arguments; 
 function Check([bool]$Ok, [string]$What) { Write-Host "  $(if ($Ok) { 'ok   ' } else { 'WRONG' }) $What"; if (-not $Ok) { $script:bad += $What } }
 function Refused([string]$What, [string]$Command) { Invoke-Compose 'exec', '-T', 'db', 'bash', '-c', $Command; Check ($code -ne 0) "refused: $What" }
 
-docker build -q -f "$root\Maentl\Dockerfile" -t midiora-restore-api $root
+docker build -q --build-arg DEV_TOOLS=true -f "$root\Maentl\Dockerfile" -t midiora-restore-api $root
 if ($LASTEXITCODE -ne 0) { throw 'Building Midiora failed.' }
 try {
     # The certificate of the server's keys: kept apart from the database, so it survives.

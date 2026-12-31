@@ -19,7 +19,7 @@ $root = Split-Path $PSScriptRoot
 $started = Get-Date
 
 # Always run: who may do what, firms kept apart, the database's own rules, and the rules for code.
-$fixed = 'PermissionMatrixTests', 'SecurityTests', 'DatabaseRulesTests', 'InputValidationTests', 'InputLimitsTests', 'RawSqlTests'
+$fixed = 'PermissionMatrixTests', 'SecurityTests', 'DatabaseRulesTests', 'InputValidationTests', 'InputLimitsTests', 'RawSqlTests', 'ProductionBuildTests'
 # Heavy: a real browser and hundreds of connections. For changes to the web app, signing in or the server's settings.
 $browser = 'WorkingDayTests', 'BrowserAttackTests', 'OriginAttackTests', 'LiveUpdateTests', 'HttpHardeningTests', 'WrongSuggestionTests'
 
