@@ -524,7 +524,7 @@ even the time:
 `Capture:ExcludedApps` in `appsettings.json` adds programs for one computer. Apps from the Microsoft Store sit in a frame of
 Windows (`ApplicationFrameHost`); the tray app takes the name of the program inside it.
 
-Local data lives in `%LOCALAPPDATA%\Midiora`, encrypted with DPAPI for the Windows user: the device
+Local data lives in `%LOCALAPPDATA%\Midiora` (installed: in the app's own folder, `%LOCALAPPDATA%\Packages\…\LocalState`), encrypted with DPAPI for the Windows user: the device
 credential, activity waiting to be sent (kept while offline), the firm's list of programs, whether documents may be read, and a pause, which
 so also holds after a restart. "See my data" shows today's blocks exactly as sent, and lets the user remove
 blocks before they are sent. Unpairing, or the firm revoking the device, removes everything, and so does pairing.
@@ -532,6 +532,23 @@ blocks before they are sent. Unpairing, or the firm revoking the device, removes
 Settings come only from `appsettings.json` next to the program, not from the command line or environment variables.
 Waiting activity is removed only when Midiora itself refuses it with a reason; after any other answer it waits.
 Windows' event log gets the app's own warnings, never a title, path or text of an error: keep it that way.
+
+### Installer
+
+`scripts/installer.ps1` makes one `.msix` file in `artifacts/installer`, with .NET inside, so a computer needs nothing else
+(Windows 10 version 2004 or later, 64-bit). It installs for one user, needs no administrator once it is signed, and starts with Windows
+from the first time it is opened; that is switched off in Windows' own settings. Uninstalling removes the local data too.
+
+| For | Command | Updates |
+| --- | --- | --- |
+| Microsoft Store, which signs it | `-ServerAddress … -Name … -Publisher … -PublisherName …`, from Partner Center | by the Store |
+| Own website, with a certificate (Certum) | `-ServerAddress … -Thumbprint … -UpdateAddress https://…` | Windows looks in that folder of the site |
+| Trying it out (Windows 11, as administrator) | `-ServerAddress http://localhost:8090 -Unsigned` | none |
+
+- The server address is filled in for the pairing window. Outside the test version only `https://` is accepted.
+- Raise `<Version>` in `Midiora.Desktop.csproj` for every version that goes out.
+- Changing `-Name` or the certificate's name makes it another app for Windows: people then install and pair again.
+- GitHub makes an unsigned one at every push, to show that it still works. No certificate is kept there.
 
 ## Browser extension (Chrome, Edge, Firefox)
 

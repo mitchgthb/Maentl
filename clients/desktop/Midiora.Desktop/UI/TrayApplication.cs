@@ -53,8 +53,18 @@ namespace Midiora.Desktop.UI
             _open.Click += (_, _) => OpenWebApp();
             _pair.Click += (_, _) => ShowPairing();
             _unpair.Click += (_, _) => Unpair();
-            _autostart.Checked = SafeAutostart();
-            _autostart.CheckedChanged += (_, _) => Autostart.Enabled = _autostart.Checked;
+            if (InstalledPackage.FamilyName is not null)
+            {
+                // Then Windows starts it (the installer's manifest), and the switch is in Windows' own settings.
+                _autostart.Text = "Start with Windows…";
+                _autostart.CheckOnClick = false;
+                _autostart.Click += (_, _) => Process.Start(new ProcessStartInfo("ms-settings:startupapps") { UseShellExecute = true });
+            }
+            else
+            {
+                _autostart.Checked = SafeAutostart();
+                _autostart.CheckedChanged += (_, _) => Autostart.Enabled = _autostart.Checked;
+            }
 
             var menu = new ContextMenuStrip();
             menu.Items.AddRange([
@@ -192,7 +202,7 @@ namespace Midiora.Desktop.UI
                 using var fill = new SolidBrush(color);
                 g.FillEllipse(fill, 1, 1, 30, 30);
                 using var font = new Font("Segoe UI", 15, FontStyle.Bold, GraphicsUnit.Pixel);
-                TextRenderer.DrawText(g, "T", font, new Rectangle(0, 0, 32, 32), Color.White,
+                TextRenderer.DrawText(g, "M", font, new Rectangle(0, 0, 32, 32), Color.White,
                     TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
             }
             var handle = bitmap.GetHicon();

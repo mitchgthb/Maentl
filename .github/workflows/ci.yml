@@ -210,14 +210,15 @@ jobs:
       - name: Test core
         run: dotnet test --project clients/desktop/Midiora.Desktop.Tests -c Release
 
-      # Unsigned build for testers; the signed MSIX with auto-update comes in Phase 2.
-      - name: Publish
-        run: dotnet publish clients/desktop/Midiora.Desktop/Midiora.Desktop.csproj -c Release -o publish/desktop -p:ContinuousIntegrationBuild=true
+      # Shows that the installer can still be made. Signed ones are made by hand (README, Installer): no certificate on GitHub.
+      - name: Installer (unsigned)
+        shell: powershell
+        run: .\scripts\installer.ps1 -ServerAddress https://demo.midiora.nl -Unsigned
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: midiora-desktop-unsigned
-          path: publish/desktop
+          path: artifacts/installer/*.msix
           retention-days: 14
 
   # The web app's API client is generated from the server's OpenAPI document. Regenerate both

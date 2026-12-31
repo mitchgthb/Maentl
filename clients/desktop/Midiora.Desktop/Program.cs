@@ -33,7 +33,11 @@ namespace Midiora.Desktop
 
             var builder = CreateBuilder();
 
-            var dataFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Midiora");
+            var appData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            // Installed: the folder that Windows made for the app, and removes with it. Uninstalling leaves nothing behind.
+            var dataFolder = InstalledPackage.FamilyName is { } package
+                ? Path.Combine(appData, "Packages", package, "LocalState")
+                : Path.Combine(appData, "Midiora");
             var recentFolder = Environment.GetFolderPath(Environment.SpecialFolder.Recent);
 
             builder.Services.Configure<CaptureOptions>(builder.Configuration.GetSection(CaptureOptions.Section));

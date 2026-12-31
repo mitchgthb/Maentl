@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What Windows installs. scripts/installer.ps1 fills in the words between braces. -->
+<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+         xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+         xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
+         xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+         IgnorableNamespaces="uap desktop rescap">
+  <Identity Name="{Name}" Publisher="{Publisher}" Version="{Version}" ProcessorArchitecture="x64" />
+  <Properties>
+    <DisplayName>Midiora</DisplayName>
+    <PublisherDisplayName>{PublisherName}</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+  </Properties>
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+  <Resources>
+    <Resource Language="en-us" />
+  </Resources>
+  <Applications>
+    <Application Id="Midiora" Executable="Midiora.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements DisplayName="Midiora" Description="Suggests your hours from the work on your computer" BackgroundColor="transparent"
+                          Square150x150Logo="Assets\Square150x150Logo.png" Square44x44Logo="Assets\Square44x44Logo.png" />
+      <Extensions>
+        <!-- From the first time someone opens it. They switch it off under Settings, Apps, Startup. -->
+        <desktop:Extension Category="windows.startupTask" Executable="Midiora.exe" EntryPoint="Windows.FullTrustApplication">
+          <desktop:StartupTask TaskId="Midiora" Enabled="true" DisplayName="Midiora" />
+        </desktop:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+  <Capabilities>
+    <!-- An ordinary Windows program with the rights of the user, no more: it must see which window is in front. Never as administrator. -->
+    <rescap:Capability Name="runFullTrust" />
+  </Capabilities>
+</Package>

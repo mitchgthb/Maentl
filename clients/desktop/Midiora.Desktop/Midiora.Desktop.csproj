@@ -12,6 +12,9 @@
     <!-- Here and not as "publish -r": that also asks it of the shared projects, whose lock files do not have it. -->
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>false</SelfContained>
+    <!-- The installer (scripts/installer.ps1) brings .NET along: a firm's computers do not have it. -->
+    <SelfContained Condition="'$(ForInstaller)' == 'true'">true</SelfContained>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <!-- CI builds the whole solution on Linux; the Windows reference packs make that possible. -->
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
@@ -20,7 +23,8 @@
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <Product>Midiora</Product>
     <Description>Midiora desktop capture</Description>
-    <Version>0.1.0</Version>
+    <!-- Also of the installer. Higher for every version that goes out, or computers do not update. The Store wants 1 or more in front. -->
+    <Version>1.0.0</Version>
   </PropertyGroup>
 
   <ItemGroup>
