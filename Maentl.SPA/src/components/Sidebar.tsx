@@ -92,11 +92,11 @@ const Sidebar: React.FC = () => {
   ]
 
   return (
-    <aside className={cn("sticky top-0 flex h-screen shrink-0 flex-col overflow-y-auto bg-brand", folded ? "w-18 p-3" : "w-72 p-4")}>
+    <aside className={cn("sticky top-0 flex h-screen shrink-0 flex-col overflow-y-auto bg-brand", folded ? "w-18 p-3" : "w-fit min-w-52 max-w-72 p-3")}>
       {folded ? (
-        <img src="/midiora-man-white.svg" alt="Midiora" className="mb-11 mt-5 h-14 w-auto self-center" />
+        <img src="/midiora-man-white.svg" alt="Midiora" className="mb-6 mt-5 h-14 w-auto self-center" />
       ) : (
-        <img src="/midiora-logo-white.svg" alt="Midiora" width="1614" height="582" className="mb-11 ml-1 mt-5 h-14 w-auto self-start" />
+        <img src="/midiora-logo-white.svg" alt="Midiora" width="1614" height="582" className="mb-6 ml-1 mt-5 h-14 w-auto self-start" />
       )}
       <nav aria-label={tr("Main")} className="flex flex-1 flex-col gap-1">
         <Links
