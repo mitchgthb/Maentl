@@ -1,7 +1,7 @@
 # Build context: the solution root (docker build -f Maentl/Dockerfile .)
 
 # Runtime image: Linux, .NET 10, runs as the image's built-in non-root user.
-FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS base
+FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS base
 # The one folder the API writes to (Audit:AnchorFile); the rest of the container is read-only.
 RUN mkdir /data && chown "$APP_UID" /data
 USER $APP_UID
