@@ -9,13 +9,13 @@
   --color-primary: #2B3A68;
   --color-ring: #6275AB;
   --color-primary-foreground: #FFFFFF;
-  --color-secondary: #E6E9F1;
+  --color-secondary: #D3DAEA;
   --color-secondary-foreground: #1F2937;
   --color-destructive: #DC2626;
   --color-destructive-foreground: #FFFFFF;
-  --color-muted: #F1F3F8;
-  --color-muted-foreground: #5B6478;
-  --color-accent: #E9EDF6;
+  --color-muted: #EDF0F6;
+  --color-muted-foreground: #465069;
+  --color-accent: #DDE4F1;
   --color-accent-foreground: #1F2937;
   --color-popover: #FFFFFF;
   --color-popover-foreground: #1F2937;
@@ -23,9 +23,12 @@
   --color-card-foreground: #1F2937;
   --color-background: #FFFFFF;
   --color-foreground: #1C2438;
-  --color-input: #CDD3E0;
-  /* The page behind the white cards. */
-  --color-page: #F4F6FA;
+  --color-input: #A9B3C8;
+  /* The page behind the white cards: dark enough to see where a card ends, also on a bright screen. */
+  --color-page: #E5E9F2;
+  /* The lines around and in the cards, and the shadow under them. */
+  --color-gray-200: #CDD4E2;
+  --shadow-sm: 0 1px 2px rgb(24 33 66 / 0.12), 0 4px 12px rgb(24 33 66 / 0.10);
   /* Tailwind's blue, greyed to go with the navy. */
   --color-blue-50: #F2F5FB;
   --color-blue-100: #E2E8F5;
@@ -35,6 +38,13 @@
   --color-blue-800: #293860;
   /* Digits in a secret must stand out from its letters. */
   --color-digit: #1D4ED8;
+
+  /* Text to read all day: a step larger than usual. Segoe UI has no weight between normal and 600, so "medium" was shown thin. */
+  --font-sans: "Segoe UI", system-ui, -apple-system, Roboto, "Noto Sans", sans-serif;
+  --text-xs: 0.8125rem;
+  --text-sm: 0.9375rem;
+  --text-base: 1.0625rem;
+  --font-weight-medium: 600;
 
   /* Titles, in the style of the name in the logo. Fonts the computer already has: nothing is downloaded. */
   --font-serif: "Palatino Linotype", Palatino, "Book Antiqua", "Iowan Old Style", Georgia, "Noto Serif", serif;

@@ -63,6 +63,8 @@ export const nl: Record<string, string> = {
   "Clients": "Klanten",
   "Dossiers": "Dossiers",
   "Approvals": "Goedkeuren",
+  "Unfold the menu": "Menu uitklappen",
+  "Fold the menu": "Menu inklappen",
   "Main": "Hoofdmenu",
   "step to do": "stap te doen",
   "steps to do": "stappen te doen",

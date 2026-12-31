@@ -1,10 +1,12 @@
 import type React from "react"
+import { useState } from "react"
 import { NavLink } from "react-router"
-import { Briefcase, ChartColumn, CheckCheck, Clock, Inbox, ListChecks, Settings, Users } from "lucide-react"
+import { Briefcase, ChartColumn, CheckCheck, Clock, Inbox, ListChecks, PanelLeftClose, PanelLeftOpen, Settings, Users } from "lucide-react"
 import { useGetTimeTodo } from "@/api/generated/endpoints/time-entries/time-entries"
 import { useAuth } from "@/context/AuthContext"
 import { firmSettings, reports, tabsFor } from "@/lib/pages"
 import { can } from "@/lib/roles"
+import { cn } from "@/lib/utils"
 import { stepsLeft } from "@/lib/setup"
 import { useFirmSteps } from "@/lib/useSetup"
 import { tr } from "@/lib/i18n"
@@ -18,21 +20,36 @@ interface NavItem {
 /** How many things wait on a page, by its path. */
 type Counts = Record<string, { count: number; what: string }>
 
-const Links: React.FC<{ items: NavItem[]; counts?: Counts }> = ({ items, counts = {} }) =>
+const foldedKey = "midiora.menu-folded"
+
+/** What someone chose in this browser. Without a choice: folded on a small screen. */
+const startsFolded = (): boolean => {
+  try {
+    const stored = window.localStorage.getItem(foldedKey)
+    if (stored === "yes" || stored === "no") return stored === "yes"
+  } catch {
+    // Storage is switched off.
+  }
+  return window.innerWidth < 1024
+}
+
+const item = "relative flex items-center gap-3 rounded-md py-2.5 text-base transition-colors focus-visible:outline-2 focus-visible:outline-white"
+
+/** Folded: only the icons are seen. The names stay there for a screen reader, and as a hint under the mouse. */
+const Links: React.FC<{ items: NavItem[]; folded: boolean; counts?: Counts }> = ({ items, folded, counts = {} }) =>
   items.map(({ path, label, icon: Icon }) => (
     <NavLink
       key={path}
       to={path}
+      title={folded ? label : undefined}
       className={({ isActive }) =>
-        `flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-white ${
-          isActive ? "bg-white/15 font-medium text-white" : "text-blue-100 hover:bg-white/10 hover:text-white"
-        }`
+        cn(item, folded ? "justify-center" : "px-3", isActive ? "bg-white/20 font-medium text-white" : "text-blue-100 hover:bg-white/10 hover:text-white")
       }
     >
-      <Icon className="h-4 w-4 shrink-0" />
-      {label}
+      <Icon className="h-5 w-5 shrink-0" />
+      <span className={folded ? "sr-only" : undefined}>{label}</span>
       {counts[path]?.count > 0 && (
-        <span className="ml-auto rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800">
+        <span className={cn("rounded-full bg-amber-100 text-xs font-medium text-amber-800", folded ? "absolute right-0 top-0 px-1.5" : "ml-auto px-2 py-0.5")}>
           {counts[path].count} <span className="sr-only">{counts[path].what}</span>
         </span>
       )}
@@ -45,6 +62,16 @@ const Sidebar: React.FC = () => {
   const works = can(user, "OwnWork")
   const has = (section: typeof reports) => tabsFor(section, (permission) => can(user, permission)).length > 0
   const todo = useGetTimeTodo({ query: { enabled: works, refetchInterval: 5 * 60_000 } }).data?.data
+
+  const [folded, setFolded] = useState(startsFolded)
+  const fold = () => {
+    setFolded(!folded)
+    try {
+      window.localStorage.setItem(foldedKey, folded ? "no" : "yes")
+    } catch {
+      // Then only until the page is loaded again.
+    }
+  }
 
   const { steps } = useFirmSteps()
   const left = steps ? stepsLeft(steps) : 0
@@ -65,11 +92,16 @@ const Sidebar: React.FC = () => {
   ]
 
   return (
-    <aside className="sticky top-0 flex h-screen w-64 shrink-0 flex-col overflow-y-auto bg-brand p-4">
-      <img src="/midiora-logo-white.svg" alt="Midiora" width="1700" height="835" className="mb-8 ml-1 mt-2 h-20 w-auto self-start" />
+    <aside className={cn("sticky top-0 flex h-screen shrink-0 flex-col overflow-y-auto bg-brand", folded ? "w-18 p-3" : "w-72 p-4")}>
+      {folded ? (
+        <img src="/midiora-man-white.svg" alt="Midiora" className="mb-8 mt-2 h-20 w-auto self-center" />
+      ) : (
+        <img src="/midiora-logo-white.svg" alt="Midiora" width="1700" height="835" className="mb-8 ml-1 mt-2 h-20 w-auto self-start" />
+      )}
       <nav aria-label={tr("Main")} className="flex flex-1 flex-col gap-1">
         <Links
           items={daily}
+          folded={folded}
           counts={{
             "/setup": { count: left, what: left === 1 ? tr("step to do") : tr("steps to do") },
             "/time": { count: todo?.returned ?? 0, what: tr("returned") },
@@ -78,10 +110,20 @@ const Sidebar: React.FC = () => {
         />
         {has(firmSettings) && (
           <div className="mt-auto border-t border-white/15 pt-3">
-            <Links items={[{ path: firmSettings.path, label: firmSettings.title, icon: Settings }]} />
+            <Links items={[{ path: firmSettings.path, label: firmSettings.title, icon: Settings }]} folded={folded} />
           </div>
         )}
       </nav>
+      <button
+        type="button"
+        aria-expanded={!folded}
+        title={folded ? tr("Unfold the menu") : undefined}
+        onClick={fold}
+        className={cn(item, "mt-2 text-blue-100 hover:bg-white/10 hover:text-white", folded ? "justify-center" : "px-3")}
+      >
+        {folded ? <PanelLeftOpen className="h-5 w-5 shrink-0" /> : <PanelLeftClose className="h-5 w-5 shrink-0" />}
+        <span className={folded ? "sr-only" : undefined}>{folded ? tr("Unfold the menu") : tr("Fold the menu")}</span>
+      </button>
     </aside>
   )
 }
