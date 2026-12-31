@@ -1,9 +1,9 @@
 import type React from "react"
 import { useEffect, useState } from "react"
 import { useNavigate } from "react-router"
-import { KeyRound, Loader2 } from "lucide-react"
+import { Loader2 } from "lucide-react"
+import WelcomePage from "@/components/WelcomePage"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { ErrorText } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { useAuth } from "@/context/AuthContext"
@@ -50,48 +50,40 @@ const InvitationView: React.FC = () => {
       : null
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gray-50 p-4">
-      <Card className="w-full max-w-md">
-        <CardHeader className="text-center">
-          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-blue-100">
-            <KeyRound className="h-6 w-6 text-blue-600" />
-          </div>
-          <CardTitle className="text-2xl font-bold">Welcome to Midiora</CardTitle>
-          <CardDescription>Choose a password of at least 12 characters that is hard to guess: a few words that have nothing to do with each other work well. Next you connect an authenticator app.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          {problem ? (
-            <ErrorText>{problem}</ErrorText>
-          ) : (
-            <form onSubmit={submit} className="space-y-4">
-              <label className="block space-y-1 text-sm font-medium">
-                <span>Password</span>
-                <Input
-                  type="password"
-                  autoComplete="new-password"
-                  autoFocus
-                  required
-                  {...constrain({ value: password, onChange: (e) => setPassword(e.target.value) }, rules.password())}
-                />
-              </label>
-              <label className="block space-y-1 text-sm font-medium">
-                <span>Same password again</span>
-                <Input
-                  type="password"
-                  autoComplete="new-password"
-                  required
-                  {...constrain({ value: again, onChange: (e) => setAgain(e.target.value) }, rules.password())}
-                />
-              </label>
-              <ErrorText>{error}</ErrorText>
-              <Button type="submit" className="w-full" disabled={busy}>
-                {busy && <Loader2 className="animate-spin" />} Continue
-              </Button>
-            </form>
-          )}
-        </CardContent>
-      </Card>
-    </div>
+    <WelcomePage
+      title="Welcome to Midiora"
+      description="Choose a password of at least 12 characters that is hard to guess: a few words that have nothing to do with each other work well. Next you connect an authenticator app."
+    >
+      {problem ? (
+        <ErrorText>{problem}</ErrorText>
+      ) : (
+        <form onSubmit={submit} className="space-y-4">
+          <label className="block space-y-1 text-sm font-medium">
+            <span>Password</span>
+            <Input
+              type="password"
+              autoComplete="new-password"
+              autoFocus
+              required
+              {...constrain({ value: password, onChange: (e) => setPassword(e.target.value) }, rules.password())}
+            />
+          </label>
+          <label className="block space-y-1 text-sm font-medium">
+            <span>Same password again</span>
+            <Input
+              type="password"
+              autoComplete="new-password"
+              required
+              {...constrain({ value: again, onChange: (e) => setAgain(e.target.value) }, rules.password())}
+            />
+          </label>
+          <ErrorText>{error}</ErrorText>
+          <Button type="submit" className="w-full" disabled={busy}>
+            {busy && <Loader2 className="animate-spin" />} Continue
+          </Button>
+        </form>
+      )}
+    </WelcomePage>
   )
 }
 

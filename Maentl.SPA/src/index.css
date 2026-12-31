@@ -5,20 +5,51 @@
 
 /* Theme colours (moved from tailwind.config.mjs). */
 @theme {
-  --color-primary: #1D4ED8;
+  /* The navy of the logo (#1B2A63) with some grey in it. Used for what you click and where you are. */
+  --color-primary: #2B3A68;
+  --color-ring: #6275AB;
   --color-primary-foreground: #FFFFFF;
-  --color-secondary: #E5E7EB;
+  --color-secondary: #E6E9F1;
   --color-secondary-foreground: #1F2937;
   --color-destructive: #DC2626;
   --color-destructive-foreground: #FFFFFF;
-  --color-muted: #F3F4F6;
-  --color-muted-foreground: #6B7280;
-  --color-accent: #9CA3AF;
+  --color-muted: #F1F3F8;
+  --color-muted-foreground: #5B6478;
+  --color-accent: #E9EDF6;
   --color-accent-foreground: #1F2937;
   --color-popover: #FFFFFF;
   --color-popover-foreground: #1F2937;
   --color-card: #FFFFFF;
   --color-card-foreground: #1F2937;
+  --color-background: #FFFFFF;
+  --color-foreground: #1C2438;
+  --color-input: #CDD3E0;
+  /* The page behind the white cards. */
+  --color-page: #F4F6FA;
+  /* Tailwind's blue, greyed to go with the navy. */
+  --color-blue-50: #F2F5FB;
+  --color-blue-100: #E2E8F5;
+  --color-blue-500: #5468A0;
+  --color-blue-600: #415488;
+  --color-blue-700: #33446F;
+  --color-blue-800: #293860;
+  /* Digits in a secret must stand out from its letters. */
+  --color-digit: #1D4ED8;
+
+  /* Titles, in the style of the name in the logo. Fonts the computer already has: nothing is downloaded. */
+  --font-serif: "Palatino Linotype", Palatino, "Book Antiqua", "Iowan Old Style", Georgia, "Noto Serif", serif;
+}
+
+/* The menu and the sign-in page. */
+@utility bg-brand {
+  background-color: #222E55;
+  background-image: linear-gradient(165deg, #3A4872 0%, #26335C 45%, #182142 100%);
+}
+
+/* The main button. */
+@utility bg-brand-button {
+  background-color: #2B3A68;
+  background-image: linear-gradient(180deg, #3D4E80 0%, #2B3A68 100%);
 }
 
 @utility container {
@@ -32,7 +63,15 @@
     @apply border-gray-200 dark:border-gray-800;
   }
   body {
-    @apply bg-white dark:bg-gray-900 text-gray-900 dark:text-white;
+    @apply bg-page dark:bg-gray-900 text-foreground dark:text-white;
+  }
+  h1,
+  h2 {
+    @apply font-serif;
+  }
+  input[type="checkbox"],
+  input[type="radio"] {
+    accent-color: var(--color-primary);
   }
 }
 

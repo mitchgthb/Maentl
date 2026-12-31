@@ -12,6 +12,7 @@ import {
 } from "@/api/generated/endpoints/suggestions/suggestions"
 import { MicrosoftRead, ChargeBasis, SuggestionStatus, type SuggestionResponse } from "@/api/generated/model"
 import FirstDay from "@/components/FirstDay"
+import WorkIcon from "@/components/WorkIcon"
 import WrongSuggestion from "@/components/WrongSuggestion"
 import { Button } from "@/components/ui/button"
 import { ShowMore } from "@/components/ui/show-more"
@@ -39,11 +40,12 @@ const shiftDay = (day: string, days: number) => {
 /** Confident enough to confirm in bulk. */
 const HIGH = 0.8
 
+/** Green: nothing to do. Amber: needs you. Red is kept for what was returned or went wrong. */
 const ConfidenceBadge: React.FC<{ s: SuggestionResponse }> = ({ s }) => {
-  if (!s.clientId) return <Badge>no client found</Badge>
+  if (!s.clientId) return <Badge tone="amber">no client found</Badge>
   if (s.confidence >= HIGH) return <Badge tone="green">sure</Badge>
-  if (s.confidence >= 0.5) return <Badge tone="amber">likely</Badge>
-  return <Badge tone="red">check this</Badge>
+  if (s.confidence >= 0.5) return <Badge tone="blue">likely</Badge>
+  return <Badge tone="amber">check this</Badge>
 }
 
 /** "d:<dossier>" for client work, "i:<category>" for internal time, "" for not chosen yet. */
@@ -105,13 +107,14 @@ const SuggestionCard: React.FC<{ s: SuggestionResponse; onChanged: () => Promise
     <Card className="mb-3">
       <CardContent className="grid gap-3 pt-4">
         <div className="flex flex-wrap items-center gap-3">
-          <span className="font-mono text-sm">
+          <WorkIcon activities={s.activities} />
+          <span className="font-semibold">{s.clientName ?? "Not attributed"}</span>
+          <span className="text-sm text-muted-foreground tabular-nums">
             {timeFormat.format(new Date(s.startedAt))}–{timeFormat.format(new Date(s.endedAt))}
           </span>
           <span className="font-semibold">{formatMinutes(s.minutes)}</span>
-          <span>{s.clientName ?? "Not attributed"}</span>
           <ConfidenceBadge s={s} />
-          {s.editedByUser && <Badge tone="blue">split</Badge>}
+          {s.editedByUser && <Badge>split</Badge>}
           {s.suggestedCharge !== null && <span className="text-sm text-muted-foreground">{s.chargeBasis === ChargeBasis.Included ? "included" : formatMoney(s.suggestedCharge)}</span>}
         </div>
         <p className="text-sm text-muted-foreground">{s.reason}</p>
@@ -140,7 +143,7 @@ const SuggestionCard: React.FC<{ s: SuggestionResponse; onChanged: () => Promise
             Save as draft
           </Button>
           {s.minutes > 1 && (
-            <Button size="sm" variant="outline" disabled={busy} onClick={() => {
+            <Button size="sm" variant="ghost" disabled={busy} onClick={() => {
                 setSplitMinutes(String(Math.floor(s.minutes / 2)))
                 setSplitting((v) => !v)
               }}>
@@ -309,7 +312,7 @@ const InboxView: React.FC = () => {
         <SuggestionCard key={s.id} s={s} onChanged={refresh} />
       ))}
       {!list.isPending && !build.isPending && open.length === 0 && (
-        <p className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground">
+        <p className="rounded-lg border border-dashed border-input bg-card p-6 text-center text-sm text-muted-foreground">
           Nothing to review for this day. Suggestions come from the desktop app, the browser extension (see{" "}
           <Link to="/account/devices" className="underline">
             My devices
@@ -328,7 +331,7 @@ const InboxView: React.FC = () => {
           <ul className="grid gap-1 text-sm">
             {done.visible.map((s) => (
               <li key={s.id} className="flex gap-3 text-muted-foreground">
-                <span className="font-mono">
+                <span className="tabular-nums">
                   {timeFormat.format(new Date(s.startedAt))}–{timeFormat.format(new Date(s.endedAt))}
                 </span>
                 <span className="w-16">{formatMinutes(s.minutes)}</span>

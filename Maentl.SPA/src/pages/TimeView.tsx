@@ -240,7 +240,7 @@ const TimeView: React.FC = () => {
         </p>
       )}
       {openDays.length > 0 && (
-        <p className="mb-4 rounded-md border px-3 py-2 text-sm">
+        <p className="mb-4 rounded-md border bg-card px-3 py-2 text-sm">
           No confirmed time yet on {openDays.map(dayName).join(", ")}. Were you off? Then you can leave it.
         </p>
       )}

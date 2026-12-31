@@ -57,7 +57,7 @@ const ProtectedLayout: React.FC = () => {
   if (!isFullySignedIn) return <Navigate to="/mfa-setup" replace />
 
   return (
-    <div className="flex min-h-screen bg-background">
+    <div className="flex min-h-screen bg-page">
       <Sidebar />
       <div className="flex min-h-screen min-w-0 flex-1 flex-col">
         <Header />

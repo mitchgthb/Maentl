@@ -1,11 +1,11 @@
 import type React from "react"
 import { useState } from "react"
 import { Navigate, useNavigate, useSearchParams } from "react-router"
+import WelcomePage from "@/components/WelcomePage"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Alert, AlertDescription } from "@/components/ui/alert"
-import { KeyRound, Loader2, Shield } from "lucide-react"
+import { KeyRound, Loader2 } from "lucide-react"
 import { useAuth } from "../context/AuthContext"
 import { constrain, rules } from "@/lib/inputRules"
 import { passkeysSupported } from "@/lib/passkeys"
@@ -79,83 +79,77 @@ const LoginView: React.FC = () => {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50 p-4">
-      <Card className="w-full max-w-md">
-        <CardHeader className="text-center">
-          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-blue-100">
-            <Shield className="h-6 w-6 text-blue-600" />
-          </div>
-          <CardTitle className="text-2xl font-bold">Sign in to Midiora</CardTitle>
-          <CardDescription>
-            {step === "password" && "Use your work email and password."}
-            {step === "code" && "Enter the 6-digit code from your authenticator app. Each code works once."}
-            {step === "recovery" && "Enter one of your recovery codes."}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={submit} className="space-y-4">
-            {error && (
-              <Alert variant="destructive">
-                <AlertDescription>{error}</AlertDescription>
-              </Alert>
-            )}
+    <WelcomePage
+      title="Sign in to Midiora"
+      description={
+        step === "password"
+          ? "Use your work email and password."
+          : step === "code"
+            ? "Enter the 6-digit code from your authenticator app. Each code works once."
+            : "Enter one of your recovery codes."
+      }
+    >
+      <form onSubmit={submit} className="space-y-4">
+        {error && (
+          <Alert variant="destructive">
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        )}
 
-            {step === "password" ? (
-              <>
-                <label className="block space-y-1 text-sm font-medium">
-                  <span>Email</span>
-                  <Input
-                    type="email"
-                    autoComplete="username"
-                    required
-                    {...constrain({ value: email, onChange: (e) => setEmail(e.target.value) }, rules.email())}
-                  />
-                </label>
-                <label className="block space-y-1 text-sm font-medium">
-                  <span>Password</span>
-                  <Input
-                    type="password"
-                    autoComplete="current-password"
-                    required
-                    {...constrain({ value: password, onChange: (e) => setPassword(e.target.value) }, rules.password())}
-                  />
-                </label>
-              </>
-            ) : (
-              <label className="block space-y-1 text-sm font-medium">
-                <span>{step === "code" ? "Authentication code" : "Recovery code"}</span>
-                <Input
-                  autoComplete="one-time-code"
-                  required
-                  autoFocus
-                  {...constrain(
-                    { value: code, onChange: (e) => setCode(e.target.value) },
-                    step === "code" ? rules.digits(6) : rules.code(16),
-                  )}
-                />
-              </label>
-            )}
+        {step === "password" ? (
+          <>
+            <label className="block space-y-1 text-sm font-medium">
+              <span>Email</span>
+              <Input
+                type="email"
+                autoComplete="username"
+                required
+                {...constrain({ value: email, onChange: (e) => setEmail(e.target.value) }, rules.email())}
+              />
+            </label>
+            <label className="block space-y-1 text-sm font-medium">
+              <span>Password</span>
+              <Input
+                type="password"
+                autoComplete="current-password"
+                required
+                {...constrain({ value: password, onChange: (e) => setPassword(e.target.value) }, rules.password())}
+              />
+            </label>
+          </>
+        ) : (
+          <label className="block space-y-1 text-sm font-medium">
+            <span>{step === "code" ? "Authentication code" : "Recovery code"}</span>
+            <Input
+              autoComplete="one-time-code"
+              required
+              autoFocus
+              {...constrain(
+                { value: code, onChange: (e) => setCode(e.target.value) },
+                step === "code" ? rules.digits(6) : rules.code(16),
+              )}
+            />
+          </label>
+        )}
 
-            <Button type="submit" disabled={busy} className="w-full" size="lg">
-              {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              {step === "password" ? "Continue" : "Verify"}
-            </Button>
+        <Button type="submit" disabled={busy} className="w-full" size="lg">
+          {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+          {step === "password" ? "Continue" : "Verify"}
+        </Button>
 
-            {step === "password" && passkeysSupported() && (
-              <Button type="button" variant="outline" size="lg" className="w-full" disabled={busy} onClick={withPasskey}>
-                <KeyRound /> Sign in with a passkey
-              </Button>
-            )}
+        {step === "password" && passkeysSupported() && (
+          <Button type="button" variant="outline" size="lg" className="w-full" disabled={busy} onClick={withPasskey}>
+            <KeyRound /> Sign in with a passkey
+          </Button>
+        )}
 
-            {step === "code" && (
-              <button type="button" className="w-full text-sm text-muted-foreground underline" onClick={() => setStep("recovery")}>
-                Lost your phone? Use a recovery code
-              </button>
-            )}
-          </form>
-        </CardContent>
-      </Card>
-    </div>
+        {step === "code" && (
+          <button type="button" className="w-full text-sm text-muted-foreground underline" onClick={() => setStep("recovery")}>
+            Lost your phone? Use a recovery code
+          </button>
+        )}
+      </form>
+    </WelcomePage>
   )
 }
 

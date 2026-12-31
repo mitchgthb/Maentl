@@ -23,8 +23,8 @@ const Links: React.FC<{ items: NavItem[]; counts?: Counts }> = ({ items, counts 
       key={path}
       to={path}
       className={({ isActive }) =>
-        `flex items-center gap-2 rounded px-4 py-2 transition-colors ${
-          isActive ? "bg-blue-500 text-white" : "text-gray-700 hover:bg-gray-100"
+        `flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-white ${
+          isActive ? "bg-white/15 font-medium text-white" : "text-blue-100 hover:bg-white/10 hover:text-white"
         }`
       }
     >
@@ -64,8 +64,8 @@ const Sidebar: React.FC = () => {
   ]
 
   return (
-    <aside className="sticky top-0 flex h-screen w-64 shrink-0 flex-col overflow-y-auto border-r border-gray-200 bg-white p-4 shadow-sm">
-      <div className="mb-8 text-2xl font-bold">Midiora</div>
+    <aside className="sticky top-0 flex h-screen w-64 shrink-0 flex-col overflow-y-auto bg-brand p-4">
+      <img src="/midiora-logo-white.svg" alt="Midiora" width="1700" height="835" className="mb-8 ml-1 mt-2 h-20 w-auto self-start" />
       <nav aria-label="Main" className="flex flex-1 flex-col gap-1">
         <Links
           items={daily}
@@ -76,7 +76,7 @@ const Sidebar: React.FC = () => {
           }}
         />
         {has(firmSettings) && (
-          <div className="mt-auto border-t pt-3">
+          <div className="mt-auto border-t border-white/15 pt-3">
             <Links items={[{ path: firmSettings.path, label: firmSettings.title, icon: Settings }]} />
           </div>
         )}

@@ -41,7 +41,7 @@ const SetupView: React.FC = () => {
               <CardContent className="flex flex-wrap items-start gap-4 p-4">
                 <StepMark done={step.done} />
                 <div className="min-w-0 flex-1 basis-64">
-                  <h2 className="flex flex-wrap items-center gap-2 font-semibold">
+                  <h2 className="flex flex-wrap items-center gap-2 font-sans font-semibold">
                     {step.title}
                     {step.optional && <Badge>optional</Badge>}
                   </h2>

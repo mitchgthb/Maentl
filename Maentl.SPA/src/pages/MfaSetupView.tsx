@@ -2,11 +2,11 @@ import type React from "react"
 import { useState } from "react"
 import { Navigate, useNavigate } from "react-router"
 import { useQuery } from "@tanstack/react-query"
+import WelcomePage from "@/components/WelcomePage"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Alert, AlertDescription } from "@/components/ui/alert"
-import { Loader2, ShieldCheck } from "lucide-react"
+import { Loader2 } from "lucide-react"
 import { QRCodeSVG } from "qrcode.react"
 import { CodeText } from "@/components/ui/code-text"
 import { CopyButton } from "@/components/ui/copy-button"
@@ -57,7 +57,7 @@ const MfaSetupView: React.FC = () => {
   // Shown once: the server stores only hashes of these codes.
   if (recoveryCodes) {
     return (
-      <Page title="Save your recovery codes" description="Each code works once if you lose your phone. They are shown only now.">
+      <WelcomePage title="Save your recovery codes" description="Each code works once if you lose your phone. They are shown only now.">
         <ul className="grid grid-cols-2 gap-2 rounded-md border bg-gray-50 p-4 font-mono text-sm">
           {recoveryCodes.map((c) => (
             <li key={c}>
@@ -70,12 +70,12 @@ const MfaSetupView: React.FC = () => {
         <Button className="w-full" onClick={done}>
           I have saved them
         </Button>
-      </Page>
+      </WelcomePage>
     )
   }
 
   return (
-    <Page title="Set up two-step sign-in" description="Midiora requires an authenticator app (Microsoft Authenticator, Google Authenticator or similar).">
+    <WelcomePage title="Set up two-step sign-in" description="Midiora requires an authenticator app (Microsoft Authenticator, Google Authenticator or similar).">
       {setup.isPending && <Loader2 className="mx-auto h-6 w-6 animate-spin" />}
       {setup.error && (
         <Alert variant="destructive">
@@ -109,7 +109,7 @@ const MfaSetupView: React.FC = () => {
               </span>
               <span className="mt-1 block text-xs text-muted-foreground">
                 The key has only letters A–Z and the digits 2–7 (shown in{" "}
-                <span className="font-semibold text-blue-700 underline decoration-dotted">blue</span>). It never
+                <span className="font-semibold text-digit underline decoration-dotted">blue</span>). It never
                 contains a zero or a one, so every round character is the letter O. Settings: time-based (TOTP),
                 SHA-1, 6 digits, 30 seconds.
               </span>
@@ -133,23 +133,8 @@ const MfaSetupView: React.FC = () => {
           </Button>
         </form>
       )}
-    </Page>
+    </WelcomePage>
   )
 }
-
-const Page: React.FC<{ title: string; description: string; children: React.ReactNode }> = ({ title, description, children }) => (
-  <div className="min-h-screen flex items-center justify-center bg-gray-50 p-4">
-    <Card className="w-full max-w-md">
-      <CardHeader className="text-center">
-        <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-green-100">
-          <ShieldCheck className="h-6 w-6 text-green-700" />
-        </div>
-        <CardTitle className="text-2xl font-bold">{title}</CardTitle>
-        <CardDescription>{description}</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">{children}</CardContent>
-    </Card>
-  </div>
-)
 
 export default MfaSetupView

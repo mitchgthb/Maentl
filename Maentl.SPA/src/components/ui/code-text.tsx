@@ -18,7 +18,7 @@ export const CodeText: React.FC<{ value: string; group?: number; className?: str
   >
     {value.split("").map((ch, i) => (
       <span key={i} className={cn(i > 0 && i % group === 0 && "ml-2")}>
-        {/[0-9]/.test(ch) ? <span className="font-semibold text-blue-700 underline decoration-dotted">{ch}</span> : ch}
+        {/[0-9]/.test(ch) ? <span className="font-semibold text-digit underline decoration-dotted">{ch}</span> : ch}
       </span>
     ))}
   </code>

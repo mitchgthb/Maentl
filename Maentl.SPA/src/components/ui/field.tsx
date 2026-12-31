@@ -47,7 +47,8 @@ export const Textarea = React.forwardRef<HTMLTextAreaElement, React.ComponentPro
 Textarea.displayName = "Textarea"
 
 const badgeTones = {
-  neutral: "bg-gray-100 text-gray-700",
+  neutral: "bg-gray-200/70 text-gray-700",
+  navy: "bg-primary text-primary-foreground",
   blue: "bg-blue-100 text-blue-800",
   green: "bg-green-100 text-green-800",
   amber: "bg-amber-100 text-amber-800",

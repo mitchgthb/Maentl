@@ -6,7 +6,7 @@ const tones = {
   [TimeEntryStatus.Draft]: "neutral",
   [TimeEntryStatus.Confirmed]: "blue",
   [TimeEntryStatus.Approved]: "green",
-  [TimeEntryStatus.Exported]: "amber",
+  [TimeEntryStatus.Exported]: "navy",
   [TimeEntryStatus.Returned]: "red",
 } as const
 
