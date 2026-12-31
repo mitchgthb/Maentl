@@ -101,7 +101,7 @@ services:
   # HTTPS, with a certificate it gets and renews by itself. The only one people can reach.
   proxy:
     logging: *log
-    image: caddy:2-alpine
+    image: caddy:2.11.9-alpine
     profiles: [online]
     restart: unless-stopped
     environment: { DEMO_HOST: "${DEMO_HOST:?}" }

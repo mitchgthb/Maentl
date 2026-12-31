@@ -52,8 +52,8 @@ namespace Maentl.Infrastructure
         public static void UseHttpHardening(this WebApplication app)
         {
             app.UseMiddleware<SecurityHeadersMiddleware>();
+            app.UseForwardedHeaders(); // only sets who asks, so that a refusal in the log names the visitor and not our own proxy
             app.UseMiddleware<UnambiguousRequestMiddleware>();
-            app.UseForwardedHeaders();
         }
 
         /// <summary>

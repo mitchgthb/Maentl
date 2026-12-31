@@ -65,6 +65,7 @@ the files of this folder, never the source code or your `.env`.
 How it is protected: HTTPS with a certificate that renews itself, one password of 20 random characters plus a second factor for everyone, the
 database and Midiora unreachable from outside and without internet themselves, encrypted connections and keys, and not in search engines.
 Passwords and keys are only in `demo/state/` (never in git) and in Docker on that machine.
+The versions of the proxy (Caddy) and the database are in `compose.yml`.
 Install the updates of the server every month: `ssh root@SERVER "apt-get update && apt-get -y upgrade"`.
 
 ## How it works

@@ -2,6 +2,7 @@
 	admin off
 	servers {
 		protocols h1 h2
+		strict_sni_host on # the name in the certificate and in the request are the same, or it stops here
 	}
 }
 
