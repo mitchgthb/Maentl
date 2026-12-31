@@ -11,7 +11,7 @@ const LanguageSelect: React.FC<{ className?: string }> = ({ className }) => (
     <select
       value={language}
       onChange={(e) => chooseLanguage(e.target.value as Language)}
-      className="cursor-pointer rounded bg-transparent py-1 focus-visible:outline-2 focus-visible:outline-ring [&>option]:text-foreground"
+      className="cursor-pointer rounded bg-transparent py-1 focus-visible:outline-2 focus-visible:outline-ring"
     >
       <option value="nl" lang="nl">
         Nederlands

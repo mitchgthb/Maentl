@@ -75,6 +75,13 @@
   body {
     @apply bg-page dark:bg-gray-900 text-foreground dark:text-white;
   }
+  /* The app is light. Said out loud, or a browser in dark mode draws its own parts (lists, dates, scrollbars) dark. */
+  :root {
+    color-scheme: only light;
+  }
+  option {
+    @apply bg-card text-foreground;
+  }
   h1,
   h2 {
     @apply font-serif;
