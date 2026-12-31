@@ -70,6 +70,8 @@ dotnet run --project Maentl
   years, rows of keys and repeats hardly count. Nothing is looked up outside the server.
 - **Tokens**: only paired devices get one (15 minutes, only for sending activity). A session or password
   cannot be turned into a token; there is no authorize endpoint and there are no refresh tokens.
+- **Names**: two people in a firm cannot have the same name (capitals and extra spaces aside; deactivated people count), because lists,
+  teams and the export show only the name. Another firm's people do not count and are never mentioned.
 - **Invitations**: a firm admin invites someone on the **People** page and passes the link on (there is no
   e-mail yet). It works once, for 3 days; a newer invitation, the first password or a deactivation ends it,
   and the key sits after the `#`, so it reaches no log. Someone who already has a password cannot be

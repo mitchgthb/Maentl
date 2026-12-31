@@ -99,7 +99,7 @@ public sealed class ServerAttackTests(TestApp app) : IClassFixture<TestApp>
                 var next = admins[(i + 1) % admins.Count];
                 return (Func<Task<HttpResponseMessage>>)(() => how == "deactivate" || (how != "roles" && i % 2 == 0)
                     ? PostAsync(admin.Client, $"/api/users/{next.Id}/deactivate")
-                    : PostAsync(admin.Client, "/api/users", new { email = next.Email, displayName = "Removed", roles = new[] { "Consultant" } }));
+                    : PostAsync(admin.Client, "/api/users", new { email = next.Email, displayName = next.Email, roles = new[] { "Consultant" } }));
             }).ToArray());
             var left = await app.ScalarAsync<long>(
                 $"""SELECT count(*) FROM "AspNetUsers" WHERE "IsActive" AND 4 = ANY ("Roles") AND "Id" IN ({string.Join(",", admins.Select(a => $"'{a.Id}'"))})""");
@@ -193,7 +193,7 @@ public sealed class ServerAttackTests(TestApp app) : IClassFixture<TestApp>
         var admin = await PersonAsync(UserRole.Admin);
         for (var round = 0; round < 3; round++)
         {
-            var id = Id(await JsonAsync(await PostAsync(admin.Client, "/api/users", new { email = Mail(), displayName = "Invited", roles = new[] { "Consultant" } })));
+            var id = Id(await JsonAsync(await PostAsync(admin.Client, "/api/users", new { email = Mail(), displayName = $"Invited {Guid.NewGuid():N}", roles = new[] { "Consultant" } })));
             var made = new System.Collections.Concurrent.ConcurrentBag<string>();
             await AtOnceAsync(Enumerable.Repeat(async () =>
             {
@@ -481,7 +481,7 @@ public sealed class ServerAttackTests(TestApp app) : IClassFixture<TestApp>
         var booked = Id(await JsonAsync(await PostAsync(me.Client, $"/api/suggestions/{suggestion}/accept", With(new { dossierId = dossier }))));
         var team = Id(await JsonAsync(await PostAsync(me.Client, "/api/teams", With(new { name = "Extra " + tag, members = Array.Empty<object>() }))));
         var mail = Mail();
-        var person = Id(await JsonAsync(await PostAsync(me.Client, "/api/users", With(new { email = mail, displayName = "Extra", roles = new[] { "Consultant" } }))));
+        var person = Id(await JsonAsync(await PostAsync(me.Client, "/api/users", With(new { email = mail, displayName = "Extra " + tag, roles = new[] { "Consultant" } }))));
         await JsonAsync(await PostAsync(me.Client, "/api/ingest/activities",
             With(new { activities = new[] { With(new { source = "Manual", startedAt = DateTime.UtcNow.AddHours(-1), endedAt = DateTime.UtcNow.AddMinutes(-50), title = "Extra " + tag }) } })));
         await JsonAsync(await me.Client.PutAsJsonAsync("/api/firm/settings", With(new { activityRetentionDays = 61 }), Ct));

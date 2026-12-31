@@ -83,7 +83,7 @@ public sealed class SignInTests(TestApp app) : IClassFixture<TestApp>
     // ---------- Step-up ----------
 
     private static Task<HttpResponseMessage> SensitiveAsync(HttpClient admin, string mail) =>
-        PostAsync(admin, "/api/users", new { email = mail, displayName = "New name", roles = new[] { "Consultant" } });
+        PostAsync(admin, "/api/users", new { email = mail, displayName = mail, roles = new[] { "Consultant" } });
 
     private static async Task AssertStepUpAsync(HttpResponseMessage response)
     {

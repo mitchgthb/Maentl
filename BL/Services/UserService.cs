@@ -71,6 +71,7 @@ namespace BL.Services
         public Task<UserResponse> CreateOrUpdateAsync(UserRequest request) => AsAdminAsync<UserResponse>(async () =>
         {
             var roles = request.Roles.Distinct().Order().ToList();
+            var name = OneSpaced(request.DisplayName);
             var existing = await FindInTenantAsync(request.Email);
             if (existing is not null)
             {
@@ -81,7 +82,8 @@ namespace BL.Services
                     throw DomainException.Forbidden("You cannot change your own roles.");
 
                 var before = AuditState(existing);
-                existing.DisplayName = request.DisplayName.Trim();
+                if (existing.DisplayName != name) await RequireOwnNameAsync(name, existing.Id);
+                existing.DisplayName = name;
                 if (changesRoles)
                 {
                     existing.Roles = roles;
@@ -100,6 +102,7 @@ namespace BL.Services
             // A user with this email in another tenant must not be touched or revealed.
             if (await _userManager.FindByEmailAsync(request.Email) is not null)
                 throw DomainException.Invalid("This email address cannot be used.");
+            await RequireOwnNameAsync(name, null);
 
             // No password: the person sets one with their invitation (InviteAsync).
             var user = new AppUser
@@ -108,13 +111,32 @@ namespace BL.Services
                 TenantId = TenantId,
                 UserName = request.Email,
                 Email = request.Email,
-                DisplayName = request.DisplayName.Trim(),
+                DisplayName = name,
                 Roles = roles,
             };
             AddAudit("Created", user, null, AuditState(user));
             ThrowOnError(await _userManager.CreateAsync(user));
             return (ToResponse(user), null);
         });
+
+        /// <summary>
+        /// Lists, teams and the export show only the name. With two the same, an admin could put the wrong one in a
+        /// team, and its lead would see the wrong person's time. Deactivated people count: their time is still shown.
+        /// Names that were already the same stay, until one of them is changed.
+        /// </summary>
+        private async Task RequireOwnNameAsync(string name, Guid? self)
+        {
+            var taken = await TenantUsers.AsNoTracking().Where(u => u.Id != self).Select(u => new { u.DisplayName, u.IsActive }).ToListAsync();
+            var same = taken.Where(u => OneSpaced(u.DisplayName).Equals(name, StringComparison.OrdinalIgnoreCase)).ToList();
+            if (same.Count == 0) return;
+            throw DomainException.Conflict(same.Any(u => u.IsActive)
+                ? $"There is already someone called \"{name}\". Add something to tell them apart, such as \"{name} (Tax)\"."
+                : $"There is already someone called \"{name}\", who is deactivated. If it is the same person, reactivate them. If not, add something to tell them apart, such as \"{name} (Tax)\".");
+        }
+
+        /// <summary>"Jan  de Vries " → "Jan de Vries": extra spaces cannot be seen on a page.</summary>
+        private static string OneSpaced(string name) =>
+            string.Join(' ', name.Normalize().Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
         public Task DeactivateAsync(Guid id) => AsAdminAsync<bool>(async () =>
         {

@@ -143,6 +143,8 @@ export const nlServer: Record<string, string> = {
   "Each person can be in a team only once.": "Iedereen kan maar één keer in een team zitten.",
   "Microsoft 365 is on for another directory. Switch it off first; everyone then connects again.": "Microsoft 365 staat aan voor een andere directory. Zet het eerst uit; daarna koppelt iedereen opnieuw.",
   "The notes cover more than {0} days. Split them into smaller files.": "De notities gaan over meer dan {0} dagen. Splits ze in kleinere bestanden.",
+  "There is already someone called \"{0}\". Add something to tell them apart, such as \"{1} (Tax)\".": "Er is al iemand met de naam \"{0}\". Zet er iets bij om ze uit elkaar te houden, zoals \"{1} (Fiscaal)\".",
+  "There is already someone called \"{0}\", who is deactivated. If it is the same person, reactivate them. If not, add something to tell them apart, such as \"{1} (Tax)\".": "Er is al iemand met de naam \"{0}\", die is gedeactiveerd. Is het dezelfde persoon, activeer die dan opnieuw. Zo niet, zet er iets bij om ze uit elkaar te houden, zoals \"{1} (Fiscaal)\".",
   "A team called \"{0}\" already exists.": "Er is al een team met de naam \"{0}\".",
   "{0} needs the team lead or partner role to lead a team.": "{0} heeft de rol teamleider of partner nodig om een team te leiden.",
   "This only works for the first admin of a firm where nobody has set a password yet. In any other firm, an admin sends the invitation.": "Dit werkt alleen voor de eerste beheerder van een kantoor waar nog niemand een wachtwoord heeft. In elk ander kantoor verstuurt een beheerder de uitnodiging.",

@@ -85,7 +85,7 @@ const TeamEditor: React.FC<TeamEditorProps> = ({ team, people, myId, onDone }) =
               emptyLabel={tr("Type a name…")}
               options={free.map((p) => ({
                 value: p.id,
-                label: `${p.displayName} · ${p.roles.map(roleLabel).join(", ")}`,
+                label: `${p.displayName} · ${p.email} · ${p.roles.map(roleLabel).join(", ")}`,
               }))}
               onChange={(userId) => userId && setMembers((list) => [...list, { userId, isLead: false }])}
             />
@@ -97,7 +97,8 @@ const TeamEditor: React.FC<TeamEditorProps> = ({ team, people, myId, onDone }) =
               return (
                 <li key={m.userId} className="flex flex-wrap items-center gap-3 px-4 py-2 text-sm">
                   <span className="min-w-32 flex-1">
-                    {label} {person && !person.isActive && <Badge tone="red">{tr("deactivated")}</Badge>}
+                    {label} {person && <span className="text-muted-foreground">{person.email}</span>}{" "}
+                    {person && !person.isActive && <Badge tone="red">{tr("deactivated")}</Badge>}
                   </span>
                   <label className="flex items-center gap-2">
                     <input

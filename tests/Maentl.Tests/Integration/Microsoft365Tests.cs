@@ -237,7 +237,7 @@ public sealed class Microsoft365Tests(TestApp app) : IClassFixture<TestApp>, IAs
         await app.AddUserAsync("mover365@a.test", UserRole.Consultant);
         await ConnectAsync(await app.SignInAsync("mover365@a.test"), "mover@firm-a.example");
         async Task RolesAsync(params string[] roles) => (await adam.PostAsJsonAsync("/api/users",
-            new { email = "mover365@a.test", displayName = "Mover", roles }, Ct)).EnsureSuccessStatusCode();
+            new { email = "mover365@a.test", displayName = "mover365@a.test", roles }, Ct)).EnsureSuccessStatusCode();
         await RolesAsync("Assistant");
         Assert.Equal(2L, await StoredAsync());
         await RolesAsync("Admin"); // no client work any more

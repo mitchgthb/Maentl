@@ -23,7 +23,7 @@ public sealed class AdminTests(TestApp app) : IClassFixture<TestApp>
 
     private static async Task<UserBody> CreateAsync(HttpClient admin, string mail)
     {
-        var response = await admin.PostAsJsonAsync("/api/users", new { email = mail, displayName = "New person", roles = new[] { "Consultant" } }, Ct);
+        var response = await admin.PostAsJsonAsync("/api/users", new { email = mail, displayName = mail, roles = new[] { "Consultant" } }, Ct);
         response.EnsureSuccessStatusCode();
         return (await response.Content.ReadFromJsonAsync<UserBody>(Ct))!;
     }
@@ -40,6 +40,38 @@ public sealed class AdminTests(TestApp app) : IClassFixture<TestApp>
 
     private static async Task<HttpStatusCode> AcceptAsync(HttpClient client, Guid id, string token, string password = NewPassword) =>
         (await client.PostAsJsonAsync("/bff/invitation", new { userId = id, token, password }, Ct)).StatusCode;
+
+    [Fact]
+    public async Task Two_people_in_a_firm_never_have_the_same_name()
+    {
+        app.SkipIfUnavailable();
+        var admin = await app.SignInAsync(TestApp.AdamA);
+        var name = "Jan de Vries " + Guid.NewGuid().ToString("N")[..8];
+        Task<HttpResponseMessage> Save(HttpClient by, string mail, string called, string role = "Consultant") =>
+            by.PostAsJsonAsync("/api/users", new { email = mail, displayName = called, roles = new[] { role } }, Ct);
+        var (first, second) = (Mail("jan"), Mail("jan"));
+        Assert.Equal(HttpStatusCode.OK, (await Save(admin, first, name)).StatusCode);
+
+        // Not in other capitals or with spaces nobody can see either.
+        foreach (var same in new[] { name, name.ToUpperInvariant(), $"  {name.Replace(" ", "  ")} ", name.Replace(' ', '\u00a0') })
+        {
+            var refused = await Save(admin, second, same);
+            Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
+            Assert.Contains("already someone called", await refused.Content.ReadAsStringAsync(Ct));
+        }
+        Assert.DoesNotContain((await admin.GetFromJsonAsync<UserBody[]>("/api/users", Ct))!, u => u.Email == second);
+
+        // With something added it is fine, but not changed back afterwards. Their own name is not in the way of a new role.
+        Assert.Equal(HttpStatusCode.OK, (await Save(admin, second, name + " (Tax)")).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await Save(admin, second, name)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Save(admin, first, name, "Assistant")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Save(admin, first, name.ToUpperInvariant())).StatusCode);
+
+        // Someone who left still has their time in the lists. Another firm's people are neither in the way nor given away.
+        Assert.Equal(HttpStatusCode.NoContent, await DoAsync(admin, (await UserAsync(admin, first)).Id, "deactivate"));
+        Assert.Contains("reactivate them", await (await Save(admin, Mail("jan"), name)).Content.ReadAsStringAsync(Ct));
+        Assert.Equal(HttpStatusCode.OK, (await Save(await app.SignInAsync(TestApp.CarolB), Mail("jan"), name)).StatusCode);
+    }
 
     [Fact]
     public async Task An_invitation_sets_the_first_password_once_and_still_wants_mfa()

@@ -1,5 +1,6 @@
 import type React from "react"
 import { useMemo, useState } from "react"
+import { Link } from "react-router"
 import { useForm, useWatch } from "react-hook-form"
 import { useQueryClient } from "@tanstack/react-query"
 import { Plus } from "lucide-react"
@@ -105,7 +106,7 @@ const PersonEditor: React.FC<PersonEditorProps> = ({ person, people, isMe, leads
       </CardHeader>
       <CardContent>
         <form onSubmit={submit} className="grid gap-4 md:grid-cols-2" noValidate>
-          <Field label={tr("Name")} error={errors.displayName?.message}>
+          <Field label={tr("First and last name")} error={errors.displayName?.message}>
             <Input {...constrain(form.register("displayName"), rules.line(100))} autoComplete="off" />
           </Field>
           <Field label={tr("Work e-mail")} error={errors.email?.message}>
@@ -159,9 +160,10 @@ const PersonEditor: React.FC<PersonEditorProps> = ({ person, people, isMe, leads
 }
 
 /** The invitation link, shown once. Whoever has it can set the password, so it goes to that person only. */
-const InvitationCard: React.FC<{ name: string; invitation: InvitationResponse; onClose: () => void }> = ({
+const InvitationCard: React.FC<{ name: string; invitation: InvitationResponse; needsTeam: boolean; onClose: () => void }> = ({
   name,
   invitation,
+  needsTeam,
   onClose,
 }) => {
   const link = invitationLink(invitation)
@@ -181,6 +183,14 @@ const InvitationCard: React.FC<{ name: string; invitation: InvitationResponse; o
             {tr("Done")}
           </Button>
         </div>
+        {needsTeam && (
+          <p className="border-t pt-3 text-sm">
+            {tr("Then put {0} in a team, so that a team lead can approve their time. This is possible before they accept. Copy the link first: it is gone when you leave this page.", name)}{" "}
+            <Link to="/settings/teams" className="font-medium underline">
+              {tr("Go to Teams")}
+            </Link>
+          </p>
+        )}
       </CardContent>
     </Card>
   )
@@ -194,7 +204,7 @@ const PeopleView: React.FC = () => {
   const people = useMemo(() => list.data?.data ?? [], [list.data])
 
   const [editing, setEditing] = useState<UserResponse | "new" | null>(null)
-  const [invited, setInvited] = useState<{ name: string; invitation: InvitationResponse } | null>(null)
+  const [invited, setInvited] = useState<{ name: string; invitation: InvitationResponse; needsTeam: boolean } | null>(null)
   const [search, setSearch] = useState("")
   const [role, setRole] = useState("")
   const [team, setTeam] = useState("")
@@ -218,7 +228,9 @@ const PeopleView: React.FC = () => {
   const sendInvitation = (p: UserResponse) => {
     clearErrors()
     setInvited(null)
-    invite.mutate({ id: p.id }, { onSuccess: (r) => setInvited({ name: p.displayName, invitation: r.data }) })
+    // Partners approve each other, and an admin alone keeps no time.
+    const needsTeam = !p.roles.includes(UserRole.Partner) && p.roles.some((r) => r !== UserRole.Admin) && teamsOf(p.id).length === 0
+    invite.mutate({ id: p.id }, { onSuccess: (r) => setInvited({ name: p.displayName, invitation: r.data, needsTeam }) })
   }
 
   const teamsOf = (id: string) => (teams.data?.data ?? []).filter((t) => t.members.some((m) => m.userId === id))
