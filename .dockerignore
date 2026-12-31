@@ -34,6 +34,7 @@ README.md
 # Not part of the server: a change there needs no new build.
 /clients
 /db
+/demo
 /docs
 /scripts
 /tests

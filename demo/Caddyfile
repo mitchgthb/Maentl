@@ -1,0 +1,20 @@
+{
+	admin off
+	servers {
+		protocols h1 h2
+	}
+}
+
+{$DEMO_HOST} {
+	# The demo is for who gets the address, not for search engines. Midiora sets all other headers itself.
+	header X-Robots-Tag "noindex, nofollow"
+
+	# Only the live updates may turn a connection into something else.
+	@upgrade {
+		header Upgrade *
+		not path /hubs/*
+	}
+	respond @upgrade 400
+
+	reverse_proxy api:8080
+}

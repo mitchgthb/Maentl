@@ -1,0 +1,130 @@
+# The demo: one made-up firm, on its own server or on this computer. Run it with demo.sh, not by hand.
+# Set up as the real thing will be: HTTPS in front, the restricted database role, encrypted connections and keys,
+# and nothing but the proxy reachable from outside. The API and the database have no internet.
+name: midiora-demo
+
+# The disk of a small server does not fill up with logs.
+x-log: &log { driver: local, options: { max-size: 10m, max-file: "3" } }
+
+x-api: &api
+  logging: *log
+  image: midiora-demo-api
+  environment: &settings
+    ASPNETCORE_ENVIRONMENT: ${DEMO_ENVIRONMENT:?}
+    ASPNETCORE_HTTP_PORTS: "8080"
+    AllowedHosts: ${DEMO_HOST:?}
+    Passkeys__ServerDomain: ${DEMO_HOST:?}
+    Passkeys__Origins__0: ${DEMO_ORIGIN:?}
+    ConnectionStrings__DefaultConnection: "Host=db;Database=maentl;Username=maentl_app;Password=${DEMO_APP_DB_PASSWORD:?};SSL Mode=VerifyFull;Root Certificate=/keys/ca.crt;GSS Encryption Mode=Disable"
+    DataProtection__Certificate__Path: /keys/protection.pfx
+    DataProtection__Certificate__Password: ${DEMO_KEY_PASSWORD:?}
+    OpenIddict__SigningCertificate__Path: /keys/signing.pfx
+    OpenIddict__SigningCertificate__Password: ${DEMO_KEY_PASSWORD:?}
+    OpenIddict__EncryptionCertificate__Path: /keys/encryption.pfx
+    OpenIddict__EncryptionCertificate__Password: ${DEMO_KEY_PASSWORD:?}
+    Proxy__TrustedNetworks__0: 172.31.250.0/28 # only the proxy and the filler are in it
+    Audit__AnchorFile: /data/audit-anchors.jsonl
+    Logging__LogLevel__Microsoft.EntityFrameworkCore: Warning
+  volumes:
+    - keys:/keys:ro
+    - anchors:/data
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  networks: [inside, data]
+
+services:
+  # Once: the certificates. They stay in a volume on this machine.
+  keys:
+    image: midiora-demo-api
+    profiles: [tools]
+    user: "0"
+    environment: { KEY_PASSWORD: "${DEMO_KEY_PASSWORD:?}" }
+    volumes: ["keys:/keys", "./keys.sh:/keys.sh:ro"]
+    entrypoint: [bash, /keys.sh]
+    network_mode: none
+
+  db:
+    logging: *log
+    image: postgres:18.7-alpine
+    restart: unless-stopped
+    command: [postgres, -c, ssl=on, -c, ssl_cert_file=/keys/db.crt, -c, ssl_key_file=/keys/db.key]
+    environment:
+      POSTGRES_DB: maentl
+      POSTGRES_USER: maentl
+      POSTGRES_PASSWORD: ${DEMO_DB_PASSWORD:?}
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
+      APP_DB_PASSWORD: ${DEMO_APP_DB_PASSWORD:?}
+      PGUSER: maentl
+      PGDATABASE: maentl
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - keys:/keys:ro
+      - ../db:/db:ro
+      - ../db/init:/docker-entrypoint-initdb.d:ro
+      - ./state:/state
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U maentl -d maentl"]
+      interval: 2s
+      retries: 60
+    security_opt: ["no-new-privileges:true"]
+    networks: [data]
+
+  # The only one that may change the tables. Runs before the API, and stops.
+  migrate:
+    <<: *api
+    profiles: [tools]
+    environment:
+      <<: *settings
+      ConnectionStrings__MigrationConnection: "Host=db;Database=maentl;Username=maentl;Password=${DEMO_DB_PASSWORD:?};SSL Mode=VerifyFull;Root Certificate=/keys/ca.crt;GSS Encryption Mode=Disable"
+    command: [migrate]
+
+  api:
+    <<: *api
+    restart: unless-stopped
+
+  # Fills the firm the way people do: through the API, signed in with a second factor.
+  fill:
+    image: node:22-alpine
+    profiles: [tools]
+    environment:
+      DEMO_ORIGIN: ${DEMO_ORIGIN:?}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:?}
+      INVITATION: ${INVITATION:-}
+    volumes: ["./fill.mjs:/fill.mjs:ro", "./firm.mjs:/firm.mjs:ro", "./state:/state"]
+    entrypoint: [node, /fill.mjs]
+    cap_drop: [ALL]
+    cap_add: [DAC_OVERRIDE] # writes in state/, which belongs to whoever started the demo
+    networks: [inside]
+
+  # HTTPS, with a certificate it gets and renews by itself. The only one people can reach.
+  proxy:
+    logging: *log
+    image: caddy:2-alpine
+    profiles: [online]
+    restart: unless-stopped
+    environment: { DEMO_HOST: "${DEMO_HOST:?}" }
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+    read_only: true
+    tmpfs: [/config, /tmp]
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]
+    networks: [inside, outside]
+
+networks:
+  data: { internal: true }
+  inside:
+    internal: true
+    ipam: { config: [{ subnet: 172.31.250.0/28 }] }
+  outside: {}
+
+volumes:
+  keys:
+  pgdata:
+  anchors:
+  certificates:

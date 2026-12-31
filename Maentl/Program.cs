@@ -154,6 +154,11 @@ if (generatingOpenApi)
 {
     // Writing the OpenAPI document at build time: no database work.
 }
+else if (command && MigrateCommand.Is(args))
+{
+    Environment.ExitCode = await MigrateCommand.RunAsync(app.Configuration, OpenIddictSetup.IsLocal(app.Environment), Console.Out);
+    return;
+}
 else if (command)
 {
     using (var scope = app.Services.CreateScope())

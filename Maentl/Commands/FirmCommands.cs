@@ -22,6 +22,9 @@ namespace Maentl.Commands
               after-restore
                   Once, right after a backup was put back and before the web server starts: ends every session, pairing
                   code and Microsoft 365 connection from the backup, and checks and notes the restore in every audit log.
+              migrate
+                  Brings the database up to date, before a new version of the web server starts. Connects as the owner
+                  of the database (ConnectionStrings:MigrationConnection); give the web server itself no such setting.
             """;
 
         /// <summary>

@@ -7,6 +7,7 @@ using BL.Firms;
 using DTO;
 using Maentl.Commands;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Maentl.Tests.Integration;
@@ -36,6 +37,22 @@ public sealed partial class NewFirmTests(TestApp app) : IClassFixture<TestApp>
 
     private Task<(int Code, string Text)> NewFirmAsync(string name, string mail, params string[] more) =>
         RunAsync(["new-firm", "--name", name, "--admin-email", mail, "--admin-name", "First Admin", .. more]);
+
+    [Fact]
+    public async Task Migrate_works_only_as_the_owner_and_outside_development_only_over_an_encrypted_connection()
+    {
+        app.SkipIfUnavailable();
+        static IConfiguration With(string? connection) => new ConfigurationBuilder()
+            .AddInMemoryCollection([new("ConnectionStrings:MigrationConnection", connection)]).Build();
+        var output = new StringWriter();
+
+        Assert.Equal(1, await MigrateCommand.RunAsync(With(null), local: false, output));
+        Assert.Contains("Nothing was changed", output.ToString());
+        await Assert.ThrowsAsync<InvalidOperationException>(() => MigrateCommand.RunAsync(With(app.OwnerConnection), local: false, output));
+        Assert.Equal(0, await MigrateCommand.RunAsync(With(app.OwnerConnection), local: true, output));
+        Assert.Contains("up to date (0 changes made)", output.ToString());
+        Assert.False(MigrateCommand.Is(["migrate", "--force"])); // then it is explained instead (FirmCommands)
+    }
 
     private static (Guid User, string Token) Invitation(string text)
     {

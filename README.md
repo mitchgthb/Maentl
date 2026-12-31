@@ -45,6 +45,11 @@ dotnet user-secrets set "Seed:DemoPassword" "<DEMO_USER_PASSWORD>" --project Mae
 dotnet run --project Maentl
 ```
 
+### A demo
+
+`.\scripts\demo.ps1 start` runs a separate copy with one made-up firm and a week of work, here or on a server: see
+[demo/README.md](demo/README.md), with a script to show it in 5 minutes.
+
 ## Security model (summary)
 
 - **Sign-in**: ASP.NET Core Identity (PBKDF2 password hashing) with mandatory TOTP MFA; each code works once (`SingleUseAuthenticatorProvider`). A password-only session can only reach the MFA setup endpoints.
@@ -723,4 +728,6 @@ Outside Development the API also needs `Passkeys:ServerDomain` (host name of the
 does not start without them. After wiping a local database, delete the anchor file too
 (`docker compose down -v` does both), or the check reports the new log as changed.
 
-In Development the API applies migrations on startup. Other environments run them as a separate deployment step.
+In Development the API applies migrations on startup. Other environments run them as a separate step, before the new version
+starts: `dotnet Maentl.WebApi.dll migrate`. It needs `ConnectionStrings:MigrationConnection` (the owner of the database, also with
+`SSL Mode=VerifyFull`). Give that setting to this command only, never to the web server.

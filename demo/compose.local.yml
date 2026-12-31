@@ -1,0 +1,8 @@
+# The demo on this computer only: http://localhost:8090, without the proxy. "Development" allows plain HTTP, and then
+# the API brings the database up to date itself.
+services:
+  api:
+    environment:
+      ConnectionStrings__MigrationConnection: "Host=db;Database=maentl;Username=maentl;Password=${DEMO_DB_PASSWORD:?};SSL Mode=VerifyFull;Root Certificate=/keys/ca.crt;GSS Encryption Mode=Disable"
+    ports: ["127.0.0.1:8090:8080"]
+    networks: [inside, data, outside]
