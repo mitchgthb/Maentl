@@ -1,12 +1,12 @@
 import type React from "react"
-import { Languages } from "lucide-react"
+import { LanguageIcon } from "@/components/icons"
 import { chooseLanguage, language, type Language } from "@/lib/i18n"
 import { cn } from "@/lib/utils"
 
 /** Each language in its own words, so it can be found by who reads only that one. */
 const LanguageSelect: React.FC<{ className?: string }> = ({ className }) => (
   <label className={cn("flex items-center gap-1 text-sm", className)}>
-    <Languages aria-hidden className="h-4 w-4" />
+    <LanguageIcon aria-hidden className="h-4 w-4" />
     <span className="sr-only">Language / Taal</span>
     <select
       value={language}

@@ -1,7 +1,8 @@
 import { useState } from "react"
 import { Controller, useForm, useWatch } from "react-hook-form"
 import { useQueryClient } from "@tanstack/react-query"
-import { Check, Pencil, Plus, Trash2 } from "lucide-react"
+import { Check, Plus } from "lucide-react"
+import { BinIcon, PencilIcon } from "@/components/icons"
 import {
   useConfirmTimeEntry,
   useCreateTimeEntry,
@@ -312,7 +313,7 @@ const TimeView: React.FC = () => {
                         window.scrollTo({ top: 0, behavior: "smooth" })
                       }}
                     >
-                      <Pencil />
+                      <PencilIcon />
                     </Button>
                     <Button size="sm" variant="outline" disabled={busy} onClick={() => confirm.mutate({ id: e.id })}>
                       <Check /> {tr("Confirm")}
@@ -327,7 +328,7 @@ const TimeView: React.FC = () => {
                         remove.mutate({ id: e.id })
                       }}
                     >
-                      <Trash2 />
+                      <BinIcon />
                     </Button>
                   </div>
                 )}

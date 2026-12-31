@@ -1,5 +1,5 @@
 import { useRef, useState } from "react"
-import { Flag } from "lucide-react"
+import { FlagIcon } from "@/components/icons"
 import { apiFetch } from "@/api/fetcher"
 import { Button } from "@/components/ui/button"
 import { ErrorText } from "@/components/ui/field"
@@ -60,7 +60,7 @@ const WrongSuggestion: React.FC<{ id: string }> = ({ id }) => {
   return (
     <>
       <Button size="sm" variant="ghost" onClick={() => void open()}>
-        <Flag /> {tr("This is wrong")}
+        <FlagIcon /> {tr("This is wrong")}
       </Button>
       <dialog
         ref={dialog}

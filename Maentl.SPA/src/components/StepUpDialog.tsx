@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react"
-import { KeyRound, Loader2 } from "lucide-react"
+import { Loader2 } from "lucide-react"
+import { KeyIcon } from "@/components/icons"
 import { Button } from "@/components/ui/button"
 import { ErrorText } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
@@ -86,7 +87,7 @@ const StepUpDialog: React.FC = () => {
         <div className="flex flex-wrap justify-end gap-2">
           {user?.hasPasskey && passkeysSupported() && (
             <Button type="button" variant="outline" className="mr-auto" disabled={busy} onClick={() => confirm(stepUpWithPasskey)}>
-              <KeyRound /> {tr("Use a passkey")}
+              <KeyIcon /> {tr("Use a passkey")}
             </Button>
           )}
           <Button type="button" variant="ghost" onClick={() => finish(false)}>

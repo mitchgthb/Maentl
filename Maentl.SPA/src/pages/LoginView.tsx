@@ -5,7 +5,8 @@ import WelcomePage from "@/components/WelcomePage"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Alert, AlertDescription } from "@/components/ui/alert"
-import { KeyRound, Loader2 } from "lucide-react"
+import { Loader2 } from "lucide-react"
+import { KeyIcon } from "@/components/icons"
 import { useAuth } from "../context/AuthContext"
 import { constrain, rules } from "@/lib/inputRules"
 import { passkeysSupported } from "@/lib/passkeys"
@@ -140,7 +141,7 @@ const LoginView: React.FC = () => {
 
         {step === "password" && passkeysSupported() && (
           <Button type="button" variant="outline" size="lg" className="w-full" disabled={busy} onClick={withPasskey}>
-            <KeyRound /> {tr("Sign in with a passkey")}
+            <KeyIcon /> {tr("Sign in with a passkey")}
           </Button>
         )}
 

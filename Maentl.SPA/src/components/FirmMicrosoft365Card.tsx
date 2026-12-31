@@ -1,7 +1,8 @@
 import type React from "react"
 import { useState } from "react"
 import { useQueryClient } from "@tanstack/react-query"
-import { Check, Copy } from "lucide-react"
+import { Check } from "lucide-react"
+import { CopyIcon } from "@/components/icons"
 import {
   getGetFirmMicrosoft365QueryKey,
   useGetFirmMicrosoft365,
@@ -85,7 +86,7 @@ const FirmMicrosoft365Card: React.FC = () => {
                     variant="outline"
                     onClick={() => void navigator.clipboard.writeText(firm.approvalUrl!).then(() => setCopied(true))}
                   >
-                    {copied ? <Check /> : <Copy />} {copied ? tr("Copied") : tr("Copy")}
+                    {copied ? <Check /> : <CopyIcon />} {copied ? tr("Copied") : tr("Copy")}
                   </Button>
                 </div>
               </div>

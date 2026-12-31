@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { useQueryClient } from "@tanstack/react-query"
-import { Download } from "lucide-react"
+import { DownloadIcon } from "@/components/icons"
 import {
   getClientImportTemplateUrl,
   getListClientsQueryKey,
@@ -88,7 +88,7 @@ const ClientImport: React.FC<{ onClose: () => void }> = ({ onClose }) => {
           </Button>
           <Button variant="link" asChild>
             <a href={getClientImportTemplateUrl()} download>
-              <Download /> {tr("Template")}
+              <DownloadIcon /> {tr("Template")}
             </a>
           </Button>
           <Button variant="ghost" onClick={onClose} className="ml-auto">

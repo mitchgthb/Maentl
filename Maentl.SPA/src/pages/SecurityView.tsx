@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { KeyRound, Loader2, Plus, Smartphone } from "lucide-react"
+import { Loader2, Plus } from "lucide-react"
+import { KeyIcon, SmartphoneIcon } from "@/components/icons"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge, ErrorText, PageHeader } from "@/components/ui/field"
@@ -57,7 +58,7 @@ const SecurityView: React.FC = () => {
           <ul className="divide-y rounded-md border">
             {passkeys.data?.map((p) => (
               <li key={p.id} className="flex flex-wrap items-center gap-3 px-4 py-3 text-sm">
-                <KeyRound className="h-4 w-4 shrink-0" />
+                <KeyIcon className="h-4 w-4 shrink-0" />
                 <span className="min-w-32 flex-1 break-words font-medium">{p.name}</span>
                 <span className="text-muted-foreground">{tr("added {0}", formatDay(p.createdAt))}</span>
                 <Button size="sm" variant="outline" disabled={remove.isPending} onClick={() => confirmRemove(p)}>
@@ -89,7 +90,7 @@ const SecurityView: React.FC = () => {
       <Card className="mt-6">
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <Smartphone className="h-5 w-5" /> {tr("Authenticator app")} <Badge tone="green">{tr("on")}</Badge>
+            <SmartphoneIcon className="h-5 w-5" /> {tr("Authenticator app")} <Badge tone="green">{tr("on")}</Badge>
           </CardTitle>
           <CardDescription>{tr("Always stays on. It is also your way in when you do not have your passkey with you.")}</CardDescription>
         </CardHeader>

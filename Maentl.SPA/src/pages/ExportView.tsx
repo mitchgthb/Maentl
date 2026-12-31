@@ -1,7 +1,7 @@
 import type React from "react"
 import { useState } from "react"
 import { useQueryClient } from "@tanstack/react-query"
-import { Download } from "lucide-react"
+import { DownloadIcon } from "@/components/icons"
 import { useExportTimeEntries, useListTimeExports } from "@/api/generated/endpoints/time-entries/time-entries"
 import PeriodButtons from "@/components/PeriodButtons"
 import { Button } from "@/components/ui/button"
@@ -66,7 +66,7 @@ const ExportView: React.FC = () => {
           {tr("Also what was exported before")}
         </label>
         <Button type="submit" disabled={!complete || download.isPending}>
-          <Download /> {tr("Export")}
+          <DownloadIcon /> {tr("Export")}
         </Button>
       </form>
       <p className="mb-4 max-w-3xl text-sm text-muted-foreground">

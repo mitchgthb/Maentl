@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 import { Link } from "react-router"
-import { Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, RefreshCw, Scissors, X } from "lucide-react"
+import { Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, RefreshCw, X } from "lucide-react"
+import { ScissorsIcon } from "@/components/icons"
 import {
   getListMySuggestionsQueryKey,
   useAcceptSuggestion,
@@ -144,7 +145,7 @@ const SuggestionCard: React.FC<{ s: SuggestionResponse; onChanged: () => Promise
                 setSplitMinutes(String(Math.floor(s.minutes / 2)))
                 setSplitting((v) => !v)
               }}>
-              <Scissors /> {tr("Split")}
+              <ScissorsIcon /> {tr("Split")}
             </Button>
           )}
           <Button size="sm" variant="ghost" disabled={busy} onClick={() => reject.mutate({ id: s.id })}>

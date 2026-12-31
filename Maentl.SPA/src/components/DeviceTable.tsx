@@ -1,5 +1,5 @@
 import type React from "react"
-import { Laptop, Puzzle } from "lucide-react"
+import { LaptopIcon, PuzzleIcon } from "@/components/icons"
 import { DeviceKind, type DeviceResponse } from "@/api/generated/model"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/field"
@@ -31,7 +31,7 @@ export const DeviceTable: React.FC<{
           {showOwner && <TableCell>{d.userName ?? "—"}</TableCell>}
           <TableCell>
             <span className="flex items-center gap-2">
-              {d.kind === DeviceKind.Desktop ? <Laptop className="h-4 w-4" /> : <Puzzle className="h-4 w-4" />}
+              {d.kind === DeviceKind.Desktop ? <LaptopIcon className="h-4 w-4" /> : <PuzzleIcon className="h-4 w-4" />}
               {d.name}
             </span>
           </TableCell>

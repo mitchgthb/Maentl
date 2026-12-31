@@ -1,7 +1,8 @@
 import { useState } from "react"
 import { useForm } from "react-hook-form"
 import { useQueryClient } from "@tanstack/react-query"
-import { Plus, Upload } from "lucide-react"
+import { Plus } from "lucide-react"
+import { UploadIcon } from "@/components/icons"
 import {
   getListClientsQueryKey,
   useCreateClient,
@@ -134,7 +135,7 @@ const ClientsView: React.FC = () => {
         {canEdit && (
           <>
             <Button variant="outline" onClick={() => setImporting((v) => !v)}>
-              <Upload /> {tr("Import")}
+              <UploadIcon /> {tr("Import")}
             </Button>
             <Button onClick={() => setEditing("new")}>
               <Plus /> {tr("New client")}

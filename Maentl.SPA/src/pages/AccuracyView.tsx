@@ -1,7 +1,7 @@
 import type React from "react"
 import { useState } from "react"
 import { Link } from "react-router"
-import { Download } from "lucide-react"
+import { DownloadIcon } from "@/components/icons"
 import { getMyNotesTemplateUrl, useCompareMyNotes, useGetMyAccuracy } from "@/api/generated/endpoints/accuracy/accuracy"
 import type { ActivitySource, NotePart, NotesResult, SuggestionOutcome } from "@/api/generated/model"
 import { Button } from "@/components/ui/button"
@@ -190,7 +190,7 @@ const NotesCard: React.FC = () => {
           </Button>
           <Button variant="link" asChild>
             <a href={getMyNotesTemplateUrl()} download>
-              <Download /> {tr("Template")}
+              <DownloadIcon /> {tr("Template")}
             </a>
           </Button>
         </div>

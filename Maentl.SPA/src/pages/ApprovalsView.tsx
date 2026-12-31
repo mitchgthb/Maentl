@@ -1,7 +1,8 @@
 import { useState } from "react"
 import { useSearchParams } from "react-router"
 import { useQueryClient } from "@tanstack/react-query"
-import { CheckCheck, Undo2 } from "lucide-react"
+import { Undo2 } from "lucide-react"
+import { StampIcon } from "@/components/icons"
 import {
   useApproveTimeEntries,
   useListFirmTimeEntries,
@@ -117,7 +118,7 @@ const ApprovalsView: React.FC = () => {
 
       <div className="mb-2 flex flex-wrap items-center gap-2">
         <Button disabled={busy || ids.length === 0 || tooMany} onClick={() => approve.mutate({ data: { ids } })}>
-          <CheckCheck /> {tr("Approve selected")}
+          <StampIcon /> {tr("Approve selected")}
         </Button>
         <Button variant="outline" disabled={busy || ids.length === 0 || tooMany} onClick={() => setNote(note ?? "")}>
           <Undo2 /> {tr("Return with note…")}

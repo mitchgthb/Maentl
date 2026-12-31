@@ -2,7 +2,8 @@ import type React from "react"
 import { useState } from "react"
 import { Link } from "react-router"
 import { useQueryClient } from "@tanstack/react-query"
-import { ChevronLeft, ChevronRight, Pause, Play, Trash2 } from "lucide-react"
+import { ChevronLeft, ChevronRight } from "lucide-react"
+import { BinIcon, PauseIcon, PlayIcon } from "@/components/icons"
 import {
   useDeleteMyActivities,
   useDeleteMyActivity,
@@ -50,17 +51,17 @@ const PauseCard: React.FC<{ pause: CapturePauseResponse }> = ({ pause }) => {
       <CardContent className="flex flex-wrap gap-2">
         {pause.paused ? (
           <Button disabled={busy} onClick={() => resume.mutate()}>
-            <Play /> {tr("Resume")}
+            <PlayIcon /> {tr("Resume")}
           </Button>
         ) : (
           <>
             {[15, 60].map((minutes) => (
               <Button key={minutes} variant="outline" disabled={busy} onClick={() => start.mutate({ data: { minutes } })}>
-                <Pause /> {minutes === 60 ? "1 hour" : tr("{0} minutes", minutes)}
+                <PauseIcon /> {minutes === 60 ? "1 hour" : tr("{0} minutes", minutes)}
               </Button>
             ))}
             <Button variant="outline" disabled={busy} onClick={() => start.mutate({ data: {} })}>
-              <Pause /> {tr("Until I resume")}
+              <PauseIcon /> {tr("Until I resume")}
             </Button>
           </>
         )}
@@ -117,7 +118,7 @@ const Captured: React.FC<{ data: MyDataResponse }> = ({ data }) => {
           <ChevronRight />
         </Button>
         <Button variant="outline" className="ml-auto" disabled={busy || blocks.length === 0} onClick={confirmDay}>
-          <Trash2 /> {tr("Delete this day")}
+          <BinIcon /> {tr("Delete this day")}
         </Button>
       </div>
       <ErrorText>{error ? errorMessage(error) : null}</ErrorText>
@@ -150,7 +151,7 @@ const Captured: React.FC<{ data: MyDataResponse }> = ({ data }) => {
                   aria-label={tr("Delete {0} of {1}", a.title ?? a.app ?? tr("this block"), clock(a.startedAt))}
                   onClick={() => confirmOne(a)}
                 >
-                  <Trash2 />
+                  <BinIcon />
                 </Button>
               </TableCell>
             </TableRow>
@@ -186,7 +187,7 @@ const Learned: React.FC<{ count: number }> = ({ count }) => {
       <div className="flex flex-wrap items-center gap-3 text-sm">
         <span>{count === 0 ? tr("Nothing is remembered right now.") : tr("Remembered now: {0} {1}.", count, count === 1 ? tr("title or address") : tr("titles and addresses"))}</span>
         <Button variant="outline" disabled={forget.isPending || count === 0} onClick={confirm}>
-          <Trash2 /> {tr("Clear what it learned")}
+          <BinIcon /> {tr("Clear what it learned")}
         </Button>
       </div>
       <ErrorText>{forget.error ? errorMessage(forget.error) : null}</ErrorText>

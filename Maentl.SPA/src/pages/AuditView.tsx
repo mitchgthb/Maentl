@@ -1,7 +1,8 @@
 import type React from "react"
 import { Fragment, useMemo, useState } from "react"
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query"
-import { ChevronDown, ChevronRight, Download, ShieldAlert, ShieldCheck } from "lucide-react"
+import { ChevronDown, ChevronRight } from "lucide-react"
+import { DownloadIcon, ShieldAlertIcon, ShieldCheckIcon } from "@/components/icons"
 import {
   getListAuditEventsQueryKey,
   listAuditEvents,
@@ -38,7 +39,7 @@ const Verification: React.FC = () => {
         role="alert"
         className="flex gap-2 rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive"
       >
-        <ShieldAlert className="size-5 shrink-0" />
+        <ShieldAlertIcon className="size-5 shrink-0" />
         <p>
           {tr("The log was changed or is incomplete{0}. Leave everything as it is and contact Midiora.", result.firstBroken ? tr(", from event {0}", result.firstBroken) : "")}
         </p>
@@ -46,7 +47,7 @@ const Verification: React.FC = () => {
     )
   return (
     <p className="flex items-center gap-2 text-sm text-green-800">
-      <ShieldCheck className="size-5 shrink-0" />
+      <ShieldCheckIcon className="size-5 shrink-0" />
       <span>
         {tr("Complete and unchanged: {0} events.", result.events)}
         {result.anchoredAt
@@ -139,7 +140,7 @@ const AuditView: React.FC = () => {
           disabled={!complete || download.isPending}
           onClick={() => download.mutate({ data: { actorId: actor || null, entityType: type || null, from, to } })}
         >
-          <Download /> {tr("Export")}
+          <DownloadIcon /> {tr("Export")}
         </Button>
       </PageHeader>
 
