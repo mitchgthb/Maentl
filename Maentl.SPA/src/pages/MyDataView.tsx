@@ -25,7 +25,7 @@ import { addDays, errorMessage, formatDay, formatTime, isoDate } from "@/lib/for
 import { refreshMyData, useMyData } from "@/lib/myData"
 import { can } from "@/lib/roles"
 import { TimeStatusBadge } from "@/pages/timeStatus"
-import { tr } from "@/lib/i18n"
+import { recordedTitle, tr } from "@/lib/i18n"
 import { trNodes } from "@/lib/trNodes"
 
 const clock = (value: string) => new Intl.DateTimeFormat("nl-NL", { hour: "2-digit", minute: "2-digit" }).format(new Date(value))
@@ -57,7 +57,7 @@ const PauseCard: React.FC<{ pause: CapturePauseResponse }> = ({ pause }) => {
           <>
             {[15, 60].map((minutes) => (
               <Button key={minutes} variant="outline" disabled={busy} onClick={() => start.mutate({ data: { minutes } })}>
-                <PauseIcon /> {minutes === 60 ? "1 hour" : tr("{0} minutes", minutes)}
+                <PauseIcon /> {minutes === 60 ? tr("1 hour") : tr("{0} minutes", minutes)}
               </Button>
             ))}
             <Button variant="outline" disabled={busy} onClick={() => start.mutate({ data: {} })}>
@@ -87,7 +87,7 @@ const Captured: React.FC<{ data: MyDataResponse }> = ({ data }) => {
   const error = list.error ?? remove.error ?? removeAll.error
 
   const confirmOne = (a: ActivityResponse) => {
-    if (window.confirm(tr("Delete \"{0}\" of {1}? This cannot be undone.", a.title ?? a.app ?? tr("this block"), clock(a.startedAt)))) remove.mutate({ id: a.id })
+    if (window.confirm(tr("Delete \"{0}\" of {1}? This cannot be undone.", recordedTitle(a.title) ?? a.app ?? tr("this block"), clock(a.startedAt)))) remove.mutate({ id: a.id })
   }
   const confirmDay = () => {
     if (window.confirm(tr("Delete everything captured on {0} ({1} blocks)? This cannot be undone. Time you already booked stays.", formatDay(day), blocks.length)))
@@ -139,7 +139,7 @@ const Captured: React.FC<{ data: MyDataResponse }> = ({ data }) => {
                 {a.endedAt && `–${clock(a.endedAt)}`}
               </TableCell>
               <TableCell>
-                {a.title ?? a.app ?? tr("No title")}
+                {recordedTitle(a.title) ?? a.app ?? tr("No title")}
                 <p className="break-all text-xs text-muted-foreground">{[a.title && a.app, a.reference].filter(Boolean).join(" · ")}</p>
               </TableCell>
               <TableCell>{a.device ?? "—"}</TableCell>
@@ -148,7 +148,7 @@ const Captured: React.FC<{ data: MyDataResponse }> = ({ data }) => {
                   size="sm"
                   variant="ghost"
                   disabled={busy}
-                  aria-label={tr("Delete {0} of {1}", a.title ?? a.app ?? tr("this block"), clock(a.startedAt))}
+                  aria-label={tr("Delete {0} of {1}", recordedTitle(a.title) ?? a.app ?? tr("this block"), clock(a.startedAt))}
                   onClick={() => confirmOne(a)}
                 >
                   <BinIcon />

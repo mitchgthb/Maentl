@@ -2,6 +2,7 @@ import assert from "node:assert/strict"
 import { readdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { test } from "node:test"
+import ts from "typescript"
 import { ActivitySource } from "../src/api/generated/model/activitySource.ts"
 import { ImportRowStatus } from "../src/api/generated/model/importRowStatus.ts"
 import { TimeEntryStatus } from "../src/api/generated/model/timeEntryStatus.ts"
@@ -24,7 +25,74 @@ test("every text in the web app has its Dutch, with the same places to fill in",
   )
   assert.ok(used.length > 700)
   assert.deepEqual(used.filter((text) => !Object.hasOwn(nl, text)), [])
-  for (const [english, dutch] of [...Object.entries(nl), ...Object.entries(nlServer)]) assert.equal(holes(dutch), holes(english), english)
+  for (const [english, dutch] of [...Object.entries(nl), ...Object.entries(nlServer)]) {
+    // The pattern itself is no help to anyone, so the Dutch leaves it out.
+    if (!english.includes("regular expression")) assert.equal(holes(dutch), holes(english), english)
+  }
+})
+
+test("nothing is shown on a page without going through the translation", () => {
+  // Names, and examples to type, that are the same in both languages.
+  const same = new Set(["Midiora", "Microsoft 365", "KvK", "signal", "Language / Taal", "Nederlands", "English", "NL123456789B01", "jansen.nl", "1001 Jansen", "IB-aangifte"])
+  const visible = /^(title|placeholder|aria-label|label|description|alt|emptyLabel|valueLabel|note|first)$/
+  const found: string[] = []
+  for (const { path, text } of files("src", /\.tsx$/, /generated/)) {
+    const source = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
+    const report = (node: ts.Node, words: string) => {
+      const clean = words.trim()
+      if (/[A-Za-z]{2}/.test(clean) && !same.has(clean)) found.push(`${path}:${source.getLineAndCharacterOfPosition(node.getStart()).line + 1} ${clean}`)
+    }
+    // What an expression can put on the page. Not what goes into a call (tr has its own test) or is only compared.
+    const shown = (node: ts.Node): void => {
+      if (ts.isStringLiteralLike(node)) report(node, node.text)
+      else if (ts.isTemplateExpression(node)) {
+        report(node, node.head.text)
+        for (const span of node.templateSpans) {
+          report(span, span.literal.text)
+          shown(span.expression)
+        }
+      } else if (ts.isConditionalExpression(node)) {
+        shown(node.whenTrue)
+        shown(node.whenFalse)
+      } else if (ts.isBinaryExpression(node)) {
+        if (/^(\|\||&&|\?\?|\+)$/.test(node.operatorToken.getText())) {
+          shown(node.left)
+          shown(node.right)
+        }
+      } else if (ts.isParenthesizedExpression(node) || ts.isJsxExpression(node)) {
+        if (node.expression) shown(node.expression)
+      }
+    }
+    const visit = (node: ts.Node): void => {
+      if (ts.isJsxText(node)) report(node, node.text)
+      else if (ts.isJsxExpression(node) && !ts.isJsxAttribute(node.parent)) shown(node)
+      else if (ts.isJsxAttribute(node) && visible.test(node.name.getText()) && node.initializer) shown(node.initializer)
+      ts.forEachChild(node, visit)
+    }
+    visit(source)
+  }
+  assert.deepEqual(found, [])
+})
+
+test("everything in the audit log has its Dutch", () => {
+  const model = ["Domain.cs", "Tenancy.cs"].map((f) => readFileSync(join("../Maentl.SQL.Model", f), "utf8")).join("\n")
+  const audited = model.split(/public (?=(?:abstract |static )?class )/).filter((c) => /^class (Tenant|AppUser)\b|IAuditLogged/.test(c.slice(0, c.indexOf("{"))))
+  assert.ok(audited.length >= 12)
+  const never = /^(SecretHash|Tokens|LastSeenAt|LastCodeStep|LastSignInOn|Tenant|Members)$/ // not in the log
+  const fields = audited.flatMap((c) => [...c.matchAll(/public [\w<>?]+ (\w+) \{ get/g)].map((m) => m[1])).filter((f) => !never.test(f))
+  // Written by hand in the server, not from a class.
+  const written = ["../BL", "../Maentl"].flatMap((folder) =>
+    files(folder, /\.cs$/, /[\\/](obj|bin)([\\/]|$)/).flatMap(({ text }) =>
+      [...text.matchAll(/After = (?:System\.Text\.Json\.)?JsonSerializer\.Serialize\(new \{([^}]*)\}/g)].flatMap((m) => m[1].split(",").map((f) => (/^\s*(\w+) =/.exec(f) ?? /(\w+)\s*$/.exec(f))?.[1] ?? f)),
+    ),
+  )
+  assert.ok(written.length > 10)
+  const words = [...fields, ...written, "IncludeExported"].map((f) => f.replace(/([a-z])([A-Z])/g, "$1 $2"))
+  assert.deepEqual([...new Set(words)].filter((w) => !Object.hasOwn(nl, w)), [])
+
+  const text = readFileSync("src/lib/auditText.ts", "utf8")
+  const types = audited.map((c) => /^class (\w+)/.exec(c)![1]).filter((t) => t !== "AppUser")
+  assert.deepEqual(types.filter((t) => !text.includes(`  ${t}: tr(`)), [])
 })
 
 test("words that are looked up by name have their Dutch", () => {

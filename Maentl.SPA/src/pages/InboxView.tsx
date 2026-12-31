@@ -28,7 +28,7 @@ import { refreshTime } from "@/lib/timeQueries"
 import { constrain, rules } from "@/lib/inputRules"
 import { useActivityChanged } from "@/lib/liveUpdates"
 import { useWorkChoices } from "@/lib/workChoices"
-import { locale, reasonFromServer, tr } from "@/lib/i18n"
+import { locale, reasonFromServer, recordedTitle, tr } from "@/lib/i18n"
 import { trNodes } from "@/lib/trNodes"
 
 /** Days are the firm's days (Dutch time), as on the server. */
@@ -185,7 +185,7 @@ const SuggestionCard: React.FC<{ s: SuggestionResponse; onChanged: () => Promise
                 <span className="w-12 shrink-0 text-right">{a.minutes > 0 ? formatMinutes(a.minutes) : "<1m"}</span>
                 <span className="w-20 shrink-0 text-muted-foreground">{a.app ?? tr(a.source)}</span>
                 <span className="truncate" title={a.reference ?? undefined}>
-                  {a.title ?? a.reference ?? "—"}
+                  {recordedTitle(a.title) ?? a.reference ?? "—"}
                 </span>
               </li>
             ))}

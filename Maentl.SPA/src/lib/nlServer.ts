@@ -194,4 +194,12 @@ export const nlServer: Record<string, string> = {
   "Mail to {0}": "Mail aan {0}",
   "Contact {0}": "Contactpersoon {0}",
   "Domain {0}": "Domein {0}",
+  // What ASP.NET Core says itself about a field with a wrong value.
+  "The {0} field is required.": "Dit veld is verplicht ({0}).",
+  "The field {0} must be a string with a maximum length of {1}.": "Dit veld mag hooguit {1} tekens hebben ({0}).",
+  "The field {0} must be a string with a minimum length of {1} and a maximum length of {2}.": "Dit veld heeft {1} tot {2} tekens ({0}).",
+  "The field {0} must be between {1} and {2}.": "De waarde moet tussen {1} en {2} liggen ({0}).",
+  "The field {0} must match the regular expression '{1}'.": "Dit veld heeft niet de juiste vorm ({0}).",
+  "The field {0} must be a string or array type with a maximum length of '{1}'.": "Dit veld mag hooguit {1} regels hebben ({0}).",
+  "The field {0} must be a string or array type with a minimum length of '{1}'.": "Dit veld heeft minstens {1} regels nodig ({0}).",
 }

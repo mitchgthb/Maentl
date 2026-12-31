@@ -13,7 +13,7 @@ import { Input } from "@/components/ui/input"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { outcomes, slack, sourceNames } from "@/lib/accuracy"
 import { addDays, errorMessage, formatDay, formatMinutes, formatShare, isoDate } from "@/lib/forms"
-import { fromServer, reasonFromServer, tr } from "@/lib/i18n"
+import { fromServer, reasonFromServer, recordedTitle, tr } from "@/lib/i18n"
 import { trNodes } from "@/lib/trNodes"
 
 const maxBytes = 1024 * 1024 // same limit as the server
@@ -32,7 +32,7 @@ const When: React.FC<{ from: string; to: string }> = ({ from, to }) => (
 /** Where a suggestion came from and why Midiora chose it: what is needed to fix it. */
 const Why: React.FC<{ title: string | null; reason: string; sources: ActivitySource[] }> = ({ title, reason, sources }) => (
   <>
-    {title && <span className="block [overflow-wrap:anywhere]">{title}</span>}
+    {title && <span className="block [overflow-wrap:anywhere]">{recordedTitle(title)}</span>}
     <span className="block text-xs text-muted-foreground">
       {[sources.map((s) => sourceNames[s]).join(", "), reasonFromServer(reason)].filter(Boolean).join(" · ")}
     </span>

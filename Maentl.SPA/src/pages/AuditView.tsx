@@ -19,7 +19,7 @@ import { ErrorText, Field, PageHeader, Select } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { useAuth } from "@/context/AuthContext"
-import { auditTypes, describeAudit, type AuditLine } from "@/lib/auditText"
+import { actorName, auditTypes, describeAudit, type AuditLine } from "@/lib/auditText"
 import { saveCsv } from "@/lib/download"
 import { errorMessage, formatTime, isoDate } from "@/lib/forms"
 import { can } from "@/lib/roles"
@@ -194,7 +194,7 @@ const AuditView: React.FC = () => {
               <Fragment key={e.id}>
                 <TableRow>
                   <TableCell className="whitespace-nowrap">{formatTime(e.at)}</TableCell>
-                  <TableCell>{e.actorEmail ?? "Midiora"}</TableCell>
+                  <TableCell>{actorName(e.actorEmail)}</TableCell>
                   <TableCell>{what}</TableCell>
                   <TableCell>{record}</TableCell>
                   <TableCell className="text-right">

@@ -23,9 +23,22 @@ export const auditTypes: Record<string, string> = {
   TimeExport: tr("Time export"),
   TimeSelfApproval: tr("Own time approved"),
   Restore: tr("Restore from a backup"),
+  ActivityEvent: tr("Captured activity"),
 }
 
 const actions: Record<string, string> = { Created: "{0} created", Updated: "{0} updated", Deleted: "{0} deleted" }
+
+/** Changes Midiora makes by itself, by the name the server gives them. */
+const automatic: Record<string, string> = {
+  system: tr("Midiora, by itself"),
+  "system:operator": tr("Midiora, server management"),
+  "system:retention": tr("Midiora, daily clean-up"),
+  "system:pilot-report": tr("Midiora, pilot report"),
+  "system:audit": tr("Midiora, log check"),
+}
+
+/** Who did it: an e-mail address, or Midiora. */
+export const actorName = (actor: string | null): string => (actor === null ? "Midiora" : (automatic[actor] ?? actor))
 
 type Values = Record<string, unknown>
 
@@ -60,7 +73,7 @@ export const describeAudit = (e: AuditEventResponse, names: ReadonlyMap<string, 
     if (Array.isArray(value)) return value.map(show).join(", ") || "—"
     if (typeof value === "object") return JSON.stringify(value)
     const text = String(value)
-    return names.get(text) ?? text
+    return names.get(text) ?? (text === "off" ? tr("off") : text)
   }
   const read = (key: string, value: unknown) =>
     key === "Roles" && Array.isArray(value) ? value.map((r) => roleLabel(String(r))).join(", ") : show(value)
@@ -76,7 +89,7 @@ export const describeAudit = (e: AuditEventResponse, names: ReadonlyMap<string, 
   const changed = (key: string) => e.action === "Updated" && key in after && !same(before[key], after[key])
   let what = tr(actions[e.action] ?? `{0} ${e.action.toLowerCase()}`, auditTypes[e.entityType] ?? e.entityType)
   if (e.entityType === "User" && changed("IsActive")) what = after.IsActive ? tr("Person reactivated") : tr("Person deactivated")
-  else if (e.entityType === "User" && changed(tr("Roles"))) what = tr("Roles changed")
+  else if (e.entityType === "User" && changed("Roles")) what = tr("Roles changed")
   else if (e.entityType === "User" && changed("TwoFactorEnabled")) what = after.TwoFactorEnabled ? tr("MFA set up") : tr("MFA reset")
   else if (e.entityType === "User" && changed("HasPassword")) what = tr("First password set")
   else if (e.entityType === "Device" && changed("RevokedAt")) what = tr("Device revoked")

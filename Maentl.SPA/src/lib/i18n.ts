@@ -73,5 +73,8 @@ export const toDutch = (text: string): string => {
 /** A message of the server (always English) in the chosen language. */
 export const fromServer = (text: string): string => (language === "nl" ? toDutch(text) : text)
 
+/** A recorded title as people read it: the extension stores every site that is not for work under one English name. */
+export const recordedTitle = (title: string | null): string | null => (title === "Other browsing" ? tr("Other browsing") : title)
+
 /** Why something was suggested: several reasons, with "; " in between. */
 export const reasonFromServer = (text: string): string => (language === "nl" ? text.split("; ").map(toDutch).join("; ").replace(/other browsing/g, "overig browsen") : text)
