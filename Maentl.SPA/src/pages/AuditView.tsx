@@ -22,15 +22,16 @@ import { auditTypes, describeAudit, type AuditLine } from "@/lib/auditText"
 import { saveCsv } from "@/lib/download"
 import { errorMessage, formatTime, isoDate } from "@/lib/forms"
 import { can } from "@/lib/roles"
+import { tr } from "@/lib/i18n"
 
 const pageSize = 100
 
 /** Whether the log is as it was written. The server works out every link of the chain again. */
 const Verification: React.FC = () => {
   const check = useVerifyAuditLog({ query: { staleTime: 5 * 60_000 } })
-  if (check.error) return <ErrorText>The log could not be checked: {errorMessage(check.error)}</ErrorText>
+  if (check.error) return <ErrorText>{tr("The log could not be checked: {0}", errorMessage(check.error))}</ErrorText>
   const result = check.data?.data
-  if (!result) return <p className="text-sm text-muted-foreground">Checking the log…</p>
+  if (!result) return <p className="text-sm text-muted-foreground">{tr("Checking the log…")}</p>
   if (!result.valid)
     return (
       <div
@@ -39,8 +40,7 @@ const Verification: React.FC = () => {
       >
         <ShieldAlert className="size-5 shrink-0" />
         <p>
-          The log was changed or is incomplete{result.firstBroken ? `, from event ${result.firstBroken}` : ""}. Leave
-          everything as it is and contact Midiora.
+          {tr("The log was changed or is incomplete{0}. Leave everything as it is and contact Midiora.", result.firstBroken ? tr(", from event {0}", result.firstBroken) : "")}
         </p>
       </div>
     )
@@ -48,10 +48,10 @@ const Verification: React.FC = () => {
     <p className="flex items-center gap-2 text-sm text-green-800">
       <ShieldCheck className="size-5 shrink-0" />
       <span>
-        Complete and unchanged: {result.events} events.{" "}
+        {tr("Complete and unchanged: {0} events.", result.events)}
         {result.anchoredAt
-          ? `Last checked against the copy of ${formatTime(result.anchoredAt)}.`
-          : "The first copy outside the database is still to be made; that happens every day."}
+          ? tr("Last checked against the copy of {0}.", formatTime(result.anchoredAt))
+          : tr("The first copy outside the database is still to be made; that happens every day.")}
       </span>
     </p>
   )
@@ -60,9 +60,9 @@ const Verification: React.FC = () => {
 const Details: React.FC<{ event: AuditEventResponse; changes: AuditLine["changes"] }> = ({ event, changes }) => (
   <>
     {event.detailsHidden ? (
-      <p>This is about someone&apos;s time. A firm admin sees that it changed, not what is in it.</p>
+      <p>{tr("This is about someone's time. A firm admin sees that it changed, not what is in it.")}</p>
     ) : changes.length === 0 ? (
-      <p>No values were recorded.</p>
+      <p>{tr("No values were recorded.")}</p>
     ) : (
       <dl className="space-y-1">
         {changes.map((c) => (
@@ -76,7 +76,7 @@ const Details: React.FC<{ event: AuditEventResponse; changes: AuditLine["changes
       </dl>
     )}
     <p className="mt-2 text-xs text-muted-foreground">
-      {event.ipAddress && `From address ${event.ipAddress}. `}Record {event.entityId}
+      {tr("{0}Record {1}", event.ipAddress && tr("From address {0}. ", event.ipAddress), event.entityId)}
     </p>
   </>
 )
@@ -101,7 +101,7 @@ const AuditView: React.FC = () => {
         ...(teams.data?.data ?? []).map((t): [string, string] => [t.id, t.name]),
         ...(services.data?.data ?? []).flatMap((s): [string, string][] => [
           [s.id, s.name],
-          ...s.prices.map((p, i): [string, string] => [p.id, i === 0 ? `${s.name}, first price` : `${s.name}, from ${p.validFrom}`]),
+          ...s.prices.map((p, i): [string, string] => [p.id, i === 0 ? tr("{0}, first price", s.name) : tr("{0}, from {1}", s.name, p.validFrom)]),
         ]),
       ]),
     [colleagues.data, teams.data, services.data],
@@ -131,32 +131,32 @@ const AuditView: React.FC = () => {
   return (
     <div>
       <PageHeader
-        title="Audit log"
-        description="Every change in your firm: who did what, and when. Exporting it is recorded too."
+        title={tr("Audit log")}
+        description={tr("Every change in your firm: who did what, and when. Exporting it is recorded too.")}
       >
         <Button
           variant="outline"
           disabled={!complete || download.isPending}
           onClick={() => download.mutate({ data: { actorId: actor || null, entityType: type || null, from, to } })}
         >
-          <Download /> Export
+          <Download /> {tr("Export")}
         </Button>
       </PageHeader>
 
       <Verification />
 
       <div className="my-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <Field label="Who did it">
+        <Field label={tr("Who did it")}>
           <Combobox
             value={actor}
             onChange={setActor}
-            emptyLabel="Everyone"
+            emptyLabel={tr("Everyone")}
             options={(colleagues.data?.data ?? []).map((c) => ({ value: c.id, label: c.displayName }))}
           />
         </Field>
-        <Field label="About">
+        <Field label={tr("About")}>
           <Select value={type} onChange={(e) => setType(e.target.value)}>
-            <option value="">Everything</option>
+            <option value="">{tr("Everything")}</option>
             {Object.entries(auditTypes).map(([value, label]) => (
               <option key={value} value={value}>
                 {label}
@@ -164,24 +164,24 @@ const AuditView: React.FC = () => {
             ))}
           </Select>
         </Field>
-        <Field label="From">
+        <Field label={tr("From")}>
           <Input type="date" min="2000-01-01" max={to || today} value={from} onChange={(e) => setFrom(e.target.value)} />
         </Field>
-        <Field label="To">
+        <Field label={tr("To")}>
           <Input type="date" min={from || "2000-01-01"} max={today} value={to} onChange={(e) => setTo(e.target.value)} />
         </Field>
       </div>
 
       <ErrorText>
-        {!complete ? "Choose a first and a last day, in that order." : error ? errorMessage(error) : null}
+        {!complete ? tr("Choose a first and a last day, in that order.") : error ? errorMessage(error) : null}
       </ErrorText>
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>When</TableHead>
-            <TableHead>Who</TableHead>
-            <TableHead>What</TableHead>
-            <TableHead>About</TableHead>
+            <TableHead>{tr("When")}</TableHead>
+            <TableHead>{tr("Who")}</TableHead>
+            <TableHead>{tr("What")}</TableHead>
+            <TableHead>{tr("About")}</TableHead>
             <TableHead />
           </TableRow>
         </TableHeader>
@@ -203,7 +203,7 @@ const AuditView: React.FC = () => {
                       aria-expanded={shown}
                       onClick={() => setOpen(shown ? null : e.id)}
                     >
-                      {shown ? <ChevronDown /> : <ChevronRight />} Details
+                      {shown ? <ChevronDown /> : <ChevronRight />} {tr("Details")}
                     </Button>
                   </TableCell>
                 </TableRow>
@@ -220,7 +220,7 @@ const AuditView: React.FC = () => {
           {complete && log.data && events.length === 0 && (
             <TableRow>
               <TableCell colSpan={5} className="text-center text-muted-foreground">
-                Nothing in this period.
+                {tr("Nothing in this period.")}
               </TableCell>
             </TableRow>
           )}
@@ -229,7 +229,7 @@ const AuditView: React.FC = () => {
       {log.hasNextPage && (
         <div className="mt-4 text-center">
           <Button variant="outline" disabled={log.isFetchingNextPage} onClick={() => log.fetchNextPage()}>
-            Show older
+            {tr("Show older")}
           </Button>
         </div>
       )}

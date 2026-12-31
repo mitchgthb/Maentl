@@ -2,6 +2,7 @@ using System.Drawing;
 using Microsoft.Extensions.Configuration;
 using Midiora.Desktop.Core;
 using Midiora.Desktop.Core.Sync;
+using static Midiora.Desktop.Core.Texts;
 
 namespace Midiora.Desktop.UI
 {
@@ -17,14 +18,14 @@ namespace Midiora.Desktop.UI
         private readonly TextBox _code = new() { Width = 160, CharacterCasing = CharacterCasing.Upper, MaxLength = 12 };
         private readonly TextBox _name = new() { Width = 320, MaxLength = 100 };
         private readonly Label _error = new() { AutoSize = true, ForeColor = Color.Firebrick, MaximumSize = new Size(420, 0) };
-        private readonly Button _pair = new() { Text = "Pair", AutoSize = true };
+        private readonly Button _pair = new() { Text = Tr("Pair"), AutoSize = true };
 
         public PairForm(MidioraApiClient api, AgentState state, IConfiguration config)
         {
             _api = api;
             _state = state;
 
-            Text = "Pair this computer with Midiora";
+            Text = Tr("Pair this computer with Midiora");
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = MinimizeBox = false;
             StartPosition = FormStartPosition.CenterScreen;
@@ -39,21 +40,20 @@ namespace Midiora.Desktop.UI
             var layout = new TableLayoutPanel { ColumnCount = 2, AutoSize = true, Dock = DockStyle.Fill };
             layout.Controls.Add(new Label
             {
-                Text = "In Midiora, open Devices → Pair a device, and type the code it shows.\n" +
-                       "The code has no 0, O, 1 or I. It works once, for 10 minutes.",
+                Text = Tr("In Midiora, open Devices → Pair a device, and type the code it shows.\nThe code has no 0, O, 1 or I. It works once, for 10 minutes."),
                 AutoSize = true,
                 MaximumSize = new Size(440, 0),
                 Margin = new Padding(0, 0, 0, 12),
             }, 0, 0);
             layout.SetColumnSpan(layout.GetControlFromPosition(0, 0)!, 2);
-            AddRow(layout, 1, "Pairing code", _code);
-            AddRow(layout, 2, "This computer", _name);
-            AddRow(layout, 3, "Midiora address", _server);
+            AddRow(layout, 1, Tr("Pairing code"), _code);
+            AddRow(layout, 2, Tr("This computer"), _name);
+            AddRow(layout, 3, Tr("Midiora address"), _server);
             layout.Controls.Add(_error, 0, 4);
             layout.SetColumnSpan(_error, 2);
 
             var buttons = new FlowLayoutPanel { FlowDirection = FlowDirection.RightToLeft, AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0, 12, 0, 0) };
-            var cancel = new Button { Text = "Cancel", AutoSize = true, DialogResult = DialogResult.Cancel };
+            var cancel = new Button { Text = Tr("Cancel"), AutoSize = true, DialogResult = DialogResult.Cancel };
             buttons.Controls.AddRange([cancel, _pair]);
             layout.Controls.Add(buttons, 0, 5);
             layout.SetColumnSpan(buttons, 2);
@@ -75,11 +75,11 @@ namespace Midiora.Desktop.UI
             _error.Text = "";
             Uri server;
             try { server = MidioraApiClient.ValidateServer(_server.Text); }
-            catch (ArgumentException e) { _error.Text = e.Message; return; }
+            catch (ArgumentException e) { _error.Text = Tr(e.Message); return; }
 
             var code = _code.Text.Trim();
             var name = _name.Text.Trim();
-            if (code.Length < 8 || name.Length == 0) { _error.Text = "Fill in the pairing code and a name for this computer."; return; }
+            if (code.Length < 8 || name.Length == 0) { _error.Text = Tr("Fill in the pairing code and a name for this computer."); return; }
 
             _pair.Enabled = false;
             UseWaitCursor = true;
@@ -95,11 +95,11 @@ namespace Midiora.Desktop.UI
             }
             catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
             {
-                _error.Text = $"Cannot reach Midiora at {server}. Check the address and your connection.";
+                _error.Text = Tr("Cannot reach Midiora at {0}. Check the address and your connection.", server);
             }
             catch (Exception e)
             {
-                _error.Text = e.Message;
+                _error.Text = Tr(e.Message);
             }
             finally
             {

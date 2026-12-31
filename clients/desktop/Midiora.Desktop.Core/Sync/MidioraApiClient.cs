@@ -163,7 +163,7 @@ namespace Midiora.Desktop.Core.Sync
 
         private static HttpRequestException NotMidiora() => new("The answer did not come from Midiora.");
 
-        private static string Answered(HttpResponseMessage response) => $"The server answered {(int)response.StatusCode}.";
+        private static string Answered(HttpResponseMessage response) => Texts.Tr("The server answered {0}.", (int)response.StatusCode);
 
         private static async Task<T> ReadAsync<T>(HttpResponseMessage response, CancellationToken ct) where T : class
         {

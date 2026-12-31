@@ -9,6 +9,7 @@ import { errorMessage } from "@/lib/forms"
 import { can } from "@/lib/roles"
 import { stepsLeft } from "@/lib/setup"
 import { useFirmSteps } from "@/lib/useSetup"
+import { tr } from "@/lib/i18n"
 
 /**
  * Everything a new firm has to do, in order. Each step is done on its own page; this one only shows how
@@ -24,13 +25,13 @@ const SetupView: React.FC = () => {
   return (
     <div className="max-w-3xl">
       <PageHeader
-        title="Set up your firm"
+        title={tr("Set up your firm")}
         description={
           !steps
             ? undefined
             : left === 0
-              ? "Your firm is ready. What is left below is up to you."
-              : `${left} ${left === 1 ? "step" : "steps"} to go before your firm can work. The optional ones can wait.`
+              ? tr("Your firm is ready. What is left below is up to you.")
+              : tr("{0} {1} to go before your firm can work. The optional ones can wait.", left, left === 1 ? tr("step") : tr("steps"))
         }
       />
       <ErrorText>{error ? errorMessage(error) : null}</ErrorText>
@@ -43,17 +44,17 @@ const SetupView: React.FC = () => {
                 <div className="min-w-0 flex-1 basis-64">
                   <h2 className="flex flex-wrap items-center gap-2 font-sans font-semibold">
                     {step.title}
-                    {step.optional && <Badge>optional</Badge>}
+                    {step.optional && <Badge>{tr("optional")}</Badge>}
                   </h2>
                   <p className="text-sm text-muted-foreground">{step.why}</p>
-                  {step.now && <p className="mt-1 text-sm">Now: {step.now}</p>}
+                  {step.now && <p className="mt-1 text-sm">{tr("Now: {0}", step.now)}</p>}
                 </div>
                 {can(user, step.needs) ? (
                   <Button asChild size="sm" variant={step === next ? "default" : "outline"}>
                     <Link to={step.path}>{step.action}</Link>
                   </Button>
                 ) : (
-                  !step.done && <span className="self-center text-sm text-muted-foreground">{step.who} does this</span>
+                  !step.done && <span className="self-center text-sm text-muted-foreground">{tr("{0} does this", step.who)}</span>
                 )}
               </CardContent>
             </Card>

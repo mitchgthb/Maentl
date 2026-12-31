@@ -1,28 +1,31 @@
 import type { AuditEventResponse } from "@/api/generated/model"
 import { roleLabel } from "@/lib/roles"
+import { tr } from "./i18n.ts"
 
 /** The kinds of records in the log, by the name the API uses. */
 export const auditTypes: Record<string, string> = {
-  User: "Person",
-  Invitation: "Invitation",
-  Passkey: "Passkey",
-  Team: "Team",
-  TeamMember: "Team member",
-  Device: "Device",
-  Tenant: "Firm settings",
-  MicrosoftDirectory: "Microsoft 365 for the firm",
-  MicrosoftConnection: "Microsoft 365 connection",
-  AuditExport: "Audit log export",
-  Client: "Client",
-  ClientContact: "Client contact",
-  Dossier: "Dossier",
-  ServiceType: "Service",
-  ServicePrice: "Service price",
-  TimeEntry: "Time entry",
-  TimeExport: "Time export",
-  TimeSelfApproval: "Own time approved",
-  Restore: "Restore from a backup",
+  User: tr("Person"),
+  Invitation: tr("Invitation"),
+  Passkey: tr("Passkey"),
+  Team: tr("Team"),
+  TeamMember: tr("Team member"),
+  Device: tr("Device"),
+  Tenant: tr("Firm settings"),
+  MicrosoftDirectory: tr("Microsoft 365 for the firm"),
+  MicrosoftConnection: tr("Microsoft 365 connection"),
+  AuditExport: tr("Audit log export"),
+  Client: tr("Client"),
+  ClientContact: tr("Client contact"),
+  Dossier: tr("Dossier"),
+  ServiceType: tr("Service"),
+  ServicePrice: tr("Service price"),
+  TimeEntry: tr("Time entry"),
+  TimeExport: tr("Time export"),
+  TimeSelfApproval: tr("Own time approved"),
+  Restore: tr("Restore from a backup"),
 }
+
+const actions: Record<string, string> = { Created: "{0} created", Updated: "{0} updated", Deleted: "{0} deleted" }
 
 type Values = Record<string, unknown>
 
@@ -53,7 +56,7 @@ export const describeAudit = (e: AuditEventResponse, names: ReadonlyMap<string, 
 
   const show = (value: unknown): string => {
     if (value === null || value === undefined || value === "") return "—"
-    if (typeof value === "boolean") return value ? "yes" : "no"
+    if (typeof value === "boolean") return value ? tr("yes") : tr("no")
     if (Array.isArray(value)) return value.map(show).join(", ") || "—"
     if (typeof value === "object") return JSON.stringify(value)
     const text = String(value)
@@ -65,26 +68,26 @@ export const describeAudit = (e: AuditEventResponse, names: ReadonlyMap<string, 
   const changes = Object.keys(all)
     .filter((key) => !same(before[key], after[key]))
     .map((key) => ({
-      field: key.replace(/([a-z])([A-Z])/g, "$1 $2"),
+      field: tr(key.replace(/([a-z])([A-Z])/g, "$1 $2")),
       before: read(key, before[key]),
       after: read(key, after[key]),
     }))
 
   const changed = (key: string) => e.action === "Updated" && key in after && !same(before[key], after[key])
-  let what = `${auditTypes[e.entityType] ?? e.entityType} ${e.action.toLowerCase()}`
-  if (e.entityType === "User" && changed("IsActive")) what = after.IsActive ? "Person reactivated" : "Person deactivated"
-  else if (e.entityType === "User" && changed("Roles")) what = "Roles changed"
-  else if (e.entityType === "User" && changed("TwoFactorEnabled")) what = after.TwoFactorEnabled ? "MFA set up" : "MFA reset"
-  else if (e.entityType === "User" && changed("HasPassword")) what = "First password set"
-  else if (e.entityType === "Device" && changed("RevokedAt")) what = "Device revoked"
-  else if (e.entityType === "MicrosoftDirectory") what = `Microsoft 365 switched ${e.action === "Deleted" ? "off" : "on"} for the firm`
-  else if (e.entityType === "MicrosoftConnection") what = e.action === "Deleted" ? "Microsoft 365 disconnected" : "Microsoft 365 connected"
-  else if (e.entityType === "Tenant" && e.action === "Created") what = "Firm created"
-  else if (e.entityType === "AuditExport") what = "Audit log exported"
-  else if (e.entityType === "TimeExport") what = "Approved time exported"
-  else if (e.entityType === "TimeSelfApproval") what = "Partner approved their own time"
+  let what = tr(actions[e.action] ?? `{0} ${e.action.toLowerCase()}`, auditTypes[e.entityType] ?? e.entityType)
+  if (e.entityType === "User" && changed("IsActive")) what = after.IsActive ? tr("Person reactivated") : tr("Person deactivated")
+  else if (e.entityType === "User" && changed(tr("Roles"))) what = tr("Roles changed")
+  else if (e.entityType === "User" && changed("TwoFactorEnabled")) what = after.TwoFactorEnabled ? tr("MFA set up") : tr("MFA reset")
+  else if (e.entityType === "User" && changed("HasPassword")) what = tr("First password set")
+  else if (e.entityType === "Device" && changed("RevokedAt")) what = tr("Device revoked")
+  else if (e.entityType === "MicrosoftDirectory") what = e.action === "Deleted" ? tr("Microsoft 365 switched off for the firm") : tr("Microsoft 365 switched on for the firm")
+  else if (e.entityType === "MicrosoftConnection") what = e.action === "Deleted" ? tr("Microsoft 365 disconnected") : tr("Microsoft 365 connected")
+  else if (e.entityType === "Tenant" && e.action === "Created") what = tr("Firm created")
+  else if (e.entityType === "AuditExport") what = tr("Audit log exported")
+  else if (e.entityType === "TimeExport") what = tr("Approved time exported")
+  else if (e.entityType === "TimeSelfApproval") what = tr("Partner approved their own time")
 
-  else if (e.entityType === "Restore") what = "Midiora was restored from a backup"
+  else if (e.entityType === "Restore") what = tr("Midiora was restored from a backup")
 
   const person = typeof all.UserId === "string" ? names.get(all.UserId) : undefined
   const own = all.DisplayName ?? all.Name ?? all.Title

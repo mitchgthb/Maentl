@@ -15,6 +15,7 @@ import { useShowMore } from "@/lib/showMore"
 import { Input } from "@/components/ui/input"
 import { errorMessage } from "@/lib/forms"
 import { constrain, rules } from "@/lib/inputRules"
+import { tr } from "@/lib/i18n"
 
 /** Every device in the firm: whose it is and when it was last seen, never what it captured. */
 const FirmDevicesView: React.FC = () => {
@@ -37,25 +38,25 @@ const FirmDevicesView: React.FC = () => {
   )
   const shown = useShowMore(devices, `${query} ${showRevoked}`)
   const confirmRevoke = (d: DeviceResponse) => {
-    if (window.confirm(`Revoke "${d.name}" of ${d.userName ?? "this person"}? It stops sending activity at once and must be paired again.`))
+    if (window.confirm(tr("Revoke \"{0}\" of {1}? It stops sending activity at once and must be paired again.", d.name, d.userName ?? tr("this person"))))
       revoke.mutate({ id: d.id })
   }
 
   return (
     <div>
       <PageHeader
-        title="Firm devices"
-        description="The desktop apps and browser extensions paired in your firm. What they record is visible only to their owner."
+        title={tr("Firm devices")}
+        description={tr("The desktop apps and browser extensions paired in your firm. What they record is visible only to their owner.")}
       />
       <div className="mb-4 flex flex-wrap items-center gap-4">
         <Input
-          aria-label="Search by person or device"
-          placeholder="Search by person or device"
+          aria-label={tr("Search by person or device")}
+          placeholder={tr("Search by person or device")}
           className="max-w-xs"
           {...constrain({ value: search, onChange: (e) => setSearch(e.target.value) }, rules.line(100))}
         />
         <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={showRevoked} onChange={(e) => setShowRevoked(e.target.checked)} /> Show revoked
+          <input type="checkbox" checked={showRevoked} onChange={(e) => setShowRevoked(e.target.checked)} /> {tr("Show revoked")}
         </label>
       </div>
       <ErrorText>{revoke.error ? errorMessage(revoke.error) : firm.error ? errorMessage(firm.error) : null}</ErrorText>

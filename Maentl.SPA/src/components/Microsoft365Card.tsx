@@ -14,6 +14,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { ErrorText } from "@/components/ui/field"
 import { errorMessage, formatTime } from "@/lib/forms"
 import { goToMicrosoft } from "@/lib/microsoft365"
+import { tr } from "@/lib/i18n"
 
 /** My own connection with Microsoft 365. Not shown while the firm has it off. */
 const Microsoft365Card: React.FC = () => {
@@ -33,53 +34,51 @@ const Microsoft365Card: React.FC = () => {
   const error = start.error ?? check.error ?? disconnect.error
 
   const stop = () => {
-    if (window.confirm("Disconnect Microsoft 365? Midiora deletes the connection at once.")) disconnect.mutate()
+    if (window.confirm(tr("Disconnect Microsoft 365? Midiora deletes the connection at once."))) disconnect.mutate()
   }
 
   return (
     <Card className="mt-4">
       <CardHeader>
-        <CardTitle>{connected ? "Microsoft 365 is connected" : again ? "Microsoft 365 needs you to connect again" : "Connect Microsoft 365"}</CardTitle>
+        <CardTitle>{connected ? tr("Microsoft 365 is connected") : again ? tr("Microsoft 365 needs you to connect again") : tr("Connect Microsoft 365")}</CardTitle>
         <CardDescription>
           {connected
-            ? `${mine.account}, since ${formatTime(mine.connectedAt!)}.`
+            ? tr("{0}, since {1}.", mine.account, formatTime(mine.connectedAt!))
             : again
-              ? `Microsoft no longer accepts the connection of ${mine.account}. That happens after a new password, for example.`
-              : "Your choice. Midiora works without it, and your colleagues are not told. The audit log of your firm shows it when you connect or disconnect."}
+              ? tr("Microsoft no longer accepts the connection of {0}. That happens after a new password, for example.", mine.account)
+              : tr("Your choice. Midiora works without it, and your colleagues are not told. The audit log of your firm shows it when you connect or disconnect.")}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
         <ul className="list-disc space-y-1 pl-5 text-sm">
-          <li>May read: time, subject and attendees of your appointments, and recipients, subject and time of your mail.</li>
-          <li>Never the text of a mail, notes or attachments, and it cannot send or change anything.</li>
+          <li>{tr("May read: time, subject and attendees of your appointments, and recipients, subject and time of your mail.")}</li>
+          <li>{tr("Never the text of a mail, notes or attachments, and it cannot send or change anything.")}</li>
           <li>
-            Your calendar and sent mail are read only when you open a day in your inbox. Kept of the calendar: finished appointments you organised or accepted, with their time and title, and
-            attendees who belong to a client. Appointments with nobody else in them only when they are clearly for a client.
+            {tr("Your calendar and sent mail are read only when you open a day in your inbox. Kept of the calendar: finished appointments you organised or accepted, with their time and title, and attendees who belong to a client. Appointments with nobody else in them only when they are clearly for a client.")}
           </li>
-          <li>Never kept: appointments you marked private, all-day, free and out of office.</li>
+          <li>{tr("Never kept: appointments you marked private, all-day, free and out of office.")}</li>
           <li>
-            Kept of the mail you sent: only messages that are clearly for a client, with their time and subject, and recipients who belong to a client. Microsoft does
-            not tell Midiora which messages you marked private. Mail you received is not read.
+            {tr("Kept of the mail you sent: only messages that are clearly for a client, with their time and subject, and recipients who belong to a client. Microsoft does not tell Midiora which messages you marked private. Mail you received is not read.")}
           </li>
-          <li>You can delete each appointment and message below. Disconnecting stops the reading; what was read stays until you delete it or it expires.</li>
+          <li>{tr("You can delete each appointment and message below. Disconnecting stops the reading; what was read stays until you delete it or it expires.")}</li>
         </ul>
         <div className="flex flex-wrap items-center gap-2">
           {!connected && (
             <Button disabled={busy} onClick={() => start.mutate()}>
-              {again ? "Connect again" : "Connect my account"}
+              {again ? tr("Connect again") : tr("Connect my account")}
             </Button>
           )}
           {connected && (
             <Button variant="outline" disabled={busy} onClick={() => check.mutate()}>
-              Check the connection
+              {tr("Check the connection")}
             </Button>
           )}
           {(connected || again) && (
             <Button variant="outline" disabled={busy} onClick={stop}>
-              Disconnect
+              {tr("Disconnect")}
             </Button>
           )}
-          {checked && connected && !check.isPending && !check.error && <span className="text-sm text-green-700">It works.</span>}
+          {checked && connected && !check.isPending && !check.error && <span className="text-sm text-green-700">{tr("It works.")}</span>}
           <ErrorText>{error ? errorMessage(error) : null}</ErrorText>
         </div>
       </CardContent>

@@ -5,16 +5,17 @@ import { Button } from "@/components/ui/button"
 import { ErrorText } from "@/components/ui/field"
 import { useAuth } from "@/context/AuthContext"
 import { errorMessage } from "@/lib/forms"
+import { tr } from "@/lib/i18n"
 
 const reasons = {
-  WrongClient: "Wrong client",
-  WrongDossier: "Right client, wrong dossier",
-  WrongTime: "The time is wrong",
-  ShouldBeSplit: "This is more than one piece of work",
-  NotWork: "This is not work",
-  SomethingElse: "Something else",
+  WrongClient: tr("Wrong client"),
+  WrongDossier: tr("Right client, wrong dossier"),
+  WrongTime: tr("The time is wrong"),
+  ShouldBeSplit: tr("This is more than one piece of work"),
+  NotWork: tr("This is not work"),
+  SomethingElse: tr("Something else"),
 }
-const sources = { Desktop: "Programs on your computer", Browser: "Websites", Mail: "Sent mail", Calendar: "Calendar", Other: "Other" }
+const sources = { Desktop: tr("Programs on your computer"), Browser: tr("Websites"), Mail: tr("Sent mail"), Calendar: tr("Calendar"), Other: tr("Other") }
 
 /**
  * "This is wrong", for the pilot: sends a reason and the source, nothing else, and shows that first. Only there when the
@@ -29,7 +30,7 @@ const WrongSuggestion: React.FC<{ id: string }> = ({ id }) => {
   const [error, setError] = useState<string | null>(null)
 
   if (!user?.features.includes("WrongSuggestion")) return null
-  if (state === "sent") return <span className="px-3 text-sm text-muted-foreground">Sent, thank you</span>
+  if (state === "sent") return <span className="px-3 text-sm text-muted-foreground">{tr("Sent, thank you")}</span>
 
   const url = `/api/wrong-suggestions/${id}`
   const open = async () => {
@@ -59,7 +60,7 @@ const WrongSuggestion: React.FC<{ id: string }> = ({ id }) => {
   return (
     <>
       <Button size="sm" variant="ghost" onClick={() => void open()}>
-        <Flag /> This is wrong
+        <Flag /> {tr("This is wrong")}
       </Button>
       <dialog
         ref={dialog}
@@ -74,7 +75,7 @@ const WrongSuggestion: React.FC<{ id: string }> = ({ id }) => {
           }}
         >
           <h2 id={`wrong-${id}`} className="text-lg font-semibold">
-            What is wrong with this suggestion?
+            {tr("What is wrong with this suggestion?")}
           </h2>
           <div className="grid gap-2 text-sm">
             {Object.entries(reasons).map(([value, label]) => (
@@ -85,18 +86,18 @@ const WrongSuggestion: React.FC<{ id: string }> = ({ id }) => {
             ))}
           </div>
           <div className="rounded-md bg-gray-50 p-3 text-sm">
-            <p className="font-medium">This is all that is sent to the makers of Midiora:</p>
-            <p>Reason: {reason ? reasons[reason] : "pick one above"}</p>
-            <p>Where it came from: {source ? sources[source] : "…"}</p>
-            <p className="mt-2 text-muted-foreground">Not your name, your firm, the client, a title or the time. The suggestion stays here, for you to correct.</p>
+            <p className="font-medium">{tr("This is all that is sent to the makers of Midiora:")}</p>
+            <p>{tr("Reason: {0}", reason ? reasons[reason] : tr("pick one above"))}</p>
+            <p>{tr("Where it came from: {0}", source ? sources[source] : "…")}</p>
+            <p className="mt-2 text-muted-foreground">{tr("Not your name, your firm, the client, a title or the time. The suggestion stays here, for you to correct.")}</p>
           </div>
           <ErrorText>{error}</ErrorText>
           <div className="flex justify-end gap-2">
             <Button type="button" variant="ghost" onClick={() => dialog.current?.close()}>
-              Cancel
+              {tr("Cancel")}
             </Button>
             <Button type="submit" disabled={!reason || !source || state === "sending"}>
-              Send
+              {tr("Send")}
             </Button>
           </div>
         </form>

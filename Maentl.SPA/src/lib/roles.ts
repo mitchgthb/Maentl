@@ -1,5 +1,6 @@
 import { UserRole } from "@/api/generated/model"
 import type { SessionUser } from "@/services/authService"
+import { tr } from "./i18n.ts"
 
 /** The server's permissions (Enums/Permission.cs) that the web app asks about. */
 export type Permission =
@@ -24,11 +25,11 @@ export const homePath = (user: SessionUser | null): string => (can(user, "OwnWor
 
 /** The roles as people know them, and what each one adds. The names in the API are older. */
 export const roleInfo: { role: UserRole; label: string; adds: string }[] = [
-  { role: UserRole.Consultant, label: "Employee", adds: "does client work and keeps their own time" },
-  { role: UserRole.Assistant, label: "Assistant", adds: "own time, and keeps clients and dossiers up to date" },
-  { role: UserRole.Manager, label: "Team lead", adds: "sees and approves the confirmed time of teams they lead" },
-  { role: UserRole.Partner, label: "Partner", adds: "services and rates, confirmed time of the whole firm, and exporting it" },
-  { role: UserRole.Admin, label: "Firm admin", adds: "people, teams, devices, settings and audit log; nobody's time" },
+  { role: UserRole.Consultant, label: tr("Employee"), adds: tr("does client work and keeps their own time") },
+  { role: UserRole.Assistant, label: tr("Assistant"), adds: tr("own time, and keeps clients and dossiers up to date") },
+  { role: UserRole.Manager, label: tr("Team lead"), adds: tr("sees and approves the confirmed time of teams they lead") },
+  { role: UserRole.Partner, label: tr("Partner"), adds: tr("services and rates, confirmed time of the whole firm, and exporting it") },
+  { role: UserRole.Admin, label: tr("Firm admin"), adds: tr("people, teams, devices, settings and audit log; nobody's time") },
 ]
 
 export const roleLabel = (role: string): string => roleInfo.find((r) => r.role === role)?.label ?? role

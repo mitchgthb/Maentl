@@ -3,6 +3,7 @@ import { useState } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 import { Download } from "lucide-react"
 import { useExportTimeEntries, useListTimeExports } from "@/api/generated/endpoints/time-entries/time-entries"
+import PeriodButtons from "@/components/PeriodButtons"
 import { Button } from "@/components/ui/button"
 import { ShowMore } from "@/components/ui/show-more"
 import { useShowMore } from "@/lib/showMore"
@@ -12,6 +13,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { saveCsv } from "@/lib/download"
 import { addDays, errorMessage, formatDay, formatMinutes, formatTime, isoDate, monthStart } from "@/lib/forms"
 import { refreshTime } from "@/lib/timeQueries"
+import { tr } from "@/lib/i18n"
 
 /** Approved time as a file, for invoicing or the firm's own administration. For partners. */
 const ExportView: React.FC = () => {
@@ -36,7 +38,7 @@ const ExportView: React.FC = () => {
 
   return (
     <div>
-      <PageHeader title="Export" description="Approved time as a CSV file that opens in Excel." />
+      <PageHeader title={tr("Export")} description={tr("Approved time as a CSV file that opens in Excel.")} />
 
       <form
         className="mb-2 flex flex-wrap items-end gap-4"
@@ -45,27 +47,34 @@ const ExportView: React.FC = () => {
           download.mutate({ data: { from, to, includeExported } })
         }}
       >
-        <Field label="From">
+        <PeriodButtons
+          from={from}
+          to={to}
+          onPick={(period) => {
+            setFrom(period.from)
+            setTo(period.to)
+          }}
+        />
+        <Field label={tr("From")}>
           <Input type="date" min="2000-01-01" max={to || today} value={from} onChange={(e) => setFrom(e.target.value)} />
         </Field>
-        <Field label="To">
+        <Field label={tr("To")}>
           <Input type="date" min={from || "2000-01-01"} max={today} value={to} onChange={(e) => setTo(e.target.value)} />
         </Field>
         <label className="flex items-center gap-2 pb-2 text-sm">
           <input type="checkbox" checked={includeExported} onChange={(e) => setIncludeExported(e.target.checked)} />
-          Also what was exported before
+          {tr("Also what was exported before")}
         </label>
         <Button type="submit" disabled={!complete || download.isPending}>
-          <Download /> Export
+          <Download /> {tr("Export")}
         </Button>
       </form>
       <p className="mb-4 max-w-3xl text-sm text-muted-foreground">
-        The file holds names of clients and colleagues: keep it only as long as you need it. Midiora keeps no copy. Exported
-        time is marked, so the next file does not hold it twice. Colleagues see that you exported their time.
+        {tr("The file holds names of clients and colleagues: keep it only as long as you need it. Midiora keeps no copy. Exported time is marked, so the next file does not hold it twice. Colleagues see that you exported their time.")}
       </p>
       <ErrorText>
         {!complete
-          ? "Choose a first and a last day, in that order."
+          ? tr("Choose a first and a last day, in that order.")
           : download.error
             ? errorMessage(download.error)
             : exports.error
@@ -73,15 +82,15 @@ const ExportView: React.FC = () => {
               : null}
       </ErrorText>
 
-      <h2 className="mb-2 mt-8 text-lg font-semibold">Earlier exports</h2>
+      <h2 className="mb-2 mt-8 text-lg font-semibold">{tr("Earlier exports")}</h2>
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>When</TableHead>
-            <TableHead>Who</TableHead>
-            <TableHead>Period</TableHead>
-            <TableHead className="text-right">Entries</TableHead>
-            <TableHead className="text-right">Time</TableHead>
+            <TableHead>{tr("When")}</TableHead>
+            <TableHead>{tr("Who")}</TableHead>
+            <TableHead>{tr("Period")}</TableHead>
+            <TableHead className="text-right">{tr("Entries")}</TableHead>
+            <TableHead className="text-right">{tr("Time")}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -91,7 +100,7 @@ const ExportView: React.FC = () => {
               <TableCell>{e.by}</TableCell>
               <TableCell>
                 {formatDay(e.from)} – {formatDay(e.to)}
-                {e.includeExported && <span className="ml-2 text-xs text-muted-foreground">with earlier exports</span>}
+                {e.includeExported && <span className="ml-2 text-xs text-muted-foreground">{tr("with earlier exports")}</span>}
               </TableCell>
               <TableCell className="text-right tabular-nums">{e.entries}</TableCell>
               <TableCell className="text-right tabular-nums">{formatMinutes(e.minutes)}</TableCell>
@@ -100,7 +109,7 @@ const ExportView: React.FC = () => {
           {exports.data && rows.length === 0 && (
             <TableRow>
               <TableCell colSpan={5} className="text-center text-muted-foreground">
-                Nothing was exported yet.
+                {tr("Nothing was exported yet.")}
               </TableCell>
             </TableRow>
           )}

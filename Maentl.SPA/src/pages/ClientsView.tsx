@@ -22,6 +22,7 @@ import { useAuth } from "@/context/AuthContext"
 import { blankToNull, errorMessage, payloadResolver, splitList, splitNames } from "@/lib/forms"
 import { constrain, rules } from "@/lib/inputRules"
 import { can } from "@/lib/roles"
+import { tr } from "@/lib/i18n"
 
 interface ClientForm {
   clientNumber: string
@@ -75,38 +76,38 @@ const ClientEditor: React.FC<{ client?: ClientResponse; onDone: () => void }> = 
   return (
     <Card className="mb-6">
       <CardHeader>
-        <CardTitle>{client ? `Edit ${client.name}` : "New client"}</CardTitle>
+        <CardTitle>{client ? tr("Edit {0}", client.name) : tr("New client")}</CardTitle>
       </CardHeader>
       <CardContent>
         <form onSubmit={submit} className="grid gap-4 md:grid-cols-2" noValidate>
-          <Field label="Client number" error={errors.clientNumber?.message}>
+          <Field label={tr("Client number")} error={errors.clientNumber?.message}>
             <Input {...constrain(form.register("clientNumber"), rules.clientNumber())} autoComplete="off" />
           </Field>
-          <Field label="Name" error={errors.name?.message}>
+          <Field label={tr("Name")} error={errors.name?.message}>
             <Input {...constrain(form.register("name"), rules.line(200))} autoComplete="off" />
           </Field>
-          <Field label="KvK number (8 digits)" error={errors.kvkNumber?.message}>
+          <Field label={tr("KvK number (8 digits)")} error={errors.kvkNumber?.message}>
             <Input {...constrain(form.register("kvkNumber"), rules.kvk())} autoComplete="off" />
           </Field>
-          <Field label="VAT number (NL…B..)" error={errors.vatNumber?.message}>
+          <Field label={tr("VAT number (NL…B..)")} error={errors.vatNumber?.message}>
             <Input {...constrain(form.register("vatNumber"), rules.vat())} placeholder="NL123456789B01" autoComplete="off" />
           </Field>
-          <Field label="Mail domains (comma separated)" error={errors.emailDomains?.message}>
+          <Field label={tr("Mail domains (comma separated)")} error={errors.emailDomains?.message}>
             <Input {...constrain(form.register("emailDomains"), rules.domains(1000))} placeholder="jansen.nl" autoComplete="off" />
           </Field>
-          <Field label="Folder name patterns (comma separated)" error={errors.folderPatterns?.message}>
+          <Field label={tr("Folder name patterns (comma separated)")} error={errors.folderPatterns?.message}>
             <Input {...constrain(form.register("folderPatterns"), rules.folders(1000))} placeholder="1001 Jansen" autoComplete="off" />
           </Field>
           <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" {...form.register("isActive")} /> Active
+            <input type="checkbox" {...form.register("isActive")} /> {tr("Active")}
           </label>
           <div className="flex items-center justify-end gap-2 md:col-span-2">
             <ErrorText>{mutation.error ? errorMessage(mutation.error) : null}</ErrorText>
             <Button type="button" variant="outline" onClick={onDone}>
-              Cancel
+              {tr("Cancel")}
             </Button>
             <Button type="submit" disabled={form.formState.isSubmitting}>
-              Save
+              {tr("Save")}
             </Button>
           </div>
         </form>
@@ -129,14 +130,14 @@ const ClientsView: React.FC = () => {
 
   return (
     <div>
-      <PageHeader title="Clients" description="Client numbers, mail domains and contacts used to link work to clients.">
+      <PageHeader title={tr("Clients")} description={tr("Client numbers, mail domains and contacts used to link work to clients.")}>
         {canEdit && (
           <>
             <Button variant="outline" onClick={() => setImporting((v) => !v)}>
-              <Upload /> Import
+              <Upload /> {tr("Import")}
             </Button>
             <Button onClick={() => setEditing("new")}>
-              <Plus /> New client
+              <Plus /> {tr("New client")}
             </Button>
           </>
         )}
@@ -154,13 +155,13 @@ const ClientsView: React.FC = () => {
       <div className="mb-4 flex flex-wrap items-center gap-4">
         <Input
           className="max-w-sm"
-          placeholder="Search name or number"
+          placeholder={tr("Search name or number")}
           {...constrain({ value: search, onChange: (e) => setSearch(e.target.value) }, rules.line(100))}
-          aria-label="Search clients"
+          aria-label={tr("Search clients")}
         />
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={includeInactive} onChange={(e) => setIncludeInactive(e.target.checked)} />
-          Show inactive
+          {tr("Show inactive")}
         </label>
       </div>
 
@@ -168,12 +169,12 @@ const ClientsView: React.FC = () => {
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>Number</TableHead>
-            <TableHead>Name</TableHead>
+            <TableHead>{tr("Number")}</TableHead>
+            <TableHead>{tr("Name")}</TableHead>
             <TableHead>KvK</TableHead>
-            <TableHead>VAT</TableHead>
-            <TableHead>Mail domains</TableHead>
-            <TableHead>Contacts</TableHead>
+            <TableHead>{tr("VAT")}</TableHead>
+            <TableHead>{tr("Mail domains")}</TableHead>
+            <TableHead>{tr("Contacts")}</TableHead>
             {canEdit && <TableHead />}
           </TableRow>
         </TableHeader>
@@ -182,7 +183,7 @@ const ClientsView: React.FC = () => {
             <TableRow key={c.id}>
               <TableCell className="font-mono">{c.clientNumber}</TableCell>
               <TableCell>
-                {c.name} {!c.isActive && <Badge>inactive</Badge>}
+                {c.name} {!c.isActive && <Badge>{tr("inactive")}</Badge>}
               </TableCell>
               <TableCell>{c.kvkNumber ?? "—"}</TableCell>
               <TableCell>{c.vatNumber ?? "—"}</TableCell>
@@ -191,7 +192,7 @@ const ClientsView: React.FC = () => {
               {canEdit && (
                 <TableCell className="text-right">
                   <Button variant="ghost" size="sm" onClick={() => setEditing(c)}>
-                    Edit
+                    {tr("Edit")}
                   </Button>
                 </TableCell>
               )}
@@ -200,7 +201,7 @@ const ClientsView: React.FC = () => {
           {!clients.isPending && rows.length === 0 && (
             <TableRow>
               <TableCell colSpan={7} className="text-center text-muted-foreground">
-                No clients found.
+                {tr("No clients found.")}
               </TableCell>
             </TableRow>
           )}

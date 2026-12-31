@@ -2,6 +2,7 @@ import { ext, type Message, type Reply, type Status, type TodayItem, type Tracki
 import { ApiError, pauseRuns, MidioraApi, usableDomains, validateServer, webPause, type Credential } from "./core/api.ts"
 import { browserName, emptyQueue, enqueue, pruneSent, removePending, syncOnce, toRequest, wholeQueue, type QueueState } from "./core/queue.ts"
 import { describe, emptyState, observe, type Page, type TrackerState } from "./core/tracker.ts"
+import { tr } from "./core/texts.ts"
 
 // The background of the extension. It watches which tab is in front (only while a browser
 // window has focus and the user is active), turns that into work blocks and sends them to
@@ -169,10 +170,10 @@ async function status(): Promise<Status> {
 async function updateBadge(): Promise<void> {
   const s = await status()
   const badge: Record<TrackingStatus, [string, string, string]> = {
-    "not-paired": ["!", "#b91c1c", "Midiora: not paired"],
-    tracking: ["", "#15803d", `Midiora: recording business sites for ${s.userEmail ?? ""}`],
-    paused: ["II", "#6b7280", "Midiora: paused"],
-    offline: ["…", "#b45309", "Midiora: offline, activity is kept until Midiora can be reached"],
+    "not-paired": ["!", "#b91c1c", tr("Midiora: not paired")],
+    tracking: ["", "#15803d", tr("Midiora: recording business sites for {0}", s.userEmail ?? "")],
+    paused: ["II", "#6b7280", tr("Midiora: paused")],
+    offline: ["…", "#b45309", tr("Midiora: offline, activity is kept until Midiora can be reached")],
   }
   const [text, color, title] = badge[s.status]
   await ext.action.setBadgeText({ text })

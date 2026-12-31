@@ -2,6 +2,7 @@ import * as React from "react"
 import { ChevronDown, X } from "lucide-react"
 import { rules } from "@/lib/inputRules"
 import { cn } from "@/lib/utils"
+import { tr } from "@/lib/i18n"
 
 /** What can be typed to search: one line, as long as the API accepts. */
 const searchRule = rules.line(100)
@@ -61,7 +62,7 @@ export const Combobox: React.FC<ComboboxProps> = ({
   value,
   onChange,
   options,
-  placeholder = "Type to search…",
+  placeholder = tr("Type to search…"),
   emptyLabel,
   clearable = true,
   valueLabel,
@@ -181,8 +182,8 @@ export const Combobox: React.FC<ComboboxProps> = ({
       {clearable && value !== "" && !disabled ? (
         <button
           type="button"
-          aria-label="Clear selection"
-          title="Clear selection"
+          aria-label={tr("Clear selection")}
+          title={tr("Clear selection")}
           className="absolute right-1.5 top-2 rounded p-1 text-muted-foreground hover:bg-secondary hover:text-secondary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           onMouseDown={(e) => e.preventDefault()}
           onClick={(e) => {
@@ -240,17 +241,17 @@ export const Combobox: React.FC<ComboboxProps> = ({
           })}
           {shown.length === 0 && (
             <li role="presentation" className="px-3 py-2 text-muted-foreground">
-              {loading ? "Searching…" : "Nothing found"}
+              {loading ? tr("Searching…") : tr("Nothing found")}
             </li>
           )}
           {all.length > shown.length && (
             <li role="presentation" className="border-t px-3 pt-2 text-xs text-muted-foreground">
-              {shown.length} of {all.length} shown, type more to narrow it down
+              {tr("{0} of {1} shown, type more to narrow it down", shown.length, all.length)}
             </li>
           )}
           {loading && shown.length > 0 && (
             <li role="presentation" className="px-3 pt-1 text-xs text-muted-foreground">
-              Searching…
+              {tr("Searching…")}
             </li>
           )}
         </ul>

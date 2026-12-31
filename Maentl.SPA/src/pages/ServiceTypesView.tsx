@@ -28,6 +28,7 @@ import { chargeBases, chargeBasisExplains, chargeBasisLabel, usesFee } from "@/l
 import { errorMessage, formatDay, formatMinutes, formatMoney, isoDate, payloadResolver, toNumberOrNull } from "@/lib/forms"
 import { constrain, rules } from "@/lib/inputRules"
 import { can } from "@/lib/roles"
+import { tr } from "@/lib/i18n"
 
 interface ServiceTypeForm {
   name: string
@@ -52,7 +53,7 @@ const noService: ServiceTypeForm = {
 }
 
 const BasisSelect = ({ registration, basis, disabled, error }: { registration: UseFormRegisterReturn; basis: ChargeBasis; disabled?: boolean; error?: string }) => (
-  <Field label="Charge basis" error={error} className="md:col-span-3">
+  <Field label={tr("Charge basis")} error={error} className="md:col-span-3">
     <Select {...registration} disabled={disabled}>
       {chargeBases.map((b) => (
         <option key={b.basis} value={b.basis}>
@@ -94,25 +95,25 @@ const NewService: React.FC<{ onDone: () => void }> = ({ onDone }) => {
   return (
     <Card className="mb-6">
       <CardHeader>
-        <CardTitle>New service</CardTitle>
+        <CardTitle>{tr("New service")}</CardTitle>
       </CardHeader>
       <CardContent>
         <form onSubmit={submit} className="grid gap-4 md:grid-cols-3" noValidate>
-          <Field label="Name" error={errors.name?.message} className="md:col-span-3">
+          <Field label={tr("Name")} error={errors.name?.message} className="md:col-span-3">
             <Input {...constrain(form.register("name"), rules.line(200))} placeholder="IB-aangifte" autoComplete="off" />
           </Field>
           <label className="flex items-center gap-2 text-sm md:col-span-3">
             <input type="checkbox" {...form.register("isInternal")} />
-            Internal category (training, office work, sales…): not billed, not used on client dossiers
+            {tr("Internal category (training, office work, sales…): not billed, not used on client dossiers")}
           </label>
           <BasisSelect registration={form.register("chargeBasis")} basis={basis} disabled={internal} error={errors.chargeBasis?.message} />
-          <Field label="Standard minutes" error={errors.standardMinutes?.message}>
+          <Field label={tr("Standard minutes")} error={errors.standardMinutes?.message}>
             <Input {...constrain(form.register("standardMinutes"), rules.digits(5))} autoComplete="off" />
           </Field>
-          <Field label="Hourly rate (€)" error={errors.hourlyRate?.message}>
+          <Field label={tr("Hourly rate (€)")} error={errors.hourlyRate?.message}>
             <Input {...constrain(form.register("hourlyRate"), rules.money(5))} placeholder="125.00" disabled={internal} autoComplete="off" />
           </Field>
-          <Field label="Standard fee (€)" error={errors.fixedFee?.message}>
+          <Field label={tr("Standard fee (€)")} error={errors.fixedFee?.message}>
             <Input {...constrain(form.register("fixedFee"), rules.money(7))} placeholder="450.00" disabled={internal} autoComplete="off" />
           </Field>
           {!internal && <p className="text-xs text-muted-foreground md:col-span-3">{feeHint}</p>}
@@ -120,24 +121,23 @@ const NewService: React.FC<{ onDone: () => void }> = ({ onDone }) => {
             <label className="flex items-start gap-2 text-sm md:col-span-3">
               <input type="checkbox" className="mt-1" {...form.register("feeOncePerDossier")} />
               <span>
-                Charge the standard fee once per dossier
+                {tr("Charge the standard fee once per dossier")}
                 <span className="block text-xs text-muted-foreground">
-                  On: for a tax return worked on in several sittings, by anyone. Extra time is counted over all of it. Off: every time entry gets the
-                  fee, as for a mail, a meeting or a return per quarter.
+                  {tr("On: for a tax return worked on in several sittings, by anyone. Extra time is counted over all of it. Off: every time entry gets the fee, as for a mail, a meeting or a return per quarter.")}
                 </span>
               </span>
             </label>
           )}
           <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" {...form.register("isActive")} /> Active
+            <input type="checkbox" {...form.register("isActive")} /> {tr("Active")}
           </label>
           <div className="flex items-center justify-end gap-2 md:col-span-2">
             <ErrorText>{create.error ? errorMessage(create.error) : null}</ErrorText>
             <Button type="button" variant="outline" onClick={onDone}>
-              Cancel
+              {tr("Cancel")}
             </Button>
             <Button type="submit" disabled={form.formState.isSubmitting}>
-              Save
+              {tr("Save")}
             </Button>
           </div>
         </form>
@@ -146,7 +146,7 @@ const NewService: React.FC<{ onDone: () => void }> = ({ onDone }) => {
   )
 }
 
-const feeHint = "Without a standard fee, the standard time at the hourly rate is used."
+const feeHint = tr("Without a standard fee, the standard time at the hourly rate is used.")
 
 interface PriceForm {
   validFrom: string
@@ -186,14 +186,14 @@ const Prices: React.FC<{ service: ServiceTypeResponse }> = ({ service }) => {
 
   return (
     <div className="mt-6 border-t pt-4">
-      <h3 className="mb-2 font-semibold">Prices</h3>
+      <h3 className="mb-2 font-semibold">{tr("Prices")}</h3>
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>From</TableHead>
-            <TableHead>Standard time</TableHead>
-            <TableHead>Hourly rate</TableHead>
-            <TableHead>Standard fee</TableHead>
+            <TableHead>{tr("From")}</TableHead>
+            <TableHead>{tr("Standard time")}</TableHead>
+            <TableHead>{tr("Hourly rate")}</TableHead>
+            <TableHead>{tr("Standard fee")}</TableHead>
             <TableHead />
           </TableRow>
         </TableHeader>
@@ -201,8 +201,8 @@ const Prices: React.FC<{ service: ServiceTypeResponse }> = ({ service }) => {
           {service.prices.map((p, i) => (
             <TableRow key={p.id}>
               <TableCell>
-                {i === 0 ? "The beginning" : formatDay(p.validFrom)} {p === current && <Badge tone="green">now</Badge>}
-                {p.validFrom > today && <Badge tone="blue">planned</Badge>}
+                {i === 0 ? tr("The beginning") : formatDay(p.validFrom)} {p === current && <Badge tone="green">{tr("now")}</Badge>}
+                {p.validFrom > today && <Badge tone="blue">{tr("planned")}</Badge>}
               </TableCell>
               <TableCell>{formatMinutes(p.standardMinutes)}</TableCell>
               <TableCell>{formatMoney(p.hourlyRate)}</TableCell>
@@ -216,7 +216,7 @@ const Prices: React.FC<{ service: ServiceTypeResponse }> = ({ service }) => {
                     disabled={cancel.isPending}
                     onClick={() => cancel.mutate({ id: service.id, validFrom: p.validFrom })}
                   >
-                    Take back
+                    {tr("Take back")}
                   </Button>
                 )}
               </TableCell>
@@ -226,24 +226,24 @@ const Prices: React.FC<{ service: ServiceTypeResponse }> = ({ service }) => {
       </Table>
 
       <form onSubmit={submit} className="mt-4 grid gap-4 md:grid-cols-4" noValidate>
-        <Field label="New price from">
+        <Field label={tr("New price from")}>
           <Input type="date" min="2000-01-01" max="2100-12-31" {...form.register("validFrom")} />
         </Field>
-        <Field label="Standard minutes" error={errors.standardMinutes?.message}>
+        <Field label={tr("Standard minutes")} error={errors.standardMinutes?.message}>
           <Input {...constrain(form.register("standardMinutes"), rules.digits(5))} autoComplete="off" />
         </Field>
-        <Field label="Hourly rate (€)" error={errors.hourlyRate?.message}>
+        <Field label={tr("Hourly rate (€)")} error={errors.hourlyRate?.message}>
           <Input {...constrain(form.register("hourlyRate"), rules.money(5))} autoComplete="off" />
         </Field>
-        <Field label="Standard fee (€)" error={errors.fixedFee?.message}>
+        <Field label={tr("Standard fee (€)")} error={errors.fixedFee?.message}>
           <Input {...constrain(form.register("fixedFee"), rules.money(7))} autoComplete="off" />
         </Field>
         <p className="text-xs text-muted-foreground md:col-span-3">
-          Work done on or after this date is charged at the new price, drafts included. Time that is already confirmed keeps its amount. {feeHint}
+          {tr("Work done on or after this date is charged at the new price, drafts included. Time that is already confirmed keeps its amount. {0}", feeHint)}
         </p>
         <div className="flex items-start justify-end">
           <Button type="submit" disabled={set.isPending || validFrom === ""}>
-            {corrects ? "Correct this price" : "Set price"}
+            {corrects ? tr("Correct this price") : tr("Set price")}
           </Button>
         </div>
         <div className="md:col-span-4">
@@ -285,18 +285,18 @@ const EditService: React.FC<{ service: ServiceTypeResponse; onDone: () => void }
   return (
     <Card className="mb-6">
       <CardHeader>
-        <CardTitle>Edit {service.name}</CardTitle>
+        <CardTitle>{tr("Edit {0}", service.name)}</CardTitle>
       </CardHeader>
       <CardContent>
         <form onSubmit={submit} className="grid gap-4 md:grid-cols-3" noValidate>
-          <Field label="Name" error={errors.name?.message} className="md:col-span-3">
+          <Field label={tr("Name")} error={errors.name?.message} className="md:col-span-3">
             <Input {...constrain(form.register("name"), rules.line(200))} autoComplete="off" />
           </Field>
           {!service.isInternal && (
             <>
               <BasisSelect registration={form.register("chargeBasis")} basis={basis} error={errors.chargeBasis?.message} />
               <p className="text-xs text-muted-foreground md:col-span-3">
-                New dossiers start with this basis. Dossiers that already exist keep their own.
+                {tr("New dossiers start with this basis. Dossiers that already exist keep their own.")}
               </p>
             </>
           )}
@@ -304,24 +304,23 @@ const EditService: React.FC<{ service: ServiceTypeResponse; onDone: () => void }
             <label className="flex items-start gap-2 text-sm md:col-span-3">
               <input type="checkbox" className="mt-1" {...form.register("feeOncePerDossier")} />
               <span>
-                Charge the standard fee once per dossier
+                {tr("Charge the standard fee once per dossier")}
                 <span className="block text-xs text-muted-foreground">
-                  On: for a tax return worked on in several sittings, by anyone. Extra time is counted over all of it. Off: every time entry gets the
-                  fee, as for a mail, a meeting or a return per quarter.
+                  {tr("On: for a tax return worked on in several sittings, by anyone. Extra time is counted over all of it. Off: every time entry gets the fee, as for a mail, a meeting or a return per quarter.")}
                 </span>
               </span>
             </label>
           )}
           <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" {...form.register("isActive")} /> Active
+            <input type="checkbox" {...form.register("isActive")} /> {tr("Active")}
           </label>
           <div className="flex items-center justify-end gap-2 md:col-span-2">
             <ErrorText>{update.error ? errorMessage(update.error) : null}</ErrorText>
             <Button type="button" variant="outline" onClick={onDone}>
-              Close
+              {tr("Close")}
             </Button>
             <Button type="submit" disabled={form.formState.isSubmitting}>
-              Save
+              {tr("Save")}
             </Button>
           </div>
         </form>
@@ -342,10 +341,10 @@ const ServiceTypesView: React.FC = () => {
 
   return (
     <div>
-      <PageHeader title="Services and rates" description="The firm's services with standard time and price of today.">
+      <PageHeader title={tr("Services and rates")} description={tr("The firm's services with standard time and price of today.")}>
         {canEdit && (
           <Button onClick={() => setEditing("new")}>
-            <Plus /> New service
+            <Plus /> {tr("New service")}
           </Button>
         )}
       </PageHeader>
@@ -357,11 +356,11 @@ const ServiceTypesView: React.FC = () => {
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>Service</TableHead>
-            <TableHead>Basis</TableHead>
-            <TableHead>Standard time</TableHead>
-            <TableHead>Hourly rate</TableHead>
-            <TableHead>Standard fee</TableHead>
+            <TableHead>{tr("Service")}</TableHead>
+            <TableHead>{tr("Basis")}</TableHead>
+            <TableHead>{tr("Standard time")}</TableHead>
+            <TableHead>{tr("Hourly rate")}</TableHead>
+            <TableHead>{tr("Standard fee")}</TableHead>
             {canEdit && <TableHead />}
           </TableRow>
         </TableHeader>
@@ -369,11 +368,11 @@ const ServiceTypesView: React.FC = () => {
           {rows.map((s) => (
             <TableRow key={s.id}>
               <TableCell>
-                {s.name} {!s.isActive && <Badge>inactive</Badge>}
+                {s.name} {!s.isActive && <Badge>{tr("inactive")}</Badge>}
               </TableCell>
               <TableCell>
                 {s.isInternal ? (
-                  <Badge>internal</Badge>
+                  <Badge>{tr("internal")}</Badge>
                 ) : (
                   <Badge tone={s.chargeBasis === ChargeBasis.Hourly ? "amber" : "blue"}>{chargeBasisLabel(s.chargeBasis)}</Badge>
                 )}
@@ -381,12 +380,12 @@ const ServiceTypesView: React.FC = () => {
               <TableCell>{formatMinutes(s.standardMinutes)}</TableCell>
               <TableCell>{formatMoney(s.hourlyRate)}</TableCell>
               <TableCell>
-                {formatMoney(s.fixedFee)} {s.feeOncePerDossier && <Badge>once per dossier</Badge>} {s.prices.some((p) => p.validFrom > today) && <Badge tone="blue">change planned</Badge>}
+                {formatMoney(s.fixedFee)} {s.feeOncePerDossier && <Badge>{tr("once per dossier")}</Badge>} {s.prices.some((p) => p.validFrom > today) && <Badge tone="blue">{tr("change planned")}</Badge>}
               </TableCell>
               {canEdit && (
                 <TableCell className="text-right">
                   <Button variant="ghost" size="sm" onClick={() => setEditing(s.id)}>
-                    Edit
+                    {tr("Edit")}
                   </Button>
                 </TableCell>
               )}
@@ -395,7 +394,7 @@ const ServiceTypesView: React.FC = () => {
           {!list.isPending && rows.length === 0 && (
             <TableRow>
               <TableCell colSpan={6} className="text-center text-muted-foreground">
-                No services yet.
+                {tr("No services yet.")}
               </TableCell>
             </TableRow>
           )}

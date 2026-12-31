@@ -8,6 +8,7 @@ import { constrain, rules } from "@/lib/inputRules"
 import { passkeysSupported } from "@/lib/passkeys"
 import { onStepUp } from "@/lib/stepUp"
 import { stepUpWithCode, stepUpWithPasskey } from "@/services/authService"
+import { tr } from "@/lib/i18n"
 
 /** Asks for the second factor again before a sensitive action. Opens by itself when the API wants it. */
 const StepUpDialog: React.FC = () => {
@@ -48,7 +49,7 @@ const StepUpDialog: React.FC = () => {
       finish(true)
     } catch (e) {
       setCode("")
-      setError(e instanceof Error ? e.message : "That did not work. Try again.")
+      setError(e instanceof Error ? e.message : tr("That did not work. Try again."))
     } finally {
       setBusy(false)
     }
@@ -69,12 +70,12 @@ const StepUpDialog: React.FC = () => {
       <form onSubmit={submit} className="space-y-4">
         <div>
           <h2 id="step-up-title" className="text-lg font-semibold">
-            Confirm it is you
+            {tr("Confirm it is you")}
           </h2>
-          <p className="text-sm text-muted-foreground">This change needs a fresh check. It then counts for 5 minutes.</p>
+          <p className="text-sm text-muted-foreground">{tr("This change needs a fresh check. It then counts for 5 minutes.")}</p>
         </div>
         <label className="block space-y-1 text-sm font-medium">
-          <span>Code from your authenticator app</span>
+          <span>{tr("Code from your authenticator app")}</span>
           <Input
             autoFocus
             autoComplete="one-time-code"
@@ -85,14 +86,14 @@ const StepUpDialog: React.FC = () => {
         <div className="flex flex-wrap justify-end gap-2">
           {user?.hasPasskey && passkeysSupported() && (
             <Button type="button" variant="outline" className="mr-auto" disabled={busy} onClick={() => confirm(stepUpWithPasskey)}>
-              <KeyRound /> Use a passkey
+              <KeyRound /> {tr("Use a passkey")}
             </Button>
           )}
           <Button type="button" variant="ghost" onClick={() => finish(false)}>
-            Cancel
+            {tr("Cancel")}
           </Button>
           <Button type="submit" disabled={busy || code.length !== 6}>
-            {busy && <Loader2 className="animate-spin" />} Confirm
+            {busy && <Loader2 className="animate-spin" />} {tr("Confirm")}
           </Button>
         </div>
       </form>

@@ -17,6 +17,7 @@ import {
   loginWithRecoveryCode,
   type LoginStatus,
 } from "../services/authService"
+import { tr } from "@/lib/i18n"
 
 type Step = "password" | "code" | "recovery"
 
@@ -58,7 +59,7 @@ const LoginView: React.FC = () => {
       else if (step === "code") await finish(await loginWithMfaCode(code))
       else await finish(await loginWithRecoveryCode(code))
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Sign-in failed.")
+      setError(err instanceof Error ? err.message : tr("Sign-in failed."))
     } finally {
       setPassword("")
       setCode("")
@@ -72,7 +73,7 @@ const LoginView: React.FC = () => {
     try {
       await finish(await loginWithPasskey())
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Sign-in failed.")
+      setError(err instanceof Error ? err.message : tr("Sign-in failed."))
     } finally {
       setBusy(false)
     }
@@ -80,13 +81,13 @@ const LoginView: React.FC = () => {
 
   return (
     <WelcomePage
-      title="Sign in to Midiora"
+      title={tr("Sign in to Midiora")}
       description={
         step === "password"
-          ? "Use your work email and password."
+          ? tr("Use your work email and password.")
           : step === "code"
-            ? "Enter the 6-digit code from your authenticator app. Each code works once."
-            : "Enter one of your recovery codes."
+            ? tr("Enter the 6-digit code from your authenticator app. Each code works once.")
+            : tr("Enter one of your recovery codes.")
       }
     >
       <form onSubmit={submit} className="space-y-4">
@@ -99,7 +100,7 @@ const LoginView: React.FC = () => {
         {step === "password" ? (
           <>
             <label className="block space-y-1 text-sm font-medium">
-              <span>Email</span>
+              <span>{tr("Email")}</span>
               <Input
                 type="email"
                 autoComplete="username"
@@ -108,7 +109,7 @@ const LoginView: React.FC = () => {
               />
             </label>
             <label className="block space-y-1 text-sm font-medium">
-              <span>Password</span>
+              <span>{tr("Password")}</span>
               <Input
                 type="password"
                 autoComplete="current-password"
@@ -119,7 +120,7 @@ const LoginView: React.FC = () => {
           </>
         ) : (
           <label className="block space-y-1 text-sm font-medium">
-            <span>{step === "code" ? "Authentication code" : "Recovery code"}</span>
+            <span>{step === "code" ? tr("Authentication code") : tr("Recovery code")}</span>
             <Input
               autoComplete="one-time-code"
               required
@@ -134,18 +135,18 @@ const LoginView: React.FC = () => {
 
         <Button type="submit" disabled={busy} className="w-full" size="lg">
           {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          {step === "password" ? "Continue" : "Verify"}
+          {step === "password" ? tr("Continue") : tr("Verify")}
         </Button>
 
         {step === "password" && passkeysSupported() && (
           <Button type="button" variant="outline" size="lg" className="w-full" disabled={busy} onClick={withPasskey}>
-            <KeyRound /> Sign in with a passkey
+            <KeyRound /> {tr("Sign in with a passkey")}
           </Button>
         )}
 
         {step === "code" && (
           <button type="button" className="w-full text-sm text-muted-foreground underline" onClick={() => setStep("recovery")}>
-            Lost your phone? Use a recovery code
+            {tr("Lost your phone? Use a recovery code")}
           </button>
         )}
       </form>

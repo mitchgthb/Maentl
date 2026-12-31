@@ -2,6 +2,7 @@
 // Same origin only, the session cookie is sent by the browser, every request carries the
 // CSRF header, and errors become ApiError with the server's safe message.
 
+import { fromServer, tr } from "@/lib/i18n"
 import { fetchWithStepUp } from "@/lib/stepUp"
 
 export class ApiError extends Error {
@@ -21,6 +22,10 @@ interface Problem {
   errors?: Record<string, string[]>
 }
 
+/** The messages per field, in the chosen language. */
+const inWords = (errors: Problem["errors"]): Record<string, string[]> =>
+  Object.fromEntries(Object.entries(errors ?? {}).map(([field, messages]) => [field, messages.map(fromServer)]))
+
 export const apiFetch = async <T>(url: string, init: RequestInit = {}): Promise<T> => {
   // Only paths on this origin, never absolute URLs.
   if (!url.startsWith("/")) throw new Error(`Refusing non-relative API URL: ${url}`)
@@ -36,7 +41,7 @@ export const apiFetch = async <T>(url: string, init: RequestInit = {}): Promise<
   if (!response.ok) {
     if (response.status === 401) window.dispatchEvent(new Event("midiora:unauthorized"))
     const problem = (typeof body === "object" && body !== null ? body : {}) as Problem
-    throw new ApiError(response.status, problem.title ?? `Request failed (${response.status}).`, problem.errors ?? {})
+    throw new ApiError(response.status, problem.title ? fromServer(problem.title) : tr("Request failed ({0}).", response.status), inWords(problem.errors))
   }
 
   // Shape the generated fetch client expects: { data, status, headers }.

@@ -1,4 +1,5 @@
 import type { Permission } from "./roles"
+import { tr } from "./i18n.ts"
 
 /** One page of a section, shown as a tab. */
 export interface Tab {
@@ -16,39 +17,39 @@ export interface Section {
 
 /** About the signed-in person. Opened with their name at the top right. */
 export const account: Section = {
-  title: "My account",
+  title: tr("My account"),
   path: "/account",
   tabs: [
-    { path: "/account/profile", label: "Profile" },
-    { path: "/account/security", label: "Security" },
-    { path: "/account/devices", label: "My devices", needs: ["OwnWork"] },
-    { path: "/account/data", label: "My data and privacy" },
-    { path: "/account/accuracy", label: "My accuracy", needs: ["OwnWork"] },
+    { path: "/account/profile", label: tr("Profile") },
+    { path: "/account/security", label: tr("Security") },
+    { path: "/account/devices", label: tr("My devices"), needs: ["OwnWork"] },
+    { path: "/account/data", label: tr("My data and privacy") },
+    { path: "/account/accuracy", label: tr("My accuracy"), needs: ["OwnWork"] },
   ],
 }
 
 export const reports: Section = {
-  title: "Reports",
+  title: tr("Reports"),
   path: "/reports",
   tabs: [
-    { path: "/reports/firm-overview", label: "Firm overview", needs: ["FirmTime"] },
-    { path: "/reports/team-week", label: "Team week", needs: ["TimeView"] },
-    { path: "/reports/pilot", label: "Pilot report", needs: ["FirmTime"] },
-    { path: "/reports/export", label: "Export", needs: ["TimeExport"] },
+    { path: "/reports/firm-overview", label: tr("Firm overview"), needs: ["FirmTime"] },
+    { path: "/reports/team-week", label: tr("Team week"), needs: ["TimeView"] },
+    { path: "/reports/pilot", label: tr("Pilot report"), needs: ["FirmTime"] },
+    { path: "/reports/export", label: tr("Export"), needs: ["TimeExport"] },
   ],
 }
 
 export const firmSettings: Section = {
-  title: "Firm settings",
+  title: tr("Firm settings"),
   path: "/settings",
   tabs: [
-    { path: "/settings/general", label: "General", needs: ["SettingsManage"] },
-    { path: "/settings/people", label: "People", needs: ["UsersManage"] },
-    { path: "/settings/teams", label: "Teams", needs: ["UsersManage"] },
-    { path: "/settings/devices", label: "Devices", needs: ["DevicesManage"] },
-    { path: "/settings/services", label: "Services and rates", needs: ["ServicesEdit", "SettingsManage"] },
+    { path: "/settings/general", label: tr("General"), needs: ["SettingsManage"] },
+    { path: "/settings/people", label: tr("People"), needs: ["UsersManage"] },
+    { path: "/settings/teams", label: tr("Teams"), needs: ["UsersManage"] },
+    { path: "/settings/devices", label: tr("Devices"), needs: ["DevicesManage"] },
+    { path: "/settings/services", label: tr("Services and rates"), needs: ["ServicesEdit", "SettingsManage"] },
     { path: "/settings/microsoft365", label: "Microsoft 365", needs: ["SettingsManage"] },
-    { path: "/settings/audit", label: "Audit log", needs: ["AuditView"] },
+    { path: "/settings/audit", label: tr("Audit log"), needs: ["AuditView"] },
   ],
 }
 

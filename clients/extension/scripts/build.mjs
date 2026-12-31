@@ -15,7 +15,8 @@ const base = {
   manifest_version: 3,
   name: "Midiora",
   version: pkg.version,
-  description: "Records time on your firm's business sites for Midiora time suggestions. Private windows are never recorded.",
+  description: "__MSG_description__", // static/_locales, in the language of the browser and the store
+  default_locale: "en",
   permissions: ["tabs", "idle", "storage", "alarms"],
   // The Midiora address is chosen when pairing; the extension asks for that one host only then.
   optional_host_permissions: ["https://*/*", "http://localhost/*", "http://127.0.0.1/*"],

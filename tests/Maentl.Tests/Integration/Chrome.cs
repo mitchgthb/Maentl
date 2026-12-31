@@ -42,7 +42,7 @@ public sealed class Chrome : IAsyncDisposable
                  {
                      "--headless=new", "--remote-debugging-port=0", $"--user-data-dir={profile}", "--no-first-run", "--no-default-browser-check",
                      "--disable-background-networking", "--disable-component-update", "--disable-sync", "--disable-extensions", "--no-proxy-server",
-                     "--ignore-certificate-errors", "--host-resolver-rules=MAP *.midiora.test 127.0.0.1, MAP * ~NOTFOUND, EXCLUDE 127.0.0.1", "--window-size=1600,2000", "about:blank",
+                     "--lang=en-US", "--accept-lang=en-US", "--ignore-certificate-errors", "--host-resolver-rules=MAP *.midiora.test 127.0.0.1, MAP * ~NOTFOUND, EXCLUDE 127.0.0.1", "--window-size=1600,2000", "about:blank",
                  })
             start.ArgumentList.Add(argument);
         var process = Process.Start(start)!;

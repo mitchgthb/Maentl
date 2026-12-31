@@ -1,6 +1,7 @@
 import type React from "react"
 import { Button } from "@/components/ui/button"
 import type { ShownList } from "@/lib/showMore"
+import { tr } from "@/lib/i18n"
 
 /** Goes under a list from useShowMore. Draws nothing when every row is on the screen. */
 export const ShowMore: React.FC<{
@@ -16,19 +17,19 @@ export const ShowMore: React.FC<{
       {left > 0 && (
         <>
           <span aria-live="polite">
-            {list.visible.length} of {list.total} shown
+            {tr("{0} of {1} shown", list.visible.length, list.total)}
           </span>
           <Button variant="outline" size="sm" onClick={list.more}>
-            Show {Math.min(left, list.size)} more
+            {tr("Show {0} more", Math.min(left, list.size))}
           </Button>
           {left > list.size && (
             <Button variant="ghost" size="sm" onClick={list.all}>
-              Show all
+              {tr("Show all")}
             </Button>
           )}
         </>
       )}
-      {cut && <span>Only the first {serverMax} are listed here. Search or filter to find the others.</span>}
+      {cut && <span>{tr("Only the first {0} are listed here. Search or filter to find the others.", serverMax)}</span>}
     </div>
   )
 }

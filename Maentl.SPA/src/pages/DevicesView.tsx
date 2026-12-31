@@ -16,6 +16,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { CodeText } from "@/components/ui/code-text"
 import { ErrorText, PageHeader } from "@/components/ui/field"
 import { errorMessage } from "@/lib/forms"
+import { tr } from "@/lib/i18n"
 
 /** Counts down to the code's expiry; the code is useless afterwards. */
 const PairingCode: React.FC<{ code: EnrolmentCodeResponse; onClose: () => void }> = ({ code, onClose }) => {
@@ -29,9 +30,9 @@ const PairingCode: React.FC<{ code: EnrolmentCodeResponse; onClose: () => void }
   return (
     <Card className="mb-6">
       <CardHeader>
-        <CardTitle>Pairing code</CardTitle>
+        <CardTitle>{tr("Pairing code")}</CardTitle>
         <CardDescription>
-          Type this code into the Midiora desktop app or browser extension. It works once and only for your account.
+          {tr("Type this code into the Midiora desktop app or browser extension. It works once and only for your account.")}
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-wrap items-center gap-6">
@@ -39,10 +40,10 @@ const PairingCode: React.FC<{ code: EnrolmentCodeResponse; onClose: () => void }
           <CodeText value={code.code.replace("-", "")} className="text-2xl" />
         </span>
         <span className="text-sm text-muted-foreground">
-          {left > 0 ? `Valid for ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}` : "Expired: create a new code."}
+          {left > 0 ? tr("Valid for {0}:{1}", Math.floor(left / 60), String(left % 60).padStart(2, "0")) : tr("Expired: create a new code.")}
         </span>
         <Button variant="ghost" onClick={onClose} className="ml-auto">
-          Done
+          {tr("Done")}
         </Button>
       </CardContent>
     </Card>
@@ -57,41 +58,39 @@ const RecordedCards: React.FC = () => {
     <>
       <Card className="mt-8">
         <CardHeader>
-          <CardTitle>What the browser extension records</CardTitle>
+          <CardTitle>{tr("What the browser extension records")}</CardTitle>
           <CardDescription>
-            On these sites it records the page title and address. On every other site only &quot;Other browsing&quot;,
-            without address. Private windows are never recorded.
+            {tr("On these sites it records the page title and address. On every other site only \"Other browsing\", without address. Private windows are never recorded.")}
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <p className="text-sm">{data.browserDomains.join(", ") || "No business sites set."}</p>
+          <p className="text-sm">{data.browserDomains.join(", ") || tr("No business sites set.")}</p>
         </CardContent>
       </Card>
       <Card className="mt-8">
         <CardHeader>
-          <CardTitle>Programs that are never recorded</CardTitle>
-          <CardDescription>Your firm chose these for everyone. From then on Midiora keeps nothing about them, not even the time.</CardDescription>
+          <CardTitle>{tr("Programs that are never recorded")}</CardTitle>
+          <CardDescription>{tr("Your firm chose these for everyone. From then on Midiora keeps nothing about them, not even the time.")}</CardDescription>
         </CardHeader>
         <CardContent>
-          <p className="break-words text-sm">{data.excludedApps.join(", ") || "None. Ask your firm admin if a program should be on this list."}</p>
+          <p className="break-words text-sm">{data.excludedApps.join(", ") || tr("None. Ask your firm admin if a program should be on this list.")}</p>
         </CardContent>
       </Card>
       <Card className="mt-8">
         <CardHeader>
-          <CardTitle>Reading documents</CardTitle>
+          <CardTitle>{tr("Reading documents")}</CardTitle>
           <CardDescription>
             {data.readDocuments
-              ? "The desktop app looks on the first pages of an open document for a client number, KvK or VAT number or e-mail address. Only those are kept; the text never leaves your computer."
-              : "Off. Your firm chose that Midiora does not open your documents. Only their name and folder are recorded."}
+              ? tr("The desktop app looks on the first pages of an open document for a client number, KvK or VAT number or e-mail address. Only those are kept; the text never leaves your computer.")
+              : tr("Off. Your firm chose that Midiora does not open your documents. Only their name and folder are recorded.")}
           </CardDescription>
         </CardHeader>
       </Card>
       <Card className="mt-8">
         <CardHeader>
-          <CardTitle>How long activity is kept</CardTitle>
+          <CardTitle>{tr("How long activity is kept")}</CardTitle>
           <CardDescription>
-            Captured activity is deleted automatically after {data.activityRetentionDays} days. Confirmed time entries
-            are kept; they are the firm&apos;s records.
+            {tr("Captured activity is deleted automatically after {0} days. Confirmed time entries are kept; they are the firm's records.", data.activityRetentionDays)}
           </CardDescription>
         </CardHeader>
       </Card>
@@ -119,16 +118,16 @@ const DevicesView: React.FC = () => {
   })
 
   const confirmRevoke = (d: DeviceResponse) => {
-    if (window.confirm(`Revoke "${d.name}"? It stops sending activity at once and must be paired again.`))
+    if (window.confirm(tr("Revoke \"{0}\"? It stops sending activity at once and must be paired again.", d.name)))
       revoke.mutate({ id: d.id })
   }
   const error = createCode.error ?? revoke.error ?? mine.error
 
   return (
     <div>
-      <PageHeader title="My devices" description="The desktop app and browser extension that capture your work.">
+      <PageHeader title={tr("My devices")} description={tr("The desktop app and browser extension that capture your work.")}>
         <Button onClick={() => createCode.mutate(undefined, { onSuccess: (r) => setCode(r.data) })} disabled={createCode.isPending}>
-          <Plus /> Pair a device
+          <Plus /> {tr("Pair a device")}
         </Button>
       </PageHeader>
 

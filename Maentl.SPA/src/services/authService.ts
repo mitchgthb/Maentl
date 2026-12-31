@@ -5,6 +5,7 @@
 
 import { askPasskey, createPasskey } from "@/lib/passkeys"
 import { fetchWithStepUp } from "@/lib/stepUp"
+import { fromServer, tr } from "@/lib/i18n"
 
 export interface SessionUser {
   id: string
@@ -43,10 +44,10 @@ async function bff<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (!res.ok) {
     // On these the session is over; on the sign-in calls a 401 is a wrong password.
     if (res.status === 401 && /^\/(passkeys|step-up)/.test(path)) window.dispatchEvent(new Event("midiora:unauthorized"))
-    let message = `Request failed (${res.status}).`
+    let message = tr("Request failed ({0}).", res.status)
     try {
       const problem = (await res.json()) as { title?: string }
-      if (problem.title) message = problem.title
+      if (problem.title) message = fromServer(problem.title)
     } catch {
       /* not JSON */
     }

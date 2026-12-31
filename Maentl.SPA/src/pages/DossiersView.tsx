@@ -26,13 +26,14 @@ import { chargeBases, chargeBasisLabel } from "@/lib/chargeBasis"
 import { constrain, rules } from "@/lib/inputRules"
 import { can } from "@/lib/roles"
 import { useClientChoices } from "@/lib/workChoices"
+import { tr } from "@/lib/i18n"
 
 const statusLabels: Record<DossierStatus, string> = {
-  WaitingForDocuments: "Waiting for documents",
-  InProgress: "In progress",
-  ForApproval: "For approval",
-  Filed: "Filed",
-  Closed: "Closed",
+  WaitingForDocuments: tr("Waiting for documents"),
+  InProgress: tr("In progress"),
+  ForApproval: tr("For approval"),
+  Filed: tr("Filed"),
+  Closed: tr("Closed"),
 }
 
 interface DossierForm {
@@ -86,31 +87,31 @@ const DossierEditor: React.FC<{ onDone: () => void }> = ({ onDone }) => {
   return (
     <Card className="mb-6">
       <CardHeader>
-        <CardTitle>New dossier</CardTitle>
+        <CardTitle>{tr("New dossier")}</CardTitle>
       </CardHeader>
       <CardContent>
         <form onSubmit={submit} className="grid gap-4 md:grid-cols-3" noValidate>
-          <Field label="Client" error={errors.clientId && "Choose a client."}>
+          <Field label={tr("Client")} error={errors.clientId && tr("Choose a client.")}>
             <Controller
               control={form.control}
               name="clientId"
               render={({ field }) => (
                 <Combobox
-                  aria-label="Client"
+                  aria-label={tr("Client")}
                   value={field.value}
                   onChange={field.onChange}
                   options={clients.options}
                   onSearch={clients.onSearch}
                   loading={clients.loading}
-                  placeholder="Type a client name or number…"
-                  emptyLabel="Choose a client…"
+                  placeholder={tr("Type a client name or number…")}
+                  emptyLabel={tr("Choose a client…")}
                 />
               )}
             />
           </Field>
-          <Field label="Service" error={errors.serviceTypeId && "Choose a service."}>
+          <Field label={tr("Service")} error={errors.serviceTypeId && tr("Choose a service.")}>
             <Select {...form.register("serviceTypeId", { onChange: (e) => pickService(e.target.value) })}>
-              <option value="">Choose…</option>
+              <option value="">{tr("Choose…")}</option>
               {services.data?.data.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.name}
@@ -118,13 +119,13 @@ const DossierEditor: React.FC<{ onDone: () => void }> = ({ onDone }) => {
               ))}
             </Select>
           </Field>
-          <Field label="Tax year" error={errors.taxYear?.message}>
+          <Field label={tr("Tax year")} error={errors.taxYear?.message}>
             <Input {...constrain(form.register("taxYear"), rules.year())} placeholder="2025" autoComplete="off" />
           </Field>
-          <Field label="Deadline" error={errors.deadline?.message}>
+          <Field label={tr("Deadline")} error={errors.deadline?.message}>
             <Input type="date" min="2000-01-01" max="2100-12-31" {...form.register("deadline")} />
           </Field>
-          <Field label="Charge basis" error={errors.chargeBasis?.message}>
+          <Field label={tr("Charge basis")} error={errors.chargeBasis?.message}>
             <Select {...form.register("chargeBasis")}>
               {chargeBases.map((b) => (
                 <option key={b.basis} value={b.basis}>
@@ -133,16 +134,16 @@ const DossierEditor: React.FC<{ onDone: () => void }> = ({ onDone }) => {
               ))}
             </Select>
           </Field>
-          <Field label="Notes" error={errors.notes?.message} className="md:col-span-3">
+          <Field label={tr("Notes")} error={errors.notes?.message} className="md:col-span-3">
             <Textarea {...constrain(form.register("notes"), rules.lines(2000))} />
           </Field>
           <div className="flex items-center justify-end gap-2 md:col-span-3">
             <ErrorText>{create.error ? errorMessage(create.error) : null}</ErrorText>
             <Button type="button" variant="outline" onClick={onDone}>
-              Cancel
+              {tr("Cancel")}
             </Button>
             <Button type="submit" disabled={form.formState.isSubmitting}>
-              Save
+              {tr("Save")}
             </Button>
           </div>
         </form>
@@ -174,15 +175,15 @@ const DossiersView: React.FC = () => {
 
   return (
     <div>
-      <PageHeader title="Dossiers" description="One dossier per client, service and tax year.">
+      <PageHeader title={tr("Dossiers")} description={tr("One dossier per client, service and tax year.")}>
         {!can(user, "ServicesEdit") && (
           <Link to="/services" className="self-center text-sm text-muted-foreground underline">
-            Services and rates
+            {tr("Services and rates")}
           </Link>
         )}
         {canEdit && (
           <Button onClick={() => setCreating(true)}>
-            <Plus /> New dossier
+            <Plus /> {tr("New dossier")}
           </Button>
         )}
       </PageHeader>
@@ -191,22 +192,22 @@ const DossiersView: React.FC = () => {
 
       <div className="mb-4 grid max-w-3xl gap-4 md:grid-cols-3">
         <Combobox
-          aria-label="Filter by client"
+          aria-label={tr("Filter by client")}
           value={clientId}
           onChange={setClientId}
           options={clients.options}
           onSearch={clients.onSearch}
           loading={clients.loading}
-          placeholder="Type a client name or number…"
-          emptyLabel="All clients"
+          placeholder={tr("Type a client name or number…")}
+          emptyLabel={tr("All clients")}
         />
         <Input
-          placeholder="Tax year"
+          placeholder={tr("Tax year")}
           {...constrain({ value: taxYear, onChange: (e) => setTaxYear(e.target.value) }, rules.year())}
-          aria-label="Filter by tax year"
+          aria-label={tr("Filter by tax year")}
         />
-        <Select value={status} onChange={(e) => setStatus(e.target.value as DossierStatus | "")} aria-label="Filter by status">
-          <option value="">All statuses</option>
+        <Select value={status} onChange={(e) => setStatus(e.target.value as DossierStatus | "")} aria-label={tr("Filter by status")}>
+          <option value="">{tr("All statuses")}</option>
           {Object.values(DossierStatus).map((s) => (
             <option key={s} value={s}>
               {statusLabels[s]}
@@ -221,12 +222,12 @@ const DossiersView: React.FC = () => {
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>Client</TableHead>
-            <TableHead>Service</TableHead>
-            <TableHead>Year</TableHead>
-            <TableHead>Deadline</TableHead>
-            <TableHead>Basis</TableHead>
-            <TableHead>Status</TableHead>
+            <TableHead>{tr("Client")}</TableHead>
+            <TableHead>{tr("Service")}</TableHead>
+            <TableHead>{tr("Year")}</TableHead>
+            <TableHead>{tr("Deadline")}</TableHead>
+            <TableHead>{tr("Basis")}</TableHead>
+            <TableHead>{tr("Status")}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -244,7 +245,7 @@ const DossiersView: React.FC = () => {
                   className="h-9 w-48 py-1"
                   value={d.status}
                   disabled={setDossierStatus.isPending || !can(user, "OwnWork")}
-                  aria-label={`Status of ${d.title}`}
+                  aria-label={tr("Status of {0}", d.title)}
                   onChange={(e) => setDossierStatus.mutate({ id: d.id, data: { status: e.target.value as DossierStatus } })}
                 >
                   {Object.values(DossierStatus).map((s) => (
@@ -259,7 +260,7 @@ const DossiersView: React.FC = () => {
           {!dossiers.isPending && rows.length === 0 && (
             <TableRow>
               <TableCell colSpan={6} className="text-center text-muted-foreground">
-                No dossiers found.
+                {tr("No dossiers found.")}
               </TableCell>
             </TableRow>
           )}

@@ -14,6 +14,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge, ErrorText } from "@/components/ui/field"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { errorMessage } from "@/lib/forms"
+import { fromServer, tr } from "@/lib/i18n"
+import { trNodes } from "@/lib/trNodes"
 
 const maxBytes = 5 * 1024 * 1024 // same limit as the server
 
@@ -36,8 +38,8 @@ const ClientImport: React.FC<{ onClose: () => void }> = ({ onClose }) => {
     setDone(null)
     upload.reset()
     setFileError(null)
-    if (f && !/\.(csv|xlsx)$/i.test(f.name)) return setFileError("Choose a .csv or .xlsx file.")
-    if (f && f.size > maxBytes) return setFileError("The file is larger than 5 MB.")
+    if (f && !/\.(csv|xlsx)$/i.test(f.name)) return setFileError(tr("Choose a .csv or .xlsx file."))
+    if (f && f.size > maxBytes) return setFileError(tr("The file is larger than 5 MB."))
     setFile(f)
   }
 
@@ -64,10 +66,9 @@ const ClientImport: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   return (
     <Card className="mb-6">
       <CardHeader>
-        <CardTitle>Import clients</CardTitle>
+        <CardTitle>{tr("Import clients")}</CardTitle>
         <CardDescription>
-          CSV or Excel (.xlsx) with client number, name, KvK, VAT, mail domains and contacts. One row per contact;
-          rows with the same client number belong together. Never put BSNs in the file: they are refused.
+          {tr("CSV or Excel (.xlsx) with client number, name, KvK, VAT, mail domains and contacts. One row per contact; rows with the same client number belong together. Never put BSNs in the file: they are refused.")}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -76,22 +77,22 @@ const ClientImport: React.FC<{ onClose: () => void }> = ({ onClose }) => {
             type="file"
             accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
             onChange={(e) => choose(e.target.files?.[0] ?? null)}
-            aria-label="Client file"
+            aria-label={tr("Client file")}
             className="text-sm"
           />
           <Button variant="outline" disabled={!file || upload.isPending} onClick={() => run(true)}>
-            Check file
+            {tr("Check file")}
           </Button>
           <Button disabled={!canImport || upload.isPending} onClick={() => run(false)}>
-            Import {preview ? `${preview.created + preview.updated} clients` : ""}
+            {tr("Import {0}", preview ? tr("{0} clients", preview.created + preview.updated) : "")}
           </Button>
           <Button variant="link" asChild>
             <a href={getClientImportTemplateUrl()} download>
-              <Download /> Template
+              <Download /> {tr("Template")}
             </a>
           </Button>
           <Button variant="ghost" onClick={onClose} className="ml-auto">
-            Close
+            {tr("Close")}
           </Button>
         </div>
 
@@ -100,25 +101,23 @@ const ClientImport: React.FC<{ onClose: () => void }> = ({ onClose }) => {
         {shown && (
           <div className="space-y-3">
             <p className="text-sm">
-              {done ? "Imported: " : "Check result (nothing saved yet): "}
-              <strong>{shown.created}</strong> new, <strong>{shown.updated}</strong> updated,{" "}
-              <strong>{shown.errors}</strong> with errors.
-              {!done && shown.errors > 0 && " Rows with errors are skipped."}
+              {done ? tr("Imported: ") : tr("Check result (nothing saved yet): ")}
+              <strong>{shown.created}</strong> {trNodes("new, {0} updated, {1} with errors.{2}", <strong>{shown.updated}</strong>, <strong>{shown.errors}</strong>, !done && shown.errors > 0 && tr(" Rows with errors are skipped."))}
             </p>
             {shown.warnings.length > 0 && (
               <ul className="list-disc pl-5 text-sm text-amber-700">
                 {shown.warnings.map((w) => (
-                  <li key={w}>{w}</li>
+                  <li key={w}>{fromServer(w)}</li>
                 ))}
               </ul>
             )}
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Row</TableHead>
-                  <TableHead>Client number</TableHead>
-                  <TableHead>Result</TableHead>
-                  <TableHead>Notes</TableHead>
+                  <TableHead>{tr("Row")}</TableHead>
+                  <TableHead>{tr("Client number")}</TableHead>
+                  <TableHead>{tr("Result")}</TableHead>
+                  <TableHead>{tr("Notes")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -127,9 +126,9 @@ const ClientImport: React.FC<{ onClose: () => void }> = ({ onClose }) => {
                     <TableCell>{r.row}</TableCell>
                     <TableCell className="font-mono">{r.clientNumber ?? "—"}</TableCell>
                     <TableCell>
-                      <Badge tone={statusTone[r.status]}>{r.status}</Badge>
+                      <Badge tone={statusTone[r.status]}>{tr(r.status)}</Badge>
                     </TableCell>
-                    <TableCell className="text-sm">{r.messages.join(" ")}</TableCell>
+                    <TableCell className="text-sm">{r.messages.map(fromServer).join(" ")}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>

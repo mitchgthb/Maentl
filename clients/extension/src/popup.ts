@@ -1,11 +1,13 @@
 import { ext, type Message, type Reply, type Status, type TodayItem } from "./browser.ts"
 import { validateServer } from "./core/api.ts"
+import { language, shownMessage, tr } from "./core/texts.ts"
 
 // The popup: pair with a code, see the status, pause, and see (and remove before sending)
 // what was captured today. Built with DOM calls and textContent only: page titles never
 // become markup.
 
 const root = document.getElementById("app") as HTMLElement
+root.lang = language // for screen readers
 
 // Props are plain DOM properties (textContent, className, type, ...): never innerHTML.
 type Props = Record<string, string | boolean | number>
@@ -21,7 +23,7 @@ async function send(message: Message): Promise<Reply> {
   return (await ext.runtime.sendMessage(message)) as Reply
 }
 
-const time = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+const clock = (at: string | number) => new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
 const minutes = (item: TodayItem) => Math.max(1, Math.round((Date.parse(item.endedAt) - Date.parse(item.startedAt)) / 60_000))
 
 function render(status: Status, error: string | null = null): void {
@@ -40,16 +42,16 @@ async function refreshStatus(): Promise<Status> {
 }
 
 function pairView(status: Status, error: string | null): HTMLElement {
-  const server = el("input", { type: "url", placeholder: "https://midiora.yourfirm.nl", required: true, id: "server" })
+  const server = el("input", { type: "url", placeholder: tr("https://midiora.yourfirm.nl"), required: true, id: "server" })
   const code = el("input", { type: "text", placeholder: "ABCD-EFGH", required: true, id: "code", autocomplete: "off", spellcheck: false })
-  const message = el("p", { className: "error", textContent: error ?? status.lastError ?? "" })
-  const button = el("button", { type: "submit", textContent: "Pair" })
+  const message = el("p", { className: "error", textContent: shownMessage(error ?? status.lastError ?? "") })
+  const button = el("button", { type: "submit", textContent: tr("Pair") })
 
   const form = el("form", {},
-    el("h1", { textContent: "Pair this browser with Midiora" }),
-    el("p", { className: "muted", textContent: "In Midiora, open Devices and click Pair a device. Type the address and the code shown there." }),
-    el("label", { htmlFor: "server", textContent: "Midiora address" }), server,
-    el("label", { htmlFor: "code", textContent: "Pairing code" }), code,
+    el("h1", { textContent: tr("Pair this browser with Midiora") }),
+    el("p", { className: "muted", textContent: tr("In Midiora, open Devices and click Pair a device. Type the address and the code shown there.") }),
+    el("label", { htmlFor: "server", textContent: tr("Midiora address") }), server,
+    el("label", { htmlFor: "code", textContent: tr("Pairing code") }), code,
     button, message,
   )
   form.addEventListener("submit", (event) => {
@@ -58,7 +60,7 @@ function pairView(status: Status, error: string | null): HTMLElement {
     try {
       origin = new URL(validateServer(server.value))
     } catch (e) {
-      message.textContent = e instanceof Error ? e.message : "Check the address."
+      message.textContent = e instanceof Error ? shownMessage(e.message) : tr("Check the address.")
       return
     }
     button.disabled = true
@@ -73,7 +75,7 @@ function pairView(status: Status, error: string | null): HTMLElement {
         return act({ type: "pair", server: origin.origin, code: code.value })
       })
       .catch((e: unknown) => {
-        message.textContent = e instanceof Error ? e.message : "Pairing failed."
+        message.textContent = e instanceof Error ? shownMessage(e.message) : tr("Pairing failed.")
         button.disabled = false
       })
   })
@@ -83,14 +85,15 @@ function pairView(status: Status, error: string | null): HTMLElement {
 function statusLine(status: Status): string {
   switch (status.status) {
     case "paused":
-      if (status.pausedInWeb && status.pausedUntil === -1) return "Paused in Midiora, for all your devices. Resume it there under My data."
-      return status.pausedUntil === -1
-        ? "Paused until you resume."
-        : `Paused${status.pausedInWeb ? " in Midiora, for all your devices," : ""} until ${new Date(status.pausedUntil ?? 0).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}.`
+      if (status.pausedInWeb && status.pausedUntil === -1) return tr("Paused in Midiora, for all your devices. Resume it there under My data.")
+      if (status.pausedUntil === -1) return tr("Paused until you resume.")
+      return status.pausedInWeb
+        ? tr("Paused in Midiora, for all your devices, until {0}.", clock(status.pausedUntil ?? 0))
+        : tr("Paused until {0}.", clock(status.pausedUntil ?? 0))
     case "offline":
-      return "Midiora cannot be reached. Activity is kept and sent later."
+      return tr("Midiora cannot be reached. Activity is kept and sent later.")
     default:
-      return "Recording the firm's business sites while you work in this browser."
+      return tr("Recording the firm's business sites while you work in this browser.")
   }
 }
 
@@ -100,49 +103,49 @@ function pairedView(status: Status, error: string | null): HTMLElement {
     b.addEventListener("click", () => void act({ type: "pause", minutes: mins }))
     return b
   }
-  const resume = el("button", { type: "button", textContent: "Resume" })
+  const resume = el("button", { type: "button", textContent: tr("Resume") })
   resume.addEventListener("click", () => void act({ type: "resume" }))
-  const syncNow = el("button", { type: "button", className: "secondary", textContent: "Send now" })
+  const syncNow = el("button", { type: "button", className: "secondary", textContent: tr("Send now") })
   syncNow.addEventListener("click", () => void act({ type: "sync" }))
-  const unpair = el("button", { type: "button", className: "link", textContent: "Unpair this browser" })
+  const unpair = el("button", { type: "button", className: "link", textContent: tr("Unpair this browser") })
   unpair.addEventListener("click", () => {
-    if (window.confirm("Unpair this browser? Activity not yet sent is deleted.")) void act({ type: "unpair" })
+    if (window.confirm(tr("Unpair this browser? Activity not yet sent is deleted."))) void act({ type: "unpair" })
   })
-  const open = el("a", { href: status.server ?? "#", target: "_blank", rel: "noopener noreferrer", textContent: "Open Midiora" })
+  const open = el("a", { href: status.server ?? "#", target: "_blank", rel: "noopener noreferrer", textContent: tr("Open Midiora") })
 
   const list = el("ul", { className: "today" })
   for (const item of status.today) {
     const remove = item.sent
-      ? el("span", { className: "muted", textContent: "sent" })
+      ? el("span", { className: "muted", textContent: tr("sent") })
       : (() => {
-          const b = el("button", { type: "button", className: "link", textContent: "Remove" })
-          b.title = "Delete this block before it is sent"
+          const b = el("button", { type: "button", className: "link", textContent: tr("Remove") })
+          b.title = tr("Delete this block before it is sent")
           b.addEventListener("click", () => void act({ type: "remove", contentHash: item.contentHash }))
           return b
         })()
     list.append(el("li", {},
-      el("span", { className: "when", textContent: `${time(item.startedAt)} · ${minutes(item)} min` }),
-      el("span", { className: "what", textContent: item.title ?? "(no title)", title: item.reference ?? "" }),
+      el("span", { className: "when", textContent: tr("{0} · {1} min", clock(item.startedAt), minutes(item)) }),
+      el("span", { className: "what", textContent: item.title ?? tr("(no title)"), title: item.reference ?? "" }),
       remove,
     ))
   }
-  if (status.today.length === 0) list.append(el("li", { className: "muted", textContent: "Nothing recorded today yet." }))
+  if (status.today.length === 0) list.append(el("li", { className: "muted", textContent: tr("Nothing recorded today yet.") }))
 
   const sites = el("details", {},
-    el("summary", { textContent: `Business sites (${status.businessSites.length})` }),
-    el("p", { className: "muted", textContent: "These sites are recorded with page title and address. Every other site only as \"Other browsing\", without address. Private windows are never recorded. Your firm admin sets this list in Midiora." }),
-    el("p", { textContent: status.businessSites.join(", ") || "None." }),
+    el("summary", { textContent: tr("Business sites ({0})", status.businessSites.length) }),
+    el("p", { className: "muted", textContent: tr("These sites are recorded with page title and address. Every other site only as \"Other browsing\", without address. Private windows are never recorded. Your firm admin sets this list in Midiora.") }),
+    el("p", { textContent: status.businessSites.join(", ") || tr("None.") }),
   )
 
   return el("div", {},
     el("h1", { textContent: "Midiora" }),
-    el("p", { className: "muted", textContent: status.userEmail ? `Signed in as ${status.userEmail}` : "" }),
+    el("p", { className: "muted", textContent: status.userEmail ? tr("Signed in as {0}", status.userEmail) : "" }),
     el("p", { className: `status ${status.status}`, textContent: statusLine(status) }),
-    error ? el("p", { className: "error", textContent: error }) : null,
+    error ? el("p", { className: "error", textContent: shownMessage(error) }) : null,
     el("div", { className: "row" },
-      ...(status.pausedInWeb ? [] : status.status === "paused" ? [resume] : [pause("Pause 15 min", 15), pause("Pause 1 hour", 60), pause("Until I resume", null)]),
+      ...(status.pausedInWeb ? [] : status.status === "paused" ? [resume] : [pause(tr("Pause 15 min"), 15), pause(tr("Pause 1 hour"), 60), pause(tr("Until I resume"), null)]),
     ),
-    el("h2", { textContent: "Today" }),
+    el("h2", { textContent: tr("Today") }),
     list,
     el("div", { className: "row" }, syncNow, open),
     sites,
@@ -152,4 +155,4 @@ function pairedView(status: Status, error: string | null): HTMLElement {
 
 refreshStatus()
   .then((s) => render(s))
-  .catch(() => root.replaceChildren(el("p", { className: "error", textContent: "The extension could not start. Reload it from the extensions page." })))
+  .catch(() => root.replaceChildren(el("p", { className: "error", textContent: tr("The extension could not start. Reload it from the extensions page.") })))

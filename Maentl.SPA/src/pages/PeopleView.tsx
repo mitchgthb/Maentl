@@ -30,6 +30,7 @@ import { errorMessage, formatDay, formatTime, payloadResolver } from "@/lib/form
 import { constrain, rules } from "@/lib/inputRules"
 import { invitationLink } from "@/lib/invitation"
 import { canLead, roleInfo, roleLabel } from "@/lib/roles"
+import { tr } from "@/lib/i18n"
 
 const useRefresh = () => {
   const queryClient = useQueryClient()
@@ -80,7 +81,7 @@ const PersonEditor: React.FC<PersonEditorProps> = ({ person, people, isMe, leads
   const submit = form.handleSubmit(async (body) => {
     // The API saves by address: without this, "Invite" would change someone who is already here.
     if (!person && people.some((p) => p.email.toLowerCase() === body.email.toLowerCase())) {
-      form.setError("email", { message: "This person is already in the list. Change them there." })
+      form.setError("email", { message: tr("This person is already in the list. Change them there.") })
       return
     }
     try {
@@ -95,19 +96,19 @@ const PersonEditor: React.FC<PersonEditorProps> = ({ person, people, isMe, leads
   return (
     <Card className="mb-6">
       <CardHeader>
-        <CardTitle>{person ? `Edit ${person.displayName}` : "Invite a person"}</CardTitle>
+        <CardTitle>{person ? tr("Edit {0}", person.displayName) : tr("Invite a person")}</CardTitle>
         {!person && (
           <CardDescription>
-            You get a link to pass on. They choose their own password and connect an authenticator app.
+            {tr("You get a link to pass on. They choose their own password and connect an authenticator app.")}
           </CardDescription>
         )}
       </CardHeader>
       <CardContent>
         <form onSubmit={submit} className="grid gap-4 md:grid-cols-2" noValidate>
-          <Field label="Name" error={errors.displayName?.message}>
+          <Field label={tr("Name")} error={errors.displayName?.message}>
             <Input {...constrain(form.register("displayName"), rules.line(100))} autoComplete="off" />
           </Field>
-          <Field label="Work e-mail" error={errors.email?.message}>
+          <Field label={tr("Work e-mail")} error={errors.email?.message}>
             <Input
               {...constrain(form.register("email"), rules.email())}
               readOnly={!!person}
@@ -116,7 +117,7 @@ const PersonEditor: React.FC<PersonEditorProps> = ({ person, people, isMe, leads
             />
           </Field>
           <fieldset className="grid gap-2 md:col-span-2" disabled={isMe}>
-            <legend className="mb-1 text-sm font-medium">Roles</legend>
+            <legend className="mb-1 text-sm font-medium">{tr("Roles")}</legend>
             {roleInfo.map(({ role, label, adds }) => (
               <label key={role} className="flex items-start gap-2 text-sm">
                 <input
@@ -133,22 +134,22 @@ const PersonEditor: React.FC<PersonEditorProps> = ({ person, people, isMe, leads
                 </span>
               </label>
             ))}
-            {roles.length === 0 && <span className="text-xs text-destructive">Choose at least one role.</span>}
+            {roles.length === 0 && <span className="text-xs text-destructive">{tr("Choose at least one role.")}</span>}
             {isMe && (
-              <span className="text-sm text-muted-foreground">You cannot change your own roles. Ask another admin.</span>
+              <span className="text-sm text-muted-foreground">{tr("You cannot change your own roles. Ask another admin.")}</span>
             )}
-            {losesLead && <span className="text-sm text-amber-800">They will no longer lead {leads.join(", ")}.</span>}
+            {losesLead && <span className="text-sm text-amber-800">{tr("They will no longer lead {0}.", leads.join(", "))}</span>}
             {person && !isMe && (
-              <span className="text-sm text-muted-foreground">Changing roles signs them out everywhere.</span>
+              <span className="text-sm text-muted-foreground">{tr("Changing roles signs them out everywhere.")}</span>
             )}
           </fieldset>
           <div className="flex flex-wrap items-center justify-end gap-2 md:col-span-2">
             <ErrorText>{save.error ? errorMessage(save.error) : null}</ErrorText>
             <Button type="button" variant="outline" onClick={onCancel}>
-              Cancel
+              {tr("Cancel")}
             </Button>
             <Button type="submit" disabled={form.formState.isSubmitting || roles.length === 0}>
-              {person ? "Save" : "Invite"}
+              {person ? tr("Save") : tr("Invite")}
             </Button>
           </div>
         </form>
@@ -167,18 +168,17 @@ const InvitationCard: React.FC<{ name: string; invitation: InvitationResponse; o
   return (
     <Card className="mb-6">
       <CardHeader>
-        <CardTitle>Invitation for {name}</CardTitle>
+        <CardTitle>{tr("Invitation for {0}", name)}</CardTitle>
         <CardDescription>
-          Give this link to {name} and to nobody else: whoever opens it first sets the password. It works once, until{" "}
-          {formatTime(invitation.expiresAt)}, and is shown only now.
+          {tr("Give this link to {0} and to nobody else: whoever opens it first sets the password. It works once, until {1}, and is shown only now.", name, formatTime(invitation.expiresAt))}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
         <p className="break-all rounded-md border bg-gray-50 p-3 font-mono text-xs">{link}</p>
         <div className="flex gap-2">
-          <CopyButton text={link} label="Copy link" />
+          <CopyButton text={link} label={tr("Copy link")} />
           <Button variant="ghost" onClick={onClose}>
-            Done
+            {tr("Done")}
           </Button>
         </div>
       </CardContent>
@@ -235,7 +235,7 @@ const PeopleView: React.FC = () => {
 
   return (
     <div>
-      <PageHeader title="People" description="Who can sign in, and what they may do.">
+      <PageHeader title={tr("People")} description={tr("Who can sign in, and what they may do.")}>
         <Button
           disabled={!list.data}
           onClick={() => {
@@ -243,7 +243,7 @@ const PeopleView: React.FC = () => {
             setEditing("new")
           }}
         >
-          <Plus /> Invite a person
+          <Plus /> {tr("Invite a person")}
         </Button>
       </PageHeader>
 
@@ -265,21 +265,21 @@ const PeopleView: React.FC = () => {
 
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <Input
-          aria-label="Search by name or e-mail"
-          placeholder="Search by name or e-mail"
+          aria-label={tr("Search by name or e-mail")}
+          placeholder={tr("Search by name or e-mail")}
           className="max-w-xs"
           {...constrain({ value: search, onChange: (e) => setSearch(e.target.value) }, rules.line(100))}
         />
-        <Select aria-label="Role" className="w-44" value={role} onChange={(e) => setRole(e.target.value)}>
-          <option value="">All roles</option>
+        <Select aria-label={tr("Role")} className="w-44" value={role} onChange={(e) => setRole(e.target.value)}>
+          <option value="">{tr("All roles")}</option>
           {roleInfo.map((r) => (
             <option key={r.role} value={r.role}>
               {r.label}
             </option>
           ))}
         </Select>
-        <Select aria-label="Team" className="w-44" value={team} onChange={(e) => setTeam(e.target.value)}>
-          <option value="">All teams</option>
+        <Select aria-label={tr("Team")} className="w-44" value={team} onChange={(e) => setTeam(e.target.value)}>
+          <option value="">{tr("All teams")}</option>
           {(teams.data?.data ?? []).map((t) => (
             <option key={t.id} value={t.id}>
               {t.name}
@@ -287,8 +287,7 @@ const PeopleView: React.FC = () => {
           ))}
         </Select>
         <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} /> Show
-          deactivated
+          <input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} /> {tr("Show deactivated")}
         </label>
       </div>
 
@@ -296,11 +295,11 @@ const PeopleView: React.FC = () => {
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>Name</TableHead>
-            <TableHead>Roles</TableHead>
-            <TableHead>Teams</TableHead>
-            <TableHead>Sign-in</TableHead>
-            <TableHead>Last signed in</TableHead>
+            <TableHead>{tr("Name")}</TableHead>
+            <TableHead>{tr("Roles")}</TableHead>
+            <TableHead>{tr("Teams")}</TableHead>
+            <TableHead>{tr("Sign-in")}</TableHead>
+            <TableHead>{tr("Last signed in")}</TableHead>
             <TableHead />
           </TableRow>
         </TableHeader>
@@ -309,38 +308,38 @@ const PeopleView: React.FC = () => {
             <TableRow key={p.id}>
               <TableCell>
                 <div className="font-medium">
-                  {p.displayName} {p.id === user?.id && <Badge tone="blue">you</Badge>}
+                  {p.displayName} {p.id === user?.id && <Badge tone="blue">{tr("you")}</Badge>}
                 </div>
                 <div className="text-muted-foreground">{p.email}</div>
               </TableCell>
               <TableCell>{p.roles.map(roleLabel).join(", ")}</TableCell>
               <TableCell>
                 {teamsOf(p.id)
-                  .map((t) => (teamsLedBy(p.id).includes(t) ? `${t.name} (lead)` : t.name))
+                  .map((t) => (teamsLedBy(p.id).includes(t) ? tr("{0} (lead)", t.name) : t.name))
                   .join(", ") || "—"}
               </TableCell>
               <TableCell>
                 {!p.isActive ? (
-                  <Badge tone="red">deactivated</Badge>
+                  <Badge tone="red">{tr("deactivated")}</Badge>
                 ) : !p.hasPassword ? (
-                  <Badge tone="amber">invited</Badge>
+                  <Badge tone="amber">{tr("invited")}</Badge>
                 ) : p.mfaEnabled ? (
-                  <Badge tone="green">MFA on</Badge>
+                  <Badge tone="green">{tr("MFA on")}</Badge>
                 ) : (
-                  <Badge tone="amber">MFA not set up</Badge>
+                  <Badge tone="amber">{tr("MFA not set up")}</Badge>
                 )}
               </TableCell>
               <TableCell className="whitespace-nowrap">{formatDay(p.lastSignInOn)}</TableCell>
               <TableCell>
                 <div className="flex flex-wrap justify-end gap-1">
                   {p.isActive && (
-                    <Button variant="ghost" size="sm" aria-label={`Edit ${p.displayName}`} onClick={() => setEditing(p)}>
-                      Edit
+                    <Button variant="ghost" size="sm" aria-label={tr("Edit {0}", p.displayName)} onClick={() => setEditing(p)}>
+                      {tr("Edit")}
                     </Button>
                   )}
                   {p.isActive && !p.hasPassword && (
                     <Button variant="ghost" size="sm" disabled={busy} onClick={() => sendInvitation(p)}>
-                      New invitation
+                      {tr("New invitation")}
                     </Button>
                   )}
                   {p.isActive && p.mfaEnabled && p.id !== user?.id && (
@@ -352,11 +351,11 @@ const PeopleView: React.FC = () => {
                         act(
                           resetMfa,
                           p,
-                          `Reset MFA for ${p.displayName}? First make sure it is really them asking, for example by calling them. It removes their authenticator app, recovery codes and passkeys, and signs them out. They set up a new app after their next password.`,
+                          tr("Reset MFA for {0}? First make sure it is really them asking, for example by calling them. It removes their authenticator app, recovery codes and passkeys, and signs them out. They set up a new app after their next password.", p.displayName),
                         )
                       }
                     >
-                      Reset MFA
+                      {tr("Reset MFA")}
                     </Button>
                   )}
                   {p.isActive && p.id !== user?.id && (
@@ -369,11 +368,11 @@ const PeopleView: React.FC = () => {
                         act(
                           deactivate,
                           p,
-                          `Deactivate ${p.displayName}? They are signed out at once and their devices are revoked. Their time entries stay.`,
+                          tr("Deactivate {0}? They are signed out at once and their devices are revoked. Their time entries stay.", p.displayName),
                         )
                       }
                     >
-                      Deactivate
+                      {tr("Deactivate")}
                     </Button>
                   )}
                   {!p.isActive && (
@@ -385,11 +384,11 @@ const PeopleView: React.FC = () => {
                         act(
                           reactivate,
                           p,
-                          `Let ${p.displayName} sign in again? They get back their roles (${p.roles.map(roleLabel).join(", ")}) and teams. Devices must be paired again.`,
+                          tr("Let {0} sign in again? They get back their roles ({1}) and teams. Devices must be paired again.", p.displayName, p.roles.map(roleLabel).join(", ")),
                         )
                       }
                     >
-                      Reactivate
+                      {tr("Reactivate")}
                     </Button>
                   )}
                 </div>
@@ -399,7 +398,7 @@ const PeopleView: React.FC = () => {
           {list.data && shown.length === 0 && (
             <TableRow>
               <TableCell colSpan={6} className="text-center text-muted-foreground">
-                Nobody matches.
+                {tr("Nobody matches.")}
               </TableCell>
             </TableRow>
           )}

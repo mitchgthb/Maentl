@@ -5,6 +5,7 @@ import { useListDossiers } from "@/api/generated/endpoints/dossiers/dossiers"
 import { useListServiceTypes } from "@/api/generated/endpoints/service-types/service-types"
 import { DossierStatus, type DossierResponse } from "@/api/generated/model"
 import type { ComboOption } from "@/components/ui/combobox"
+import { tr } from "./i18n.ts"
 
 /**
  * What time can be booked on, for a type-to-search picker: client dossiers ("d:<id>") and internal
@@ -35,13 +36,13 @@ export function useWorkChoices({ clientId, clientName, openOnly = false }: { cli
       group,
     })
     return [
-      ...own.map((d) => dossier(d, `Dossiers of ${clientName ?? "this client"}`)),
+      ...own.map((d) => dossier(d, tr("Dossiers of {0}", clientName ?? tr("this client")))),
       ...(dossiers.data?.data ?? [])
         .filter((d) => open(d) && !ownIds.has(d.id))
-        .map((d) => dossier(d, own.length > 0 ? "Other dossiers" : "Client dossiers")),
+        .map((d) => dossier(d, own.length > 0 ? tr("Other dossiers") : tr("Client dossiers"))),
       ...(services.data?.data ?? [])
         .filter((s) => s.isInternal)
-        .map((s) => ({ value: `i:${s.id}`, label: s.name, group: "Internal (not billed)" })),
+        .map((s) => ({ value: `i:${s.id}`, label: s.name, group: tr("Internal (not billed)") })),
     ]
   }, [clientId, clientName, openOnly, ofClient.data, dossiers.data, services.data])
 

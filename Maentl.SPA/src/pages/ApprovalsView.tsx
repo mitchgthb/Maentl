@@ -21,6 +21,7 @@ import { errorMessage, formatMinutes, formatMoney, isoDate, monthStart } from "@
 import { constrain, rules } from "@/lib/inputRules"
 import { refreshTime } from "@/lib/timeQueries"
 import { TimeHistory, TimeStatusBadge } from "@/pages/timeStatus"
+import { tr } from "@/lib/i18n"
 
 /** What the API takes in one decision. */
 const maxAtOnce = 500
@@ -86,57 +87,57 @@ const ApprovalsView: React.FC = () => {
   return (
     <div>
       <PageHeader
-        title="Approvals"
-        description="Confirmed time of the people you lead. Partners see the whole firm, and approve leads and partners."
+        title={tr("Approvals")}
+        description={tr("Confirmed time of the people you lead. Partners see the whole firm, and approve leads and partners.")}
       />
 
       <div className="mb-4 flex flex-wrap items-end gap-4">
-        <Field label="From">
+        <Field label={tr("From")}>
           <Input type="date" min="2000-01-01" max={to} value={from} onChange={(e) => setFrom(e.target.value)} />
         </Field>
-        <Field label="To">
+        <Field label={tr("To")}>
           <Input type="date" min={from} max="2100-12-31" value={to} onChange={(e) => setTo(e.target.value)} />
         </Field>
-        <Field label="Colleague">
+        <Field label={tr("Colleague")}>
           <Combobox
-            aria-label="Colleague"
+            aria-label={tr("Colleague")}
             className="w-64"
             value={userId}
             onChange={setUserId}
             options={(users.data?.data ?? []).map((u) => ({ value: u.id, label: u.displayName }))}
-            placeholder="Type a name…"
-            emptyLabel="Everyone"
+            placeholder={tr("Type a name…")}
+            emptyLabel={tr("Everyone")}
           />
         </Field>
         <label className="flex items-center gap-2 pb-2 text-sm">
           <input type="checkbox" checked={onlyOpen} onChange={(e) => setOnlyOpen(e.target.checked)} />
-          Only waiting for approval
+          {tr("Only waiting for approval")}
         </label>
       </div>
 
       <div className="mb-2 flex flex-wrap items-center gap-2">
         <Button disabled={busy || ids.length === 0 || tooMany} onClick={() => approve.mutate({ data: { ids } })}>
-          <CheckCheck /> Approve selected
+          <CheckCheck /> {tr("Approve selected")}
         </Button>
         <Button variant="outline" disabled={busy || ids.length === 0 || tooMany} onClick={() => setNote(note ?? "")}>
-          <Undo2 /> Return with note…
+          <Undo2 /> {tr("Return with note…")}
         </Button>
         <p className="text-sm text-muted-foreground" aria-live="polite">
           {tooMany
-            ? `Select at most ${maxAtOnce} entries at a time.`
-            : `${ids.length} of ${open.length} selected · ${formatMinutes(chosen.reduce((sum, e) => sum + e.actualMinutes, 0))}`}
+            ? tr("Select at most {0} entries at a time.", maxAtOnce)
+            : tr("{0} of {1} selected · {2}", ids.length, open.length, formatMinutes(chosen.reduce((sum, e) => sum + e.actualMinutes, 0)))}
         </p>
       </div>
 
       {ownChosen > 0 && (
         <p className="mb-2 text-sm text-amber-800">
-          {ownChosen === 1 ? "1 selected entry is" : `${ownChosen} selected entries are`} your own. Nobody else checks them; the audit log says so.
+          {tr("{0} your own. Nobody else checks them; the audit log says so.", ownChosen === 1 ? tr("1 selected entry is") : tr("{0} selected entries are", ownChosen))}
         </p>
       )}
 
       {note !== null && ids.length > 0 && (
         <form onSubmit={sendBack} className="mb-4 max-w-2xl space-y-2 rounded-md border p-4">
-          <Field label={`What should be different? (${ids.length} ${ids.length === 1 ? "entry" : "entries"})`}>
+          <Field label={tr("What should be different? ({0} {1})", ids.length, ids.length === 1 ? tr("entry") : tr("entries"))}>
             <Textarea
               autoFocus
               required
@@ -144,39 +145,39 @@ const ApprovalsView: React.FC = () => {
             />
           </Field>
           <p className="text-xs text-muted-foreground">
-            The entry goes back to its owner, who reads this note and corrects it. Nobody changes someone else&apos;s time.
+            {tr("The entry goes back to its owner, who reads this note and corrects it. Nobody changes someone else's time.")}
           </p>
           <div className="flex gap-2">
             <Button type="submit" disabled={busy || note.trim() === ""}>
-              Return
+              {tr("Return")}
             </Button>
             <Button type="button" variant="outline" onClick={() => setNote(null)}>
-              Cancel
+              {tr("Cancel")}
             </Button>
           </div>
         </form>
       )}
 
-      <ErrorText>{!complete ? "Choose a first and a last day, in that order." : error ? errorMessage(error) : null}</ErrorText>
+      <ErrorText>{!complete ? tr("Choose a first and a last day, in that order.") : error ? errorMessage(error) : null}</ErrorText>
       <Table>
         <TableHeader>
           <TableRow>
             <TableHead className="w-10">
               <input
                 type="checkbox"
-                aria-label="Select everything on the screen that you may approve"
-                title="Selects what is on the screen"
+                aria-label={tr("Select everything on the screen that you may approve")}
+                title={tr("Selects what is on the screen")}
                 disabled={open.length === 0}
                 checked={open.length > 0 && chosen.length === open.length}
                 onChange={(e) => setPicked(e.target.checked ? new Set(open.map((o) => o.id)) : new Set())}
               />
             </TableHead>
-            <TableHead>Colleague</TableHead>
-            <TableHead>Date</TableHead>
-            <TableHead>Work</TableHead>
-            <TableHead className="text-right">Time</TableHead>
-            <TableHead className="text-right">Amount</TableHead>
-            <TableHead>Status</TableHead>
+            <TableHead>{tr("Colleague")}</TableHead>
+            <TableHead>{tr("Date")}</TableHead>
+            <TableHead>{tr("Work")}</TableHead>
+            <TableHead className="text-right">{tr("Time")}</TableHead>
+            <TableHead className="text-right">{tr("Amount")}</TableHead>
+            <TableHead>{tr("Status")}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -188,7 +189,7 @@ const ApprovalsView: React.FC = () => {
                   {e.canApprove && (
                     <input
                       type="checkbox"
-                      aria-label={`Select ${name}, ${e.workDate}, ${formatMinutes(e.actualMinutes)}`}
+                      aria-label={tr("Select {0}, {1}, {2}", name, e.workDate, formatMinutes(e.actualMinutes))}
                       checked={picked.has(e.id)}
                       onChange={(event) => toggle(e.id, event.target.checked)}
                     />
@@ -197,13 +198,13 @@ const ApprovalsView: React.FC = () => {
                 <TableCell>{name}</TableCell>
                 <TableCell className="whitespace-nowrap">{e.workDate}</TableCell>
                 <TableCell>
-                  {e.dossierTitle ?? `${e.serviceTypeName ?? "Internal"} (internal)`}
+                  {e.dossierTitle ?? tr("{0} (internal)", e.serviceTypeName ?? tr("Internal"))}
                   {e.description && <p className="text-xs text-muted-foreground">{e.description}</p>}
                 </TableCell>
                 <TableCell className="whitespace-nowrap text-right tabular-nums">{formatMinutes(e.actualMinutes)}</TableCell>
                 <TableCell className="whitespace-nowrap text-right tabular-nums">
-                  {e.isBillable ? formatMoney(e.chargedAmount) : "not billable"}
-                  {e.isBillable && e.feeAlreadyCharged && <span className="block text-xs text-muted-foreground">fee already charged on this dossier</span>}
+                  {e.isBillable ? formatMoney(e.chargedAmount) : tr("not billable")}
+                  {e.isBillable && e.feeAlreadyCharged && <span className="block text-xs text-muted-foreground">{tr("fee already charged on this dossier")}</span>}
                 </TableCell>
                 <TableCell>
                   <TimeStatusBadge status={e.status} />
@@ -215,7 +216,7 @@ const ApprovalsView: React.FC = () => {
           {entries.data && rows.length === 0 && (
             <TableRow>
               <TableCell colSpan={7} className="text-center text-muted-foreground">
-                {onlyOpen ? "Nothing to approve in this period." : "No confirmed time in this period."}
+                {onlyOpen ? tr("Nothing to approve in this period.") : tr("No confirmed time in this period.")}
               </TableCell>
             </TableRow>
           )}

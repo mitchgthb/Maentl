@@ -13,6 +13,8 @@ import { ErrorText, PageHeader, Textarea } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { errorMessage, formatDay } from "@/lib/forms"
 import { constrain, rules } from "@/lib/inputRules"
+import { tr } from "@/lib/i18n"
+import { trNodes } from "@/lib/trNodes"
 
 const RetentionEditor: React.FC<{ settings: FirmSettingsResponse }> = ({ settings }) => {
   const queryClient = useQueryClient()
@@ -30,25 +32,25 @@ const RetentionEditor: React.FC<{ settings: FirmSettingsResponse }> = ({ setting
         e.preventDefault()
         if (!valid) return
         const shorter = value < settings.activityRetentionDays
-        if (shorter && !window.confirm(`Keep activity for ${value} days instead of ${settings.activityRetentionDays}? What is older is deleted for everyone and cannot be brought back.`)) return
+        if (shorter && !window.confirm(tr("Keep activity for {0} days instead of {1}? What is older is deleted for everyone and cannot be brought back.", value, settings.activityRetentionDays))) return
         update.mutate({ data: { activityRetentionDays: value } })
       }}
     >
       <label htmlFor="retention-days" className="text-sm">
-        Keep captured activity for
+        {tr("Keep captured activity for")}
       </label>
       <Input
         id="retention-days"
         {...constrain({ value: days, onChange: (e) => setDays(e.target.value) }, rules.digits(4))}
         className="w-24"
       />
-      <span className="text-sm">days</span>
+      <span className="text-sm">{tr("days")}</span>
       <Button type="submit" size="sm" disabled={!valid || update.isPending || value === settings.activityRetentionDays}>
-        Save
+        {tr("Save")}
       </Button>
       {!valid && (
         <span className="text-sm text-red-600">
-          Between {settings.minRetentionDays} and {settings.maxRetentionDays} days.
+          {tr("Between {0} and {1} days.", settings.minRetentionDays, settings.maxRetentionDays)}
         </span>
       )}
       <ErrorText>{update.error ? errorMessage(update.error) : null}</ErrorText>
@@ -74,7 +76,7 @@ const SitesEditor: React.FC<{ settings: FirmSettingsResponse }> = ({ settings })
       }}
     >
       <label htmlFor="browser-sites" className="text-sm font-medium">
-        Business sites, one per line (each covers its subdomains)
+        {tr("Business sites, one per line (each covers its subdomains)")}
       </label>
       <Textarea
         id="browser-sites"
@@ -84,7 +86,7 @@ const SitesEditor: React.FC<{ settings: FirmSettingsResponse }> = ({ settings })
       />
       <div className="flex items-center gap-3">
         <Button type="submit" size="sm" disabled={update.isPending}>
-          Save sites
+          {tr("Save sites")}
         </Button>
         <ErrorText>{update.error ? errorMessage(update.error) : null}</ErrorText>
       </div>
@@ -123,7 +125,7 @@ const AppsEditor: React.FC<{ settings: FirmSettingsResponse }> = ({ settings }) 
       }}
     >
       <label htmlFor="excluded-apps" className="text-sm font-medium">
-        Programs, one per line
+        {tr("Programs, one per line")}
       </label>
       <Textarea
         id="excluded-apps"
@@ -133,12 +135,11 @@ const AppsEditor: React.FC<{ settings: FirmSettingsResponse }> = ({ settings }) 
         className="font-mono"
       />
       <p id="excluded-apps-help" className="text-sm text-muted-foreground">
-        Use the name of the program&apos;s file, such as <span className="font-mono">signal</span> for Signal.exe. You find it in Windows
-        Task Manager, on the Details tab.
+        {trNodes("Use the name of the program's file, such as {0} for Signal.exe. You find it in Windows Task Manager, on the Details tab.", <span className="font-mono">signal</span>)}
       </p>
       {missing.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 text-sm">
-          Often added:
+          {tr("Often added:")}
           {missing.map((app) => (
             <Button
               key={app.label}
@@ -154,7 +155,7 @@ const AppsEditor: React.FC<{ settings: FirmSettingsResponse }> = ({ settings }) 
       )}
       <div className="flex items-center gap-3">
         <Button type="submit" size="sm" disabled={update.isPending || apps.join("\n") === settings.excludedApps.join("\n")}>
-          Save programs
+          {tr("Save programs")}
         </Button>
         <ErrorText>{update.error ? errorMessage(update.error) : null}</ErrorText>
       </div>
@@ -169,7 +170,7 @@ const DocumentsEditor: React.FC<{ settings: FirmSettingsResponse }> = ({ setting
     mutation: { onSuccess: () => queryClient.invalidateQueries({ queryKey: getGetFirmSettingsQueryKey() }) },
   })
   const change = (on: boolean) => {
-    if (on && !window.confirm("Let Midiora read the first pages of open documents? Did you tell everyone who works with Midiora, and the works council if you have one?")) return
+    if (on && !window.confirm(tr("Let Midiora read the first pages of open documents? Did you tell everyone who works with Midiora, and the works council if you have one?"))) return
     update.mutate({ data: { readDocuments: on } })
   }
 
@@ -177,7 +178,7 @@ const DocumentsEditor: React.FC<{ settings: FirmSettingsResponse }> = ({ setting
     <div className="space-y-2">
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" checked={settings.readDocuments} disabled={update.isPending} onChange={(e) => change(e.target.checked)} />
-        Read the first pages of open documents
+        {tr("Read the first pages of open documents")}
       </label>
       <ErrorText>{update.error ? errorMessage(update.error) : null}</ErrorText>
     </div>
@@ -191,7 +192,7 @@ const SelfApprovalEditor: React.FC<{ settings: FirmSettingsResponse }> = ({ sett
     mutation: { onSuccess: () => queryClient.invalidateQueries({ queryKey: getGetFirmSettingsQueryKey() }) },
   })
   const change = (on: boolean) => {
-    if (on && !window.confirm("Let the only partner approve their own time? Nobody else checks it then. Each time is written in the audit log.")) return
+    if (on && !window.confirm(tr("Let the only partner approve their own time? Nobody else checks it then. Each time is written in the audit log."))) return
     update.mutate({ data: { partnerSelfApproval: on } })
   }
 
@@ -204,7 +205,7 @@ const SelfApprovalEditor: React.FC<{ settings: FirmSettingsResponse }> = ({ sett
           disabled={update.isPending}
           onChange={(e) => change(e.target.checked)}
         />
-        The only partner may approve their own time
+        {tr("The only partner may approve their own time")}
       </label>
       <ErrorText>{update.error ? errorMessage(update.error) : null}</ErrorText>
     </div>
@@ -220,8 +221,8 @@ const PilotReportEditor: React.FC<{ settings: FirmSettingsResponse }> = ({ setti
   const on = settings.pilotReportFrom !== null
   const change = (next: boolean) => {
     const question = next
-      ? "Switch the pilot report on? Did you tell everyone who works with Midiora, and the works council if you have one?"
-      : "Switch the pilot report off? The weeks counted so far are deleted and cannot be brought back."
+      ? tr("Switch the pilot report on? Did you tell everyone who works with Midiora, and the works council if you have one?")
+      : tr("Switch the pilot report off? The weeks counted so far are deleted and cannot be brought back.")
     if (window.confirm(question)) update.mutate({ data: { pilotReport: next } })
   }
 
@@ -229,8 +230,8 @@ const PilotReportEditor: React.FC<{ settings: FirmSettingsResponse }> = ({ setti
     <div className="space-y-2">
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" checked={on} disabled={update.isPending} onChange={(e) => change(e.target.checked)} />
-        Count weekly totals for the firm&apos;s partners
-        {settings.pilotReportFrom && <span className="text-muted-foreground">(on since {formatDay(settings.pilotReportFrom)})</span>}
+        {tr("Count weekly totals for the firm's partners")}
+        {settings.pilotReportFrom && <span className="text-muted-foreground">{tr("(on since {0})", formatDay(settings.pilotReportFrom))}</span>}
       </label>
       <ErrorText>{update.error ? errorMessage(update.error) : null}</ErrorText>
     </div>
@@ -244,16 +245,15 @@ const FirmSettingsView: React.FC = () => {
 
   return (
     <div className="max-w-3xl space-y-6">
-      <PageHeader title="General" description={data?.firmName} />
+      <PageHeader title={tr("General")} description={data?.firmName} />
       <ErrorText>{settings.error ? errorMessage(settings.error) : null}</ErrorText>
       {data && (
         <>
           <Card>
             <CardHeader>
-              <CardTitle>How long activity is kept</CardTitle>
+              <CardTitle>{tr("How long activity is kept")}</CardTitle>
               <CardDescription>
-                Captured activity is deleted automatically after this many days. A shorter period also deletes what is
-                older now. Confirmed time entries are kept; they are the firm&apos;s records.
+                {tr("Captured activity is deleted automatically after this many days. A shorter period also deletes what is older now. Confirmed time entries are kept; they are the firm's records.")}
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -262,10 +262,9 @@ const FirmSettingsView: React.FC = () => {
           </Card>
           <Card>
             <CardHeader>
-              <CardTitle>What the browser extension records</CardTitle>
+              <CardTitle>{tr("What the browser extension records")}</CardTitle>
               <CardDescription>
-                On these sites it records the page title and address. On every other site only &quot;Other
-                browsing&quot;, without address. Private windows are never recorded.
+                {tr("On these sites it records the page title and address. On every other site only \"Other browsing\", without address. Private windows are never recorded.")}
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -274,10 +273,9 @@ const FirmSettingsView: React.FC = () => {
           </Card>
           <Card>
             <CardHeader>
-              <CardTitle>Programs that are never recorded</CardTitle>
+              <CardTitle>{tr("Programs that are never recorded")}</CardTitle>
               <CardDescription>
-                For everyone in the firm, from now on: no name, window title or time. What was recorded before stays until it is
-                deleted as usual. Browsers follow the business sites above.
+                {tr("For everyone in the firm, from now on: no name, window title or time. What was recorded before stays until it is deleted as usual. Browsers follow the business sites above.")}
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -286,11 +284,9 @@ const FirmSettingsView: React.FC = () => {
           </Card>
           <Card>
             <CardHeader>
-              <CardTitle>Reading documents</CardTitle>
+              <CardTitle>{tr("Reading documents")}</CardTitle>
               <CardDescription>
-                The desktop app looks on the first pages of an open document for a client number, KvK or VAT number or e-mail address, to
-                suggest the right client. The text never leaves the computer. Off: no document is opened, for everyone in the firm. Its name and
-                folder are still recorded, so fewer suggestions will have a client.
+                {tr("The desktop app looks on the first pages of an open document for a client number, KvK or VAT number or e-mail address, to suggest the right client. The text never leaves the computer. Off: no document is opened, for everyone in the firm. Its name and folder are still recorded, so fewer suggestions will have a client.")}
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -299,10 +295,9 @@ const FirmSettingsView: React.FC = () => {
           </Card>
           <Card>
             <CardHeader>
-              <CardTitle>Pilot report</CardTitle>
+              <CardTitle>{tr("Pilot report")}</CardTitle>
               <CardDescription>
-                Shows partners how often suggestions were right, for the whole firm together. No names, clients or titles, and
-                nothing about a week in which fewer than five people decided on suggestions. Counts from the day you switch it on.
+                {tr("Shows partners how often suggestions were right, for the whole firm together. No names, clients or titles, and nothing about a week in which fewer than five people decided on suggestions. Counts from the day you switch it on.")}
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -311,10 +306,9 @@ const FirmSettingsView: React.FC = () => {
           </Card>
           <Card>
             <CardHeader>
-              <CardTitle>Approval in a firm with one partner</CardTitle>
+              <CardTitle>{tr("Approval in a firm with one partner")}</CardTitle>
               <CardDescription>
-                A partner&apos;s time is approved by another partner. With only one partner nobody can, and their time is
-                never exported. Turn this on for that case. It has no effect while a second partner is active.
+                {tr("A partner's time is approved by another partner. With only one partner nobody can, and their time is never exported. Turn this on for that case. It has no effect while a second partner is active.")}
               </CardDescription>
             </CardHeader>
             <CardContent>

@@ -13,6 +13,8 @@ import {
 } from "@/api/generated/endpoints/time-entries/time-entries"
 import { CreateTimeEntryBody } from "@/api/generated/zod/time-entries/time-entries.zod"
 import { ChargeBasis, TimeEntryStatus, type TimeEntryRequest, type TimeEntryResponse } from "@/api/generated/model"
+import PeriodButtons from "@/components/PeriodButtons"
+import WeekStrip from "@/components/WeekStrip"
 import { Button } from "@/components/ui/button"
 import { ShowMore } from "@/components/ui/show-more"
 import { useShowMore } from "@/lib/showMore"
@@ -24,9 +26,10 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { TimeHistory, TimeStatusBadge } from "@/pages/timeStatus"
 import { refreshTime } from "@/lib/timeQueries"
 import { useWorkChoices } from "@/lib/workChoices"
-import { blankToNull, errorMessage, formatMinutes, formatMoney, isoDate, monthStart, payloadResolver } from "@/lib/forms"
+import { addDays, blankToNull, errorMessage, formatMinutes, formatMoney, isoDate, monthStart, payloadResolver } from "@/lib/forms"
 import { chargeBases } from "@/lib/chargeBasis"
 import { constrain, rules } from "@/lib/inputRules"
+import { locale, tr } from "@/lib/i18n"
 
 interface TimeForm {
   /** "d:<dossier id>" for client work, "i:<category id>" for internal time, "" for neither. */
@@ -105,22 +108,22 @@ const TimeEditor: React.FC<{ entry?: TimeEntryResponse; onDone: () => void }> = 
   return (
     <Card className="mb-6">
       <CardHeader>
-        <CardTitle>{!entry ? "Log time" : entry.status === TimeEntryStatus.Returned ? "Correct returned entry" : "Edit draft"}</CardTitle>
+        <CardTitle>{!entry ? tr("Log time") : entry.status === TimeEntryStatus.Returned ? tr("Correct returned entry") : tr("Edit draft")}</CardTitle>
       </CardHeader>
       <CardContent>
         {entry?.status === TimeEntryStatus.Returned && (
           <p className="mb-4 whitespace-pre-line rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">
-            {entry.returnedBy ?? "Your approver"} asks: {entry.returnNote}
+            {tr("{0} asks: {1}", entry.returnedBy ?? tr("Your approver"), entry.returnNote)}
           </p>
         )}
         <form onSubmit={submit} className="grid gap-4 md:grid-cols-4" noValidate>
-          <Field label="Work for" error={errors.workFor?.message} className="md:col-span-2">
+          <Field label={tr("Work for")} error={errors.workFor?.message} className="md:col-span-2">
             <Controller
               control={form.control}
               name="workFor"
               render={({ field }) => (
                 <Combobox
-                  aria-label="Work for"
+                  aria-label={tr("Work for")}
                   value={field.value}
                   onChange={(value) => {
                     field.onChange(value)
@@ -130,24 +133,24 @@ const TimeEditor: React.FC<{ entry?: TimeEntryResponse; onDone: () => void }> = 
                   onSearch={work.onSearch}
                   loading={work.loading}
                   valueLabel={entry?.dossierTitle ?? entry?.serviceTypeName}
-                  placeholder="Type a client, number, service or year…"
-                  emptyLabel="Choose a dossier or internal category…"
+                  placeholder={tr("Type a client, number, service or year…")}
+                  emptyLabel={tr("Choose a dossier or internal category…")}
                 />
               )}
             />
           </Field>
-          <Field label="Date" error={errors.workDate?.message}>
+          <Field label={tr("Date")} error={errors.workDate?.message}>
             <Input type="date" min="2000-01-01" max={isoDate(new Date())} {...form.register("workDate")} />
           </Field>
-          <Field label="Time" error={errors.minutes?.message}>
+          <Field label={tr("Time")} error={errors.minutes?.message}>
             <div className="flex items-center gap-1">
-              <Input aria-label="Hours" {...constrain(form.register("hours"), rules.digits(2))} autoComplete="off" />
+              <Input aria-label={tr("Hours")} {...constrain(form.register("hours"), rules.digits(2))} autoComplete="off" />
               <span>u</span>
-              <Input aria-label="Minutes" {...constrain(form.register("minutes"), rules.digits(2))} autoComplete="off" />
+              <Input aria-label={tr("Minutes")} {...constrain(form.register("minutes"), rules.digits(2))} autoComplete="off" />
               <span>m</span>
             </div>
           </Field>
-          <Field label="Charge basis" error={errors.chargeBasis?.message}>
+          <Field label={tr("Charge basis")} error={errors.chargeBasis?.message}>
             <Select {...form.register("chargeBasis")} disabled={isInternal}>
               {chargeBases.map((b) => (
                 <option key={b.basis} value={b.basis}>
@@ -156,22 +159,22 @@ const TimeEditor: React.FC<{ entry?: TimeEntryResponse; onDone: () => void }> = 
               ))}
             </Select>
           </Field>
-          <Field label="Description" error={errors.description?.message} className="md:col-span-2">
+          <Field label={tr("Description")} error={errors.description?.message} className="md:col-span-2">
             <Input {...constrain(form.register("description"), rules.line(1000))} autoComplete="off" />
           </Field>
           <label className="flex items-center gap-2 self-end pb-2 text-sm">
-            <input type="checkbox" {...form.register("isBillable")} disabled={isInternal} /> Billable
+            <input type="checkbox" {...form.register("isBillable")} disabled={isInternal} /> {tr("Billable")}
           </label>
           <p className="text-xs text-muted-foreground md:col-span-4">
-            The amount is worked out by the server from the service's price on this date. Saved as a draft: you can change or delete it until you confirm it. Then the amount is final too.
+            {tr("The amount is worked out by the server from the service's price on this date. Saved as a draft: you can change or delete it until you confirm it. Then the amount is final too.")}
           </p>
           <div className="flex items-center justify-end gap-2 md:col-span-4">
             <ErrorText>{saveError ? errorMessage(saveError) : null}</ErrorText>
             <Button type="button" variant="outline" onClick={onDone}>
-              Cancel
+              {tr("Cancel")}
             </Button>
             <Button type="submit" disabled={form.formState.isSubmitting || !work.ready}>
-              {entry ? "Save changes" : "Save draft"}
+              {entry ? tr("Save changes") : tr("Save draft")}
             </Button>
           </div>
         </form>
@@ -183,7 +186,7 @@ const TimeEditor: React.FC<{ entry?: TimeEntryResponse; onDone: () => void }> = 
 const mayChange = (e: TimeEntryResponse) => e.status === TimeEntryStatus.Draft || e.status === TimeEntryStatus.Returned
 
 const dayName = (day: string) =>
-  new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short" }).format(new Date(`${day}T12:00:00`))
+  new Intl.DateTimeFormat(locale, { weekday: "short", day: "numeric", month: "short" }).format(new Date(`${day}T12:00:00`))
 
 const TimeView: React.FC = () => {
   const queryClient = useQueryClient()
@@ -208,40 +211,48 @@ const TimeView: React.FC = () => {
   const total = own.reduce((sum, e) => sum + e.actualMinutes, 0)
   const charged = own.reduce((sum, e) => sum + (e.isBillable ? (e.chargedAmount ?? 0) : 0), 0)
   const busy = confirm.isPending || remove.isPending
+  const today = isoDate(new Date())
+  const show = (period: { from: string; to: string }) => {
+    setFrom(period.from)
+    setTo(period.to)
+  }
 
   return (
     <div>
-      <PageHeader title="My time" description="Drafts stay editable; confirmed time goes to your approver, who approves it or returns it with a note.">
+      <PageHeader title={tr("My time")} description={tr("Drafts stay editable; confirmed time goes to your approver, who approves it or returns it with a note.")}>
         <Button onClick={() => { setEditing(null); setCreating(true) }}>
-          <Plus /> Log time
+          <Plus /> {tr("Log time")}
         </Button>
       </PageHeader>
 
       {creating && <TimeEditor onDone={() => setCreating(false)} />}
       {editing && <TimeEditor key={editing.id} entry={editing} onDone={() => setEditing(null)} />}
 
+      <WeekStrip day={to} from={from} to={to} onDay={(day) => show({ from: day, to: day })} onWeek={(monday) => show({ from: monday, to: addDays(monday, 6) < today ? addDays(monday, 6) : today })} />
+
       <div className="mb-4 flex flex-wrap items-end gap-4">
-        <Field label="From">
+        <PeriodButtons from={from} to={to} onPick={show} />
+        <Field label={tr("From")}>
           <Input type="date" min="2000-01-01" max={to} value={from} onChange={(e) => setFrom(e.target.value)} />
         </Field>
-        <Field label="To">
+        <Field label={tr("To")}>
           <Input type="date" min={from} max="2100-12-31" value={to} onChange={(e) => setTo(e.target.value)} />
         </Field>
         <p className="pb-2 text-sm text-muted-foreground">
-          {formatMinutes(total)} logged · {formatMoney(charged)} billable
+          {tr("{0} logged · {1} billable", formatMinutes(total), formatMoney(charged))}
         </p>
       </div>
 
       {sentBack.length > 0 && (
         <p role="status" className="mb-4 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
           {sentBack.length === 1
-            ? "1 entry was returned to you. Correct it, or confirm it again as it is."
-            : `${sentBack.length} entries were returned to you. Correct them, or confirm them again as they are.`}
+            ? tr("1 entry was returned to you. Correct it, or confirm it again as it is.")
+            : tr("{0} entries were returned to you. Correct them, or confirm them again as they are.", sentBack.length)}
         </p>
       )}
       {openDays.length > 0 && (
         <p className="mb-4 rounded-md border bg-card px-3 py-2 text-sm">
-          No confirmed time yet on {openDays.map(dayName).join(", ")}. Were you off? Then you can leave it.
+          {tr("No confirmed time yet on {0}. Were you off? Then you can leave it.", openDays.map(dayName).join(", "))}
         </p>
       )}
 
@@ -257,12 +268,12 @@ const TimeView: React.FC = () => {
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>Date</TableHead>
-            <TableHead>Dossier</TableHead>
-            <TableHead>Description</TableHead>
-            <TableHead>Time</TableHead>
-            <TableHead>Amount</TableHead>
-            <TableHead>Status</TableHead>
+            <TableHead>{tr("Date")}</TableHead>
+            <TableHead>{tr("Dossier")}</TableHead>
+            <TableHead>{tr("Description")}</TableHead>
+            <TableHead>{tr("Time")}</TableHead>
+            <TableHead>{tr("Amount")}</TableHead>
+            <TableHead>{tr("Status")}</TableHead>
             <TableHead />
           </TableRow>
         </TableHeader>
@@ -273,15 +284,15 @@ const TimeView: React.FC = () => {
               <TableCell>
                 {e.dossierTitle ?? (
                   <span className="flex items-center gap-2">
-                    {e.serviceTypeName ?? "Internal"} {e.isInternal && <Badge>internal</Badge>}
+                    {e.serviceTypeName ?? tr("Internal")} {e.isInternal && <Badge>{tr("internal")}</Badge>}
                   </span>
                 )}
               </TableCell>
               <TableCell>{e.description ?? ""}</TableCell>
               <TableCell className="whitespace-nowrap">{formatMinutes(e.actualMinutes)}</TableCell>
               <TableCell>
-                {e.isBillable ? formatMoney(e.chargedAmount) : "not billable"}
-                {e.isBillable && e.feeAlreadyCharged && <span className="block text-xs text-muted-foreground">fee already charged on this dossier</span>}
+                {e.isBillable ? formatMoney(e.chargedAmount) : tr("not billable")}
+                {e.isBillable && e.feeAlreadyCharged && <span className="block text-xs text-muted-foreground">{tr("fee already charged on this dossier")}</span>}
               </TableCell>
               <TableCell>
                 <TimeStatusBadge status={e.status} />
@@ -294,7 +305,7 @@ const TimeView: React.FC = () => {
                       size="sm"
                       variant="ghost"
                       disabled={busy}
-                      aria-label="Edit"
+                      aria-label={tr("Edit")}
                       onClick={() => {
                         setCreating(false)
                         setEditing(e)
@@ -304,13 +315,13 @@ const TimeView: React.FC = () => {
                       <Pencil />
                     </Button>
                     <Button size="sm" variant="outline" disabled={busy} onClick={() => confirm.mutate({ id: e.id })}>
-                      <Check /> Confirm
+                      <Check /> {tr("Confirm")}
                     </Button>
                     <Button
                       size="sm"
                       variant="ghost"
                       disabled={busy}
-                      aria-label="Delete"
+                      aria-label={tr("Delete")}
                       onClick={() => {
                         if (editing?.id === e.id) setEditing(null)
                         remove.mutate({ id: e.id })
@@ -326,7 +337,7 @@ const TimeView: React.FC = () => {
           {!entries.isPending && rows.length === 0 && (
             <TableRow>
               <TableCell colSpan={7} className="text-center text-muted-foreground">
-                No time in this period.
+                {tr("No time in this period.")}
               </TableCell>
             </TableRow>
           )}

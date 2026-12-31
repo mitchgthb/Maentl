@@ -20,6 +20,7 @@ import { useAuth } from "@/context/AuthContext"
 import { errorMessage } from "@/lib/forms"
 import { constrain, rules } from "@/lib/inputRules"
 import { canLead, roleLabel } from "@/lib/roles"
+import { tr } from "@/lib/i18n"
 
 interface Member {
   userId: string
@@ -64,25 +65,24 @@ const TeamEditor: React.FC<TeamEditorProps> = ({ team, people, myId, onDone }) =
   return (
     <Card className="mb-6">
       <CardHeader>
-        <CardTitle>{team ? `Edit ${team.name}` : "New team"}</CardTitle>
+        <CardTitle>{team ? tr("Edit {0}", team.name) : tr("New team")}</CardTitle>
         <CardDescription>
-          A lead sees and approves the confirmed time of the members. Only someone with the team lead or partner role can
-          lead.
+          {tr("A lead sees and approves the confirmed time of the members. Only someone with the team lead or partner role can lead.")}
         </CardDescription>
       </CardHeader>
       <CardContent>
         <form onSubmit={submit} className="space-y-4">
-          <Field label="Name" className="max-w-md">
+          <Field label={tr("Name")} className="max-w-md">
             <Input
               {...constrain({ value: name, onChange: (e) => setName(e.target.value) }, rules.line(100))}
               autoComplete="off"
             />
           </Field>
-          <Field label="Add a person" className="max-w-md">
+          <Field label={tr("Add a person")} className="max-w-md">
             <Combobox
               value=""
               clearable={false}
-              emptyLabel="Type a name…"
+              emptyLabel={tr("Type a name…")}
               options={free.map((p) => ({
                 value: p.id,
                 label: `${p.displayName} · ${p.roles.map(roleLabel).join(", ")}`,
@@ -93,11 +93,11 @@ const TeamEditor: React.FC<TeamEditorProps> = ({ team, people, myId, onDone }) =
           <ul className="divide-y rounded-md border">
             {members.map((m) => {
               const person = byId.get(m.userId)
-              const label = person?.displayName ?? "Unknown"
+              const label = person?.displayName ?? tr("Unknown")
               return (
                 <li key={m.userId} className="flex flex-wrap items-center gap-3 px-4 py-2 text-sm">
                   <span className="min-w-32 flex-1">
-                    {label} {person && !person.isActive && <Badge tone="red">deactivated</Badge>}
+                    {label} {person && !person.isActive && <Badge tone="red">{tr("deactivated")}</Badge>}
                   </span>
                   <label className="flex items-center gap-2">
                     <input
@@ -109,13 +109,13 @@ const TeamEditor: React.FC<TeamEditorProps> = ({ team, people, myId, onDone }) =
                         setMembers((list) => list.map((x) => (x.userId === m.userId ? { ...x, isLead } : x)))
                       }}
                     />
-                    Leads this team
+                    {tr("Leads this team")}
                   </label>
                   <Button
                     type="button"
                     variant="ghost"
                     size="icon"
-                    aria-label={`Take ${label} out of the team`}
+                    aria-label={tr("Take {0} out of the team", label)}
                     onClick={() => setMembers((list) => list.filter((x) => x.userId !== m.userId))}
                   >
                     <X />
@@ -123,18 +123,18 @@ const TeamEditor: React.FC<TeamEditorProps> = ({ team, people, myId, onDone }) =
                 </li>
               )
             })}
-            {members.length === 0 && <li className="px-4 py-3 text-sm text-muted-foreground">Nobody yet.</li>}
+            {members.length === 0 && <li className="px-4 py-3 text-sm text-muted-foreground">{tr("Nobody yet.")}</li>}
           </ul>
           {members.length > 0 && !members.some((m) => m.isLead) && (
-            <p className="text-sm text-amber-800">Without a lead, only a partner can approve this team&apos;s time.</p>
+            <p className="text-sm text-amber-800">{tr("Without a lead, only a partner can approve this team's time.")}</p>
           )}
           <div className="flex flex-wrap items-center justify-end gap-2">
             <ErrorText>{mutation.error ? errorMessage(mutation.error) : null}</ErrorText>
             <Button type="button" variant="outline" onClick={onDone}>
-              Cancel
+              {tr("Cancel")}
             </Button>
             <Button type="submit" disabled={mutation.isPending || name.trim() === ""}>
-              Save
+              {tr("Save")}
             </Button>
           </div>
         </form>
@@ -157,7 +157,7 @@ const TeamsView: React.FC = () => {
   const list = teams.data?.data ?? []
 
   const confirmDelete = (team: TeamResponse) => {
-    if (!window.confirm(`Delete the team "${team.name}"? Its leads no longer see the members' time.`)) return
+    if (!window.confirm(tr("Delete the team \"{0}\"? Its leads no longer see the members' time.", team.name))) return
     setEditing(null)
     remove.mutate({ id: team.id })
   }
@@ -165,11 +165,11 @@ const TeamsView: React.FC = () => {
   return (
     <div>
       <PageHeader
-        title="Teams"
-        description="Who leads whom. Leads see and approve the confirmed time of their teams, nothing else."
+        title={tr("Teams")}
+        description={tr("Who leads whom. Leads see and approve the confirmed time of their teams, nothing else.")}
       >
         <Button onClick={() => setEditing("new")} disabled={!users.data}>
-          <Plus /> New team
+          <Plus /> {tr("New team")}
         </Button>
       </PageHeader>
 
@@ -190,27 +190,27 @@ const TeamsView: React.FC = () => {
             <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0">
               <CardTitle className="text-lg">{team.name}</CardTitle>
               {team.members.some((m) => m.userId === user?.id) ? (
-                <span className="text-sm text-muted-foreground">You are in this team: another admin changes it.</span>
+                <span className="text-sm text-muted-foreground">{tr("You are in this team: another admin changes it.")}</span>
               ) : (
                 <div className="flex gap-1">
                   <Button
                     variant="ghost"
                     size="sm"
-                    aria-label={`Edit ${team.name}`}
+                    aria-label={tr("Edit {0}", team.name)}
                     disabled={!users.data}
                     onClick={() => setEditing(team)}
                   >
-                    Edit
+                    {tr("Edit")}
                   </Button>
                   <Button
                     variant="ghost"
                     size="sm"
                     className="text-destructive"
-                    aria-label={`Delete ${team.name}`}
+                    aria-label={tr("Delete {0}", team.name)}
                     disabled={remove.isPending}
                     onClick={() => confirmDelete(team)}
                   >
-                    Delete
+                    {tr("Delete")}
                   </Button>
                 </div>
               )}
@@ -219,18 +219,18 @@ const TeamsView: React.FC = () => {
               <ul className="space-y-1 text-sm">
                 {team.members.map((m) => (
                   <li key={m.userId} className="flex items-center gap-2">
-                    {m.displayName} {m.isLead && <Badge tone="blue">lead</Badge>}
-                    {!m.isActive && <Badge tone="red">deactivated</Badge>}
+                    {m.displayName} {m.isLead && <Badge tone="blue">{tr("lead")}</Badge>}
+                    {!m.isActive && <Badge tone="red">{tr("deactivated")}</Badge>}
                   </li>
                 ))}
-                {team.members.length === 0 && <li className="text-muted-foreground">Nobody yet.</li>}
+                {team.members.length === 0 && <li className="text-muted-foreground">{tr("Nobody yet.")}</li>}
               </ul>
             </CardContent>
           </Card>
         ))}
       </div>
       {teams.data && list.length === 0 && (
-        <p className="text-sm text-muted-foreground">No teams yet. Until there are, only partners can approve time.</p>
+        <p className="text-sm text-muted-foreground">{tr("No teams yet. Until there are, only partners can approve time.")}</p>
       )}
     </div>
   )

@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/field"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { formatTime } from "@/lib/forms"
+import { tr } from "@/lib/i18n"
 
 export const DeviceTable: React.FC<{
   devices: DeviceResponse[]
@@ -15,12 +16,12 @@ export const DeviceTable: React.FC<{
   <Table>
     <TableHeader>
       <TableRow>
-        {showOwner && <TableHead>Colleague</TableHead>}
-        <TableHead>Device</TableHead>
-        <TableHead>Platform</TableHead>
-        <TableHead>Paired</TableHead>
-        <TableHead>Last seen</TableHead>
-        <TableHead>Status</TableHead>
+        {showOwner && <TableHead>{tr("Colleague")}</TableHead>}
+        <TableHead>{tr("Device")}</TableHead>
+        <TableHead>{tr("Platform")}</TableHead>
+        <TableHead>{tr("Paired")}</TableHead>
+        <TableHead>{tr("Last seen")}</TableHead>
+        <TableHead>{tr("Status")}</TableHead>
         <TableHead />
       </TableRow>
     </TableHeader>
@@ -39,17 +40,17 @@ export const DeviceTable: React.FC<{
           <TableCell>{formatTime(d.lastSeenAt)}</TableCell>
           <TableCell>
             {d.revokedAt ? (
-              <span title={d.revokedBy ? `by ${d.revokedBy}` : undefined}>
-                <Badge tone="red">revoked {formatTime(d.revokedAt)}</Badge>
+              <span title={d.revokedBy ? tr("by {0}", d.revokedBy) : undefined}>
+                <Badge tone="red">{tr("revoked {0}", formatTime(d.revokedAt))}</Badge>
               </span>
             ) : (
-              <Badge tone="green">active</Badge>
+              <Badge tone="green">{tr("active")}</Badge>
             )}
           </TableCell>
           <TableCell className="text-right">
             {!d.revokedAt && (
               <Button size="sm" variant="outline" disabled={busy} onClick={() => onRevoke(d)}>
-                Revoke
+                {tr("Revoke")}
               </Button>
             )}
           </TableCell>
@@ -58,7 +59,7 @@ export const DeviceTable: React.FC<{
       {devices.length === 0 && (
         <TableRow>
           <TableCell colSpan={showOwner ? 7 : 6} className="text-center text-muted-foreground">
-            No devices paired yet.
+            {tr("No devices paired yet.")}
           </TableCell>
         </TableRow>
       )}

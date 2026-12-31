@@ -10,6 +10,7 @@ import { useAuth } from "@/context/AuthContext"
 import { constrain, rules } from "@/lib/inputRules"
 import { readInvitation } from "@/lib/invitation"
 import { acceptInvitation } from "@/services/authService"
+import { tr } from "@/lib/i18n"
 
 /** Opened from the invitation link: the person chooses a password, and sets up MFA next. */
 const InvitationView: React.FC = () => {
@@ -29,8 +30,8 @@ const InvitationView: React.FC = () => {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!invitation) return
-    if (password.length < 12) return setError("Use at least 12 characters. A few words together work well.")
-    if (password !== again) return setError("The two passwords are not the same.")
+    if (password.length < 12) return setError(tr("Use at least 12 characters. A few words together work well."))
+    if (password !== again) return setError(tr("The two passwords are not the same."))
     setBusy(true)
     setError(null)
     try {
@@ -38,28 +39,28 @@ const InvitationView: React.FC = () => {
       await refresh()
       navigate("/mfa-setup", { replace: true })
     } catch (err) {
-      setError(err instanceof Error ? err.message : "That did not work. Try again.")
+      setError(err instanceof Error ? err.message : tr("That did not work. Try again."))
       setBusy(false)
     }
   }
 
   const problem = !invitation
-    ? "This link is not complete. Open the whole link you received, or ask your firm's admin for a new one."
+    ? tr("This link is not complete. Open the whole link you received, or ask your firm's admin for a new one.")
     : isAuthenticated && !busy
-      ? "Someone is signed in in this browser. Sign out first, then open the link again."
+      ? tr("Someone is signed in in this browser. Sign out first, then open the link again.")
       : null
 
   return (
     <WelcomePage
-      title="Welcome to Midiora"
-      description="Choose a password of at least 12 characters that is hard to guess: a few words that have nothing to do with each other work well. Next you connect an authenticator app."
+      title={tr("Welcome to Midiora")}
+      description={tr("Choose a password of at least 12 characters that is hard to guess: a few words that have nothing to do with each other work well. Next you connect an authenticator app.")}
     >
       {problem ? (
         <ErrorText>{problem}</ErrorText>
       ) : (
         <form onSubmit={submit} className="space-y-4">
           <label className="block space-y-1 text-sm font-medium">
-            <span>Password</span>
+            <span>{tr("Password")}</span>
             <Input
               type="password"
               autoComplete="new-password"
@@ -69,7 +70,7 @@ const InvitationView: React.FC = () => {
             />
           </label>
           <label className="block space-y-1 text-sm font-medium">
-            <span>Same password again</span>
+            <span>{tr("Same password again")}</span>
             <Input
               type="password"
               autoComplete="new-password"
@@ -79,7 +80,7 @@ const InvitationView: React.FC = () => {
           </label>
           <ErrorText>{error}</ErrorText>
           <Button type="submit" className="w-full" disabled={busy}>
-            {busy && <Loader2 className="animate-spin" />} Continue
+            {busy && <Loader2 className="animate-spin" />} {tr("Continue")}
           </Button>
         </form>
       )}

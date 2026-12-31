@@ -1,4 +1,5 @@
 import type React from "react"
+import LanguageSelect from "@/components/LanguageSelect"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 
 /** The pages before the app itself: signing in, accepting an invitation, connecting an authenticator app. */
@@ -14,6 +15,7 @@ const WelcomePage: React.FC<{ title: string; description: React.ReactNode; child
       </CardHeader>
       <CardContent className="space-y-4">{children}</CardContent>
     </Card>
+    <LanguageSelect className="text-blue-100" />
   </div>
 )
 

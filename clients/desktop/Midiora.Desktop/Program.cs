@@ -25,6 +25,8 @@ namespace Midiora.Desktop
             Native.NoErrorReports();
             DocumentProcess.RunIfAsked(args);
 
+            Texts.FollowWindows();
+
             // One tray app per Windows session.
             using var single = new Mutex(initiallyOwned: true, @"Local\Midiora.Desktop", out var first);
             if (!first) return;

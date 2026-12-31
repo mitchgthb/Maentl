@@ -6,6 +6,7 @@ import { useAuth } from "@/context/AuthContext"
 import { errorMessage } from "@/lib/forms"
 import { useMyData } from "@/lib/myData"
 import { can, roleInfo } from "@/lib/roles"
+import { tr } from "@/lib/i18n"
 
 const Row: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
   <div className="grid gap-1 py-3 sm:grid-cols-[10rem_1fr]">
@@ -24,14 +25,14 @@ const ProfileView: React.FC = () => {
   const approvers = data?.viewers.filter((v) => v.approves).map((v) => v.name) ?? []
   return (
     <div className="max-w-3xl">
-      <PageHeader title="Profile" description="How your firm set you up in Midiora." />
+      <PageHeader title={tr("Profile")} description={tr("How your firm set you up in Midiora.")} />
       <ErrorText>{query.error ? errorMessage(query.error) : null}</ErrorText>
       <Card>
         <CardContent className="pt-6">
           <dl className="divide-y text-sm">
-            <Row label="Name">{user.name}</Row>
-            <Row label="Email">{user.email}</Row>
-            <Row label="What you may do">
+            <Row label={tr("Name")}>{user.name}</Row>
+            <Row label={tr("Email")}>{user.email}</Row>
+            <Row label={tr("What you may do")}>
               <ul className="space-y-1">
                 {roleInfo
                   .filter((r) => user.roles.includes(r.role))
@@ -42,19 +43,19 @@ const ProfileView: React.FC = () => {
                   ))}
               </ul>
             </Row>
-            {data && <Row label="Teams">{data.teams.map((t) => (t.leads ? `${t.name} (you lead it)` : t.name)).join(", ") || "You are not in a team."}</Row>}
+            {data && <Row label={tr("Teams")}>{data.teams.map((t) => (t.leads ? tr("{0} (you lead it)", t.name) : t.name)).join(", ") || tr("You are not in a team.")}</Row>}
             {data && can(user, "OwnWork") && (
-              <Row label="Approves your time">
-                {approvers.join(", ") || "Nobody yet."}{" "}
+              <Row label={tr("Approves your time")}>
+                {approvers.join(", ") || tr("Nobody yet.")}{" "}
                 <Link className="underline" to="/account/data">
-                  See who can see it
+                  {tr("See who can see it")}
                 </Link>
               </Row>
             )}
           </dl>
         </CardContent>
       </Card>
-      <p className="mt-4 text-sm text-muted-foreground">Something wrong here? A firm admin can change your name, roles and teams.</p>
+      <p className="mt-4 text-sm text-muted-foreground">{tr("Something wrong here? A firm admin can change your name, roles and teams.")}</p>
     </div>
   )
 }

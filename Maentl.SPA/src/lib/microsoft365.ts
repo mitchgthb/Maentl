@@ -1,8 +1,10 @@
+import { tr } from "./i18n.ts"
+
 const signInHost = "https://login.microsoftonline.com/"
 
 /** Leaves for Microsoft's own sign-in page, and for no other address, whatever the answer said. */
 export const goToMicrosoft = (url: string) => {
-  if (!url.startsWith(signInHost)) throw new Error("That is not Microsoft's sign-in page.")
+  if (!url.startsWith(signInHost)) throw new Error(tr("That is not Microsoft's sign-in page."))
   window.location.assign(url)
 }
 

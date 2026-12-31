@@ -13,6 +13,8 @@ import { CopyButton } from "@/components/ui/copy-button"
 import { useAuth } from "../context/AuthContext"
 import { enableMfa, getMfaSetup } from "../services/authService"
 import { constrain, rules } from "@/lib/inputRules"
+import { tr } from "@/lib/i18n"
+import { trNodes } from "@/lib/trNodes"
 
 // MFA is mandatory: a password-only session can reach this page and nothing else.
 const MfaSetupView: React.FC = () => {
@@ -42,7 +44,7 @@ const MfaSetupView: React.FC = () => {
     try {
       setRecoveryCodes(await enableMfa(code))
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not verify the code.")
+      setError(err instanceof Error ? err.message : tr("Could not verify the code."))
     } finally {
       setCode("")
       setBusy(false)
@@ -57,7 +59,7 @@ const MfaSetupView: React.FC = () => {
   // Shown once: the server stores only hashes of these codes.
   if (recoveryCodes) {
     return (
-      <WelcomePage title="Save your recovery codes" description="Each code works once if you lose your phone. They are shown only now.">
+      <WelcomePage title={tr("Save your recovery codes")} description={tr("Each code works once if you lose your phone. They are shown only now.")}>
         <ul className="grid grid-cols-2 gap-2 rounded-md border bg-gray-50 p-4 font-mono text-sm">
           {recoveryCodes.map((c) => (
             <li key={c}>
@@ -66,16 +68,16 @@ const MfaSetupView: React.FC = () => {
           ))}
         </ul>
         {/* One per line, ready to paste into a password manager. */}
-        <CopyButton text={recoveryCodes.join("\n")} label="Copy all codes" className="w-full" />
+        <CopyButton text={recoveryCodes.join("\n")} label={tr("Copy all codes")} className="w-full" />
         <Button className="w-full" onClick={done}>
-          I have saved them
+          {tr("I have saved them")}
         </Button>
       </WelcomePage>
     )
   }
 
   return (
-    <WelcomePage title="Set up two-step sign-in" description="Midiora requires an authenticator app (Microsoft Authenticator, Google Authenticator or similar).">
+    <WelcomePage title={tr("Set up two-step sign-in")} description={tr("Midiora requires an authenticator app (Microsoft Authenticator, Google Authenticator or similar).")}>
       {setup.isPending && <Loader2 className="mx-auto h-6 w-6 animate-spin" />}
       {setup.error && (
         <Alert variant="destructive">
@@ -86,7 +88,7 @@ const MfaSetupView: React.FC = () => {
         <form onSubmit={submit} className="space-y-4">
           <ol className="list-decimal space-y-2 pl-5 text-sm">
             <li>
-              In your authenticator app, add an account and scan this code:
+              {tr("In your authenticator app, add an account and scan this code:")}
               <div className="mt-2 flex justify-center">
                 {/* Drawn in the browser: the secret never goes to another service. */}
                 <QRCodeSVG
@@ -94,13 +96,13 @@ const MfaSetupView: React.FC = () => {
                   size={192}
                   level="M"
                   marginSize={4}
-                  title="QR code for your authenticator app"
+                  title={tr("QR code for your authenticator app")}
                   className="rounded border bg-white"
                 />
               </div>
             </li>
             <li>
-              Can't scan? Enter this key instead:
+              {tr("Can't scan? Enter this key instead:")}
               <span className="mt-1 flex items-center gap-2">
                 <span className="block flex-1 break-all rounded bg-gray-100 p-2">
                   <CodeText value={setup.data.sharedKey} />
@@ -108,13 +110,10 @@ const MfaSetupView: React.FC = () => {
                 <CopyButton text={setup.data.sharedKey} size="sm" />
               </span>
               <span className="mt-1 block text-xs text-muted-foreground">
-                The key has only letters A–Z and the digits 2–7 (shown in{" "}
-                <span className="font-semibold text-digit underline decoration-dotted">blue</span>). It never
-                contains a zero or a one, so every round character is the letter O. Settings: time-based (TOTP),
-                SHA-1, 6 digits, 30 seconds.
+                {trNodes("The key has only letters A–Z and the digits 2–7 (shown in {0}). It never contains a zero or a one, so every round character is the letter O. Settings: time-based (TOTP), SHA-1, 6 digits, 30 seconds.", <span className="font-semibold text-digit underline decoration-dotted">{tr("blue")}</span>)}
               </span>
             </li>
-            <li>Type the 6-digit code the app shows.</li>
+            <li>{tr("Type the 6-digit code the app shows.")}</li>
           </ol>
           {error && (
             <Alert variant="destructive">
@@ -129,7 +128,7 @@ const MfaSetupView: React.FC = () => {
           />
           <Button type="submit" disabled={busy} className="w-full">
             {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            Turn on two-step sign-in
+            {tr("Turn on two-step sign-in")}
           </Button>
         </form>
       )}

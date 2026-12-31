@@ -7,6 +7,7 @@ import { firmSettings, reports, tabsFor } from "@/lib/pages"
 import { can } from "@/lib/roles"
 import { stepsLeft } from "@/lib/setup"
 import { useFirmSteps } from "@/lib/useSetup"
+import { tr } from "@/lib/i18n"
 
 interface NavItem {
   path: string
@@ -50,29 +51,29 @@ const Sidebar: React.FC = () => {
 
   const daily: NavItem[] = [
     // Only until the firm can work; the page itself stays reachable at its address.
-    ...(left > 0 ? [{ path: "/setup", label: "Set up your firm", icon: ListChecks }] : []),
+    ...(left > 0 ? [{ path: "/setup", label: tr("Set up your firm"), icon: ListChecks }] : []),
     ...(works
       ? [
-          { path: "/inbox", label: "Inbox", icon: Inbox },
-          { path: "/time", label: "My time", icon: Clock },
-          { path: "/clients", label: "Clients", icon: Users },
-          { path: "/dossiers", label: "Dossiers", icon: Briefcase },
+          { path: "/inbox", label: tr("Inbox"), icon: Inbox },
+          { path: "/time", label: tr("My time"), icon: Clock },
+          { path: "/clients", label: tr("Clients"), icon: Users },
+          { path: "/dossiers", label: tr("Dossiers"), icon: Briefcase },
         ]
       : []),
-    ...(can(user, "TimeApprove") ? [{ path: "/approvals", label: "Approvals", icon: CheckCheck }] : []),
+    ...(can(user, "TimeApprove") ? [{ path: "/approvals", label: tr("Approvals"), icon: CheckCheck }] : []),
     ...(has(reports) ? [{ path: reports.path, label: reports.title, icon: ChartColumn }] : []),
   ]
 
   return (
     <aside className="sticky top-0 flex h-screen w-64 shrink-0 flex-col overflow-y-auto bg-brand p-4">
       <img src="/midiora-logo-white.svg" alt="Midiora" width="1700" height="835" className="mb-8 ml-1 mt-2 h-20 w-auto self-start" />
-      <nav aria-label="Main" className="flex flex-1 flex-col gap-1">
+      <nav aria-label={tr("Main")} className="flex flex-1 flex-col gap-1">
         <Links
           items={daily}
           counts={{
-            "/setup": { count: left, what: left === 1 ? "step to do" : "steps to do" },
-            "/time": { count: todo?.returned ?? 0, what: "returned" },
-            "/approvals": { count: todo?.waiting ?? 0, what: "waiting for approval" },
+            "/setup": { count: left, what: left === 1 ? tr("step to do") : tr("steps to do") },
+            "/time": { count: todo?.returned ?? 0, what: tr("returned") },
+            "/approvals": { count: todo?.waiting ?? 0, what: tr("waiting for approval") },
           }}
         />
         {has(firmSettings) && (

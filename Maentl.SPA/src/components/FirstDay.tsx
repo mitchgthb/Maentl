@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { useAuth } from "@/context/AuthContext"
 import { firstDayDone, firstDaySteps } from "@/lib/setup"
+import { tr } from "@/lib/i18n"
 
 /** Hidden stays hidden in this browser only: the server does not need to know. Storage can be switched off. */
 const hiddenKey = (userId: string) => `midiora.first-day-hidden.${userId}`
@@ -36,7 +37,7 @@ const FirstDay: React.FC = () => {
     <Card className="mb-6 max-w-3xl">
       <CardHeader className="pb-3">
         <div className="flex items-start justify-between gap-4">
-          <CardTitle className="text-lg">Your first day</CardTitle>
+          <CardTitle className="text-lg">{tr("Your first day")}</CardTitle>
           <Button
             size="sm"
             variant="ghost"
@@ -45,10 +46,10 @@ const FirstDay: React.FC = () => {
               setHidden(true)
             }}
           >
-            Hide
+            {tr("Hide")}
           </Button>
         </div>
-        <CardDescription>A few steps, and Midiora keeps track of your work for you.</CardDescription>
+        <CardDescription>{tr("A few steps, and Midiora keeps track of your work for you.")}</CardDescription>
       </CardHeader>
       <CardContent>
         <ol className="grid gap-3 text-sm">

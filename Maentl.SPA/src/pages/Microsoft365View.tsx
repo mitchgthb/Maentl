@@ -6,6 +6,7 @@ import { useCompleteMyMicrosoft365 } from "@/api/generated/endpoints/microsoft36
 import { ErrorText, PageHeader } from "@/components/ui/field"
 import { errorMessage } from "@/lib/forms"
 import { readAnswer } from "@/lib/microsoft365"
+import { tr } from "@/lib/i18n"
 
 /** Where Microsoft sends someone back after signing in there. */
 const Microsoft365View: React.FC = () => {
@@ -25,9 +26,9 @@ const Microsoft365View: React.FC = () => {
 
   const problem =
     answer === "refused"
-      ? "Nothing was connected. You stopped at Microsoft, or your firm's IT has not approved Midiora yet."
+      ? tr("Nothing was connected. You stopped at Microsoft, or your firm's IT has not approved Midiora yet.")
       : !answer
-        ? "There is nothing to finish here."
+        ? tr("There is nothing to finish here.")
         : complete.error
           ? errorMessage(complete.error)
           : null
@@ -39,12 +40,12 @@ const Microsoft365View: React.FC = () => {
         <>
           <ErrorText>{problem}</ErrorText>
           <Link className="mt-4 inline-block text-sm underline" to="/account/data">
-            Back to My data
+            {tr("Back to My data")}
           </Link>
         </>
       ) : (
         <p className="flex items-center gap-2 text-sm">
-          <Loader2 className="h-4 w-4 animate-spin" /> Connecting…
+          <Loader2 className="h-4 w-4 animate-spin" /> {tr("Connecting…")}
         </p>
       )}
     </div>
@@ -57,11 +58,11 @@ export const Microsoft365ApprovedView: React.FC = () => {
   useEffect(() => window.history.replaceState(window.history.state, "", "/microsoft365/approved"), [])
   return (
     <main className="mx-auto max-w-xl p-10">
-      <h1 className="mb-2 text-2xl font-bold">Midiora and Microsoft 365</h1>
+      <h1 className="mb-2 text-2xl font-bold">{tr("Midiora and Microsoft 365")}</h1>
       <p>
         {refused
-          ? "Midiora was not approved, and nothing changed. Open the link again to try once more."
-          : "Thank you, you are done here and can close this page. People in your firm can now connect their own account in Midiora."}
+          ? tr("Midiora was not approved, and nothing changed. Open the link again to try once more.")
+          : tr("Thank you, you are done here and can close this page. People in your firm can now connect their own account in Midiora.")}
       </p>
     </main>
   )

@@ -1,6 +1,9 @@
 import type { FieldErrors, FieldValues, Resolver } from "react-hook-form"
 import type { ZodType, core } from "zod"
 import { ApiError } from "@/api/fetcher"
+import { tr } from "./i18n.ts"
+
+export { addDays, isoDate, monthStart } from "./period"
 
 /**
  * Form resolver that validates the request body exactly as it will be sent, with the Zod schema
@@ -29,33 +32,33 @@ export function payloadResolver<TForm extends FieldValues, TOut>(
 
 /** What a value with the wrong shape should look like, by request property. */
 const shapeHints: Record<string, string> = {
-  clientNumber: "Use letters, digits and . _ / - only (up to 50).",
-  kvkNumber: "A KvK number is 8 digits.",
-  vatNumber: "A Dutch VAT number looks like NL123456789B01.",
-  email: "Enter an e-mail address like name@firm.nl.",
-  folderPatterns: "Folder names are 3 to 100 characters, without \\ / : * ? \" < > |.",
-  code: "Use the letters and digits of the pairing code.",
+  clientNumber: tr("Use letters, digits and . _ / - only (up to 50)."),
+  kvkNumber: tr("A KvK number is 8 digits."),
+  vatNumber: tr("A Dutch VAT number looks like NL123456789B01."),
+  email: tr("Enter an e-mail address like name@firm.nl."),
+  folderPatterns: tr("Folder names are 3 to 100 characters, without \\ / : * ? \" < > |."),
+  code: tr("Use the letters and digits of the pairing code."),
 }
 
 /** Zod's own messages ("Invalid string: must match pattern /^...$/") are for developers; these are for people. */
 export function friendlyMessage(issue: core.$ZodIssue, property: string): string {
   switch (issue.code) {
     case "invalid_format":
-      return shapeHints[property] ?? "Contains characters that are not allowed here (control or invisible characters)."
+      return shapeHints[property] ?? tr("Contains characters that are not allowed here (control or invisible characters).")
     case "too_big":
       return issue.origin === "string"
-        ? `At most ${issue.maximum} characters.`
+        ? tr("At most {0} characters.", String(issue.maximum))
         : issue.origin === "array" || issue.origin === "set"
-          ? `At most ${issue.maximum} entries.`
-          : `At most ${issue.maximum}.`
+          ? tr("At most {0} entries.", String(issue.maximum))
+          : tr("At most {0}.", String(issue.maximum))
     case "too_small":
       return issue.origin === "string"
         ? Number(issue.minimum) <= 1
-          ? "Required."
-          : `At least ${issue.minimum} characters.`
-        : `At least ${issue.minimum}.`
+          ? tr("Required.")
+          : tr("At least {0} characters.", String(issue.minimum))
+        : tr("At least {0}.", String(issue.minimum))
     case "invalid_type":
-      return issue.expected === "number" ? "Enter a number." : "Required."
+      return issue.expected === "number" ? tr("Enter a number.") : tr("Required.")
     default:
       return issue.message
   }
@@ -91,7 +94,7 @@ export const errorMessage = (error: unknown): string => {
     const fields = Object.entries(error.fieldErrors).map(([field, messages]) => `${field}: ${messages.join(" ")}`)
     return fields.length ? `${error.message} ${fields.join(" ")}` : error.message
   }
-  return "Something went wrong. Try again."
+  return tr("Something went wrong. Try again.")
 }
 
 export const formatMoney = (amount: number | null | undefined): string =>
@@ -103,25 +106,6 @@ export const formatMinutes = (minutes: number): string => {
   const h = Math.floor(minutes / 60)
   const m = minutes % 60
   return h ? `${h}u ${String(m).padStart(2, "0")}m` : `${m}m`
-}
-
-/** Local date as yyyy-MM-dd (what the API's DateOnly expects). */
-export const isoDate = (date: Date): string => {
-  const pad = (n: number) => String(n).padStart(2, "0")
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
-}
-
-/** A day some days later, or earlier with a negative number. At noon, so a clock change never moves the date. */
-export const addDays = (day: string, days: number): string => {
-  const date = new Date(`${day}T12:00:00`)
-  date.setDate(date.getDate() + days)
-  return isoDate(date)
-}
-
-/** The first day of this month, or of one some months later or earlier. */
-export const monthStart = (months = 0): string => {
-  const now = new Date()
-  return isoDate(new Date(now.getFullYear(), now.getMonth() + months, 1))
 }
 
 /** "63%", or a dash when there is nothing to divide. */

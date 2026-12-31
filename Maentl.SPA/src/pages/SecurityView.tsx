@@ -9,6 +9,7 @@ import { formatDay } from "@/lib/forms"
 import { constrain, rules } from "@/lib/inputRules"
 import { passkeysSupported } from "@/lib/passkeys"
 import { addPasskey, listPasskeys, removePasskey, type Passkey } from "@/services/authService"
+import { tr } from "@/lib/i18n"
 
 const message = (error: Error | null) => error?.message ?? null
 
@@ -36,7 +37,7 @@ const SecurityView: React.FC = () => {
     add.mutate(name.trim())
   }
   const confirmRemove = (p: Passkey) => {
-    if (window.confirm(`Remove the passkey "${p.name}"? You can no longer sign in with it.`)) {
+    if (window.confirm(tr("Remove the passkey \"{0}\"? You can no longer sign in with it.", p.name))) {
       add.reset()
       remove.mutate(p.id)
     }
@@ -44,13 +45,12 @@ const SecurityView: React.FC = () => {
 
   return (
     <div className="max-w-3xl">
-      <PageHeader title="Security" description="How you sign in to Midiora." />
+      <PageHeader title={tr("Security")} description={tr("How you sign in to Midiora.")} />
       <Card>
         <CardHeader>
-          <CardTitle>Passkeys</CardTitle>
+          <CardTitle>{tr("Passkeys")}</CardTitle>
           <CardDescription>
-            Sign in with your fingerprint, face or PIN instead of a password and a code. A passkey works only on the real
-            Midiora site, so a fake one cannot steal it.
+            {tr("Sign in with your fingerprint, face or PIN instead of a password and a code. A passkey works only on the real Midiora site, so a fake one cannot steal it.")}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -59,28 +59,28 @@ const SecurityView: React.FC = () => {
               <li key={p.id} className="flex flex-wrap items-center gap-3 px-4 py-3 text-sm">
                 <KeyRound className="h-4 w-4 shrink-0" />
                 <span className="min-w-32 flex-1 break-words font-medium">{p.name}</span>
-                <span className="text-muted-foreground">added {formatDay(p.createdAt)}</span>
+                <span className="text-muted-foreground">{tr("added {0}", formatDay(p.createdAt))}</span>
                 <Button size="sm" variant="outline" disabled={remove.isPending} onClick={() => confirmRemove(p)}>
-                  Remove
+                  {tr("Remove")}
                 </Button>
               </li>
             ))}
-            {passkeys.data?.length === 0 && <li className="px-4 py-3 text-sm text-muted-foreground">No passkeys yet.</li>}
-            {passkeys.isPending && <li className="px-4 py-3 text-sm text-muted-foreground">Loading…</li>}
+            {passkeys.data?.length === 0 && <li className="px-4 py-3 text-sm text-muted-foreground">{tr("No passkeys yet.")}</li>}
+            {passkeys.isPending && <li className="px-4 py-3 text-sm text-muted-foreground">{tr("Loading…")}</li>}
           </ul>
 
           {passkeysSupported() ? (
             <form onSubmit={submit} className="flex flex-wrap items-end gap-3">
               <label className="min-w-48 flex-1 space-y-1 text-sm font-medium">
-                <span>Name of the new passkey</span>
-                <Input placeholder="Office laptop" {...constrain({ value: name, onChange: (e) => setName(e.target.value) }, rules.line(100))} />
+                <span>{tr("Name of the new passkey")}</span>
+                <Input placeholder={tr("Office laptop")} {...constrain({ value: name, onChange: (e) => setName(e.target.value) }, rules.line(100))} />
               </label>
               <Button type="submit" disabled={add.isPending || name.trim() === ""}>
-                {add.isPending ? <Loader2 className="animate-spin" /> : <Plus />} Add a passkey
+                {add.isPending ? <Loader2 className="animate-spin" /> : <Plus />} {tr("Add a passkey")}
               </Button>
             </form>
           ) : (
-            <p className="text-sm text-muted-foreground">This browser does not support passkeys.</p>
+            <p className="text-sm text-muted-foreground">{tr("This browser does not support passkeys.")}</p>
           )}
           <ErrorText>{message(passkeys.error) ?? message(add.error) ?? message(remove.error)}</ErrorText>
         </CardContent>
@@ -89,9 +89,9 @@ const SecurityView: React.FC = () => {
       <Card className="mt-6">
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <Smartphone className="h-5 w-5" /> Authenticator app <Badge tone="green">on</Badge>
+            <Smartphone className="h-5 w-5" /> {tr("Authenticator app")} <Badge tone="green">{tr("on")}</Badge>
           </CardTitle>
-          <CardDescription>Always stays on. It is also your way in when you do not have your passkey with you.</CardDescription>
+          <CardDescription>{tr("Always stays on. It is also your way in when you do not have your passkey with you.")}</CardDescription>
         </CardHeader>
       </Card>
     </div>
