@@ -70,18 +70,16 @@ $manifest = [IO.File]::ReadAllText("$root\clients\desktop\Installer\AppxManifest
 $manifest = $manifest.Replace('{Publisher}', [Security.SecurityElement]::Escape($Publisher)).Replace('{PublisherName}', [Security.SecurityElement]::Escape($PublisherName))
 [IO.File]::WriteAllText("$files\AppxManifest.xml", $manifest, $utf8)
 
-# The pictures: the tray icon in blue. One place to change them once there is a logo.
+# The pictures: the logo, in the sizes Windows asks for.
 Add-Type -AssemblyName System.Drawing
 $null = New-Item -ItemType Directory "$files\Assets"
+$logo = [Drawing.Image]::FromFile("$root\brand\midiora-icon-1024.png")
 function New-Picture([string]$File, [int]$Size, [double]$Part) {
     $bitmap = [Drawing.Bitmap]::new($Size, $Size)
     $g = [Drawing.Graphics]::FromImage($bitmap)
-    $g.SmoothingMode = 'AntiAlias'; $g.TextRenderingHint = 'AntiAliasGridFit'
-    $circle = [single]($Size * $Part); $edge = [single](($Size - $circle) / 2)
-    $g.FillEllipse([Drawing.SolidBrush]::new([Drawing.Color]::FromArgb(29, 78, 216)), $edge, $edge, $circle, $circle)
-    $middle = [Drawing.StringFormat]::new(); $middle.Alignment = 'Center'; $middle.LineAlignment = 'Center'
-    $font = [Drawing.Font]::new('Segoe UI', [single]($circle * 0.5), [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
-    $g.DrawString('M', $font, [Drawing.Brushes]::White, [Drawing.RectangleF]::new(0, 0, $Size, $Size), $middle)
+    $g.InterpolationMode = 'HighQualityBicubic'; $g.PixelOffsetMode = 'HighQuality'
+    $width = [int]($Size * $Part); $edge = [int](($Size - $width) / 2)
+    $g.DrawImage($logo, [Drawing.Rectangle]::new($edge, $edge, $width, $width))
     $g.Dispose(); $bitmap.Save("$files\Assets\$File", [Drawing.Imaging.ImageFormat]::Png); $bitmap.Dispose()
 }
 New-Picture 'StoreLogo.png' 50 0.96
@@ -89,7 +87,8 @@ New-Picture 'Square150x150Logo.scale-200.png' 300 0.6
 New-Picture 'Square150x150Logo.scale-100.png' 150 0.6
 New-Picture 'Square44x44Logo.scale-200.png' 88 0.96
 New-Picture 'Square44x44Logo.scale-100.png' 44 0.96
-foreach ($size in 16, 24, 32, 48, 256) { New-Picture "Square44x44Logo.targetsize-${size}_altform-unplated.png" $size 0.98 }
+foreach ($size in 16, 24, 32, 48, 256) { New-Picture "Square44x44Logo.targetsize-${size}_altform-unplated.png" $size 1 }
+$logo.Dispose()
 Invoke-Kit makepri 'createconfig', '/cf', "$out\pri.xml", '/dq', 'en-US', '/o'
 Invoke-Kit makepri 'new', '/pr', $files, '/cf', "$out\pri.xml", '/mn', "$files\AppxManifest.xml", '/of', "$files\resources.pri", '/o'
 

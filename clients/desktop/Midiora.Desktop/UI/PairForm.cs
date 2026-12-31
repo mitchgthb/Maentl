@@ -59,6 +59,9 @@ namespace Midiora.Desktop.UI
             layout.SetColumnSpan(buttons, 2);
 
             Controls.Add(layout);
+            Look.Apply(this);
+            Look.Apply(_pair, main: true);
+            Look.Apply(cancel);
             AcceptButton = _pair;
             CancelButton = cancel;
             _pair.Click += async (_, _) => await PairAsync();

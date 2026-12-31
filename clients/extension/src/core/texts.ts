@@ -30,6 +30,7 @@ export const nl: Record<string, string> = {
   "Delete this block before it is sent": "Verwijder dit blok voordat het wordt verstuurd",
   "{0} · {1} min": "{0} · {1} min",
   "(no title)": "(geen titel)",
+  "Show the whole day in Midiora": "Bekijk de hele dag in Midiora",
   "Nothing recorded today yet.": "Vandaag nog niets vastgelegd.",
   "Business sites ({0})": "Zakelijke sites ({0})",
   "These sites are recorded with page title and address. Every other site only as \"Other browsing\", without address. Private windows are never recorded. Your firm admin sets this list in Midiora.":

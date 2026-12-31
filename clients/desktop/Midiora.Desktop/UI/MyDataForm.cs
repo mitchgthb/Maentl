@@ -27,13 +27,14 @@ namespace Midiora.Desktop.UI
         {
             _store = store;
             Text = Tr("Midiora: my data today");
-            Size = new Size(1100, 600);
+            Size = LogicalToDeviceUnits(new Size(1100, 600));
+            MinimumSize = LogicalToDeviceUnits(new Size(760, 320));
             StartPosition = FormStartPosition.CenterScreen;
             Font = new Font("Segoe UI", 9f);
 
             var intro = new Label
             {
-                Dock = DockStyle.Top, AutoSize = false, Height = store.ExcludedApps.Count > 0 ? 112 : 80, AutoEllipsis = true, Padding = new Padding(8),
+                Dock = DockStyle.Top, AutoSize = false, Height = LogicalToDeviceUnits(store.ExcludedApps.Count > 0 ? 112 : 80), AutoEllipsis = true, Padding = new Padding(LogicalToDeviceUnits(12)),
                 Text = Tr("Midiora records the app and window in front of you (for a browser only the app and the time, or a PDF file from this computer or the network), the document path, {0}. It never records keystrokes, screenshots or document text. Only you see this list; your time entries are made from it after you confirm them.",
                            options.Value.DocumentPages > 0 && store.ReadsDocuments
                                ? Tr("and identifiers it finds in the first pages of open documents (client number, KvK, VAT number, e-mail domain)")
@@ -42,8 +43,9 @@ namespace Midiora.Desktop.UI
                 UseMnemonic = false,
             };
 
-            foreach (var (name, width) in new[] { (Tr("Time"), 90), (Tr("Length"), 70), (Tr("App"), 110), (Tr("Window"), 300), (Tr("Document"), 260), (Tr("Found"), 220), (Tr("Status"), 80) })
-                _list.Columns.Add(name, width);
+            foreach (var name in new[] { Tr("Time"), Tr("Length"), Tr("App"), Tr("Window"), Tr("Document"), Tr("Found"), Tr("Status") })
+                _list.Columns.Add(name);
+            _list.ClientSizeChanged += (_, _) => FitColumns();
             _list.SelectedIndexChanged += (_, _) =>
                 _remove.Enabled = _list.SelectedItems.Cast<ListViewItem>().Any(i => i.Tag is Block { Waiting: true });
 
@@ -54,11 +56,30 @@ namespace Midiora.Desktop.UI
             _remove.Click += (_, _) => RemoveSelected();
             bottom.Controls.AddRange([close, refresh, _remove]);
 
+            Look.Apply(this);
+            Look.Apply(_list);
+            foreach (var button in new[] { close, refresh, _remove }) Look.Apply(button);
+
             Controls.Add(_list);
             Controls.Add(bottom);
             Controls.Add(intro);
             CancelButton = close;
             Fill();
+            FitColumns();
+        }
+
+        /// <summary>The columns fill the window: the short ones as wide as their text, the rest shared by the long ones.</summary>
+        private void FitColumns()
+        {
+            int[] widths = [75, 75, 110, 0, 0, 0, 80];
+            var rest = _list.ClientSize.Width - widths.Sum(LogicalToDeviceUnits);
+            (widths[3], widths[4]) = (rest * 42 / 100, rest * 33 / 100);
+            widths[5] = rest - widths[3] - widths[4];
+            for (var i = 0; i < widths.Length; i++)
+            {
+                var width = i is 3 or 4 or 5 ? Math.Max(0, widths[i]) : LogicalToDeviceUnits(widths[i]);
+                if (_list.Columns[i].Width != width) _list.Columns[i].Width = width;
+            }
         }
 
         private void Fill()

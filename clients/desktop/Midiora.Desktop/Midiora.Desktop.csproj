@@ -21,6 +21,7 @@
     <RootNamespace>Midiora.Desktop</RootNamespace>
     <AssemblyName>Midiora</AssemblyName>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <ApplicationIcon>..\..\..\brand\midiora-icon.ico</ApplicationIcon>
     <Product>Midiora</Product>
     <Description>Midiora desktop capture</Description>
     <!-- Also of the installer. Higher for every version that goes out, or computers do not update. The Store wants 1 or more in front. -->
@@ -36,6 +37,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="..\..\..\brand\midiora-icon.ico" LogicalName="Midiora.ico" />
     <None Update="appsettings.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

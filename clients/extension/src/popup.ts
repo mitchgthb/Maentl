@@ -26,6 +26,10 @@ async function send(message: Message): Promise<Reply> {
 const clock = (at: string | number) => new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
 const minutes = (item: TodayItem) => Math.max(1, Math.round((Date.parse(item.endedAt) - Date.parse(item.startedAt)) / 60_000))
 
+/** The last few, and everything not sent yet: that can only be removed here. */
+const LAST = 5
+const shownItems = (today: TodayItem[]) => today.filter((item, i) => i < LAST || !item.sent)
+
 function render(status: Status, error: string | null = null): void {
   root.replaceChildren(status.status === "not-paired" ? pairView(status, error) : pairedView(status, error))
 }
@@ -114,7 +118,8 @@ function pairedView(status: Status, error: string | null): HTMLElement {
   const open = el("a", { href: status.server ?? "#", target: "_blank", rel: "noopener noreferrer", textContent: tr("Open Midiora") })
 
   const list = el("ul", { className: "today" })
-  for (const item of status.today) {
+  const items = shownItems(status.today)
+  for (const item of items) {
     const remove = item.sent
       ? el("span", { className: "muted", textContent: tr("sent") })
       : (() => {
@@ -125,11 +130,16 @@ function pairedView(status: Status, error: string | null): HTMLElement {
         })()
     list.append(el("li", {},
       el("span", { className: "when", textContent: tr("{0} · {1} min", clock(item.startedAt), minutes(item)) }),
-      el("span", { className: "what", textContent: item.title ?? tr("(no title)"), title: item.reference ?? "" }),
+      el("span", { className: "what", textContent: item.title ?? tr("(no title)"), title: [item.title, item.reference].filter(Boolean).join("\n") }),
       remove,
     ))
   }
   if (status.today.length === 0) list.append(el("li", { className: "muted", textContent: tr("Nothing recorded today yet.") }))
+
+  // My data in Midiora has the whole day, of all devices.
+  const all = status.server && items.length < status.today.length
+    ? el("a", { href: new URL("/account/data", status.server).href, target: "_blank", rel: "noopener noreferrer", textContent: tr("Show the whole day in Midiora") })
+    : null
 
   const sites = el("details", {},
     el("summary", { textContent: tr("Business sites ({0})", status.businessSites.length) }),
@@ -147,6 +157,7 @@ function pairedView(status: Status, error: string | null): HTMLElement {
     ),
     el("h2", { textContent: tr("Today") }),
     list,
+    all ? el("p", { className: "all" }, all) : null,
     el("div", { className: "row" }, syncNow, open),
     sites,
     unpair,

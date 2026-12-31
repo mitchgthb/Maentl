@@ -11,6 +11,8 @@ const root = path.resolve(import.meta.dirname, "..")
 const dist = process.argv[2] ? path.resolve(process.argv[2]) : path.join(root, "dist")
 const pkg = JSON.parse(await readFile(path.join(root, "package.json"), "utf8"))
 
+const icons = Object.fromEntries([16, 32, 48, 128].map((size) => [size, `icons/${size}.png`])) // the logo, made from brand/midiora-icon-1024.png
+
 const base = {
   manifest_version: 3,
   name: "Midiora",
@@ -20,7 +22,8 @@ const base = {
   permissions: ["tabs", "idle", "storage", "alarms"],
   // The Midiora address is chosen when pairing; the extension asks for that one host only then.
   optional_host_permissions: ["https://*/*", "http://localhost/*", "http://127.0.0.1/*"],
-  action: { default_popup: "popup.html", default_title: "Midiora" },
+  icons,
+  action: { default_popup: "popup.html", default_title: "Midiora", default_icon: icons },
   incognito: "not_allowed",
   content_security_policy: { extension_pages: "script-src 'self'; object-src 'none'; base-uri 'none'" },
 }

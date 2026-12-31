@@ -584,8 +584,8 @@ What it records, only while a browser window has focus and the user is active (2
   screenshots, cookies, form data, history. There are no content scripts.
 
 Permissions: `tabs` (title and address of the tab in front), `idle`, `storage`, `alarms`, and the one
-Midiora host chosen when pairing. The popup shows the status, pause, and today's blocks; blocks not
-yet sent can be removed there. Unpairing, or the firm revoking the browser, deletes everything stored.
+Midiora host chosen when pairing. The popup shows the status, pause, the last five blocks of today and every block
+not yet sent, which can be removed there; the whole day is under My data in the web app. Unpairing, or the firm revoking the browser, deletes everything stored.
 Only Midiora's own "revoked" counts: any other answer, from a proxy or hotel network, leaves everything waiting.
 
 Publishing (Phase 2): Chrome Web Store, Edge Add-ons and Firefox Add-ons (set the Gecko ID in

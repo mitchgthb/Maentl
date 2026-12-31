@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.Drawing;
-using System.Drawing.Drawing2D;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Midiora.Desktop.Core;
@@ -122,7 +121,7 @@ namespace Midiora.Desktop.UI
             {
                 _lastStatus = status;
                 var old = _currentIcon;
-                _currentIcon = DrawIcon(status);
+                _currentIcon = Look.TrayIcon(status);
                 _icon.Icon = _currentIcon;
                 old?.Dispose();
             }
@@ -189,35 +188,6 @@ namespace Midiora.Desktop.UI
         {
             try { return Autostart.Enabled; } catch { return false; }
         }
-
-        // A small round icon whose colour tells the status at a glance.
-        private static Icon DrawIcon(AgentStatus status)
-        {
-            var color = status switch
-            {
-                AgentStatus.Tracking => Color.FromArgb(22, 163, 74),
-                AgentStatus.Paused => Color.FromArgb(234, 179, 8),
-                AgentStatus.Offline => Color.FromArgb(100, 116, 139),
-                _ => Color.FromArgb(220, 38, 38),
-            };
-            using var bitmap = new Bitmap(32, 32);
-            using (var g = Graphics.FromImage(bitmap))
-            {
-                g.SmoothingMode = SmoothingMode.AntiAlias;
-                g.Clear(Color.Transparent);
-                using var fill = new SolidBrush(color);
-                g.FillEllipse(fill, 1, 1, 30, 30);
-                using var font = new Font("Segoe UI", 15, FontStyle.Bold, GraphicsUnit.Pixel);
-                TextRenderer.DrawText(g, "M", font, new Rectangle(0, 0, 32, 32), Color.White,
-                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
-            }
-            var handle = bitmap.GetHicon();
-            try { return (Icon)Icon.FromHandle(handle).Clone(); }
-            finally { DestroyIcon(handle); }
-        }
-
-        [System.Runtime.InteropServices.DllImport("user32.dll")]
-        private static extern bool DestroyIcon(nint handle);
 
         protected override void ExitThreadCore()
         {

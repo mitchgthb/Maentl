@@ -1,39 +1,53 @@
 :root {
   color-scheme: light dark;
-  --fg: #111827;
-  --muted: #6b7280;
-  --line: #e5e7eb;
-  --accent: #1d4ed8;
+  /* The colours of the web app (Maentl.SPA/src/index.css). */
+  --fg: #1c2438;
+  --muted: #465069;
+  --line: #cdd4e2;
+  --accent: #2b3a68;
+  --button: #2b3a68;
+  --button-over: #3d4e80;
+  --over: #dde4f1;
+  --error: #b91c1c;
   --bg: #ffffff;
 }
 @media (prefers-color-scheme: dark) {
-  :root { --fg: #f3f4f6; --muted: #9ca3af; --line: #374151; --accent: #60a5fa; --bg: #111827; }
+  :root { --fg: #f1f4fb; --muted: #aab5d0; --line: #3a4872; --accent: #b4c4ee; --button: #4c609c; --button-over: #5d72b0; --over: #2b3a68; --error: #fca5a5; --bg: #182142; }
 }
 * { box-sizing: border-box; }
-body { margin: 0; width: 360px; font: 13px/1.45 system-ui, sans-serif; color: var(--fg); background: var(--bg); }
+body { margin: 0; width: 360px; font: 14px/1.45 "Segoe UI", system-ui, sans-serif; color: var(--fg); background: var(--bg); }
 main { padding: 14px 16px 16px; }
-h1 { font-size: 16px; margin: 0 0 6px; }
-h2 { font-size: 13px; margin: 14px 0 6px; }
+h1, h2 { font-family: "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif; }
+h1 { display: flex; align-items: center; gap: 10px; font-size: 19px; line-height: 1.2; margin: 0 0 8px; }
+h1::before { content: ""; flex: none; width: 32px; height: 32px; background: url("icons/128.png") center / contain; }
+h2 { font-size: 15px; margin: 14px 0 6px; }
 p { margin: 0 0 8px; }
 .muted { color: var(--muted); }
-.error { color: #b91c1c; min-height: 1em; }
+.error { color: var(--error); min-height: 1em; }
 .status { padding: 6px 8px; border-radius: 6px; background: color-mix(in srgb, #15803d 12%, transparent); }
 .status.paused { background: color-mix(in srgb, #6b7280 16%, transparent); }
 .status.offline { background: color-mix(in srgb, #b45309 16%, transparent); }
 form { display: grid; gap: 4px; }
 label { margin-top: 6px; font-weight: 600; }
 input { padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; font: inherit; color: inherit; background: transparent; }
-button { padding: 6px 10px; border: 1px solid var(--accent); border-radius: 6px; background: var(--accent); color: #fff; font: inherit; cursor: pointer; }
-button.secondary { background: transparent; color: var(--accent); }
-button.link { border: none; background: none; color: var(--accent); padding: 0; text-decoration: underline; }
+button { padding: 6px 10px; border: 1px solid var(--button); border-radius: 6px; background: var(--button); color: #fff; font: inherit; cursor: pointer; }
+button:hover:enabled { background: var(--button-over); }
+button.secondary { border-color: var(--accent); background: transparent; color: var(--accent); }
+button.secondary:hover:enabled { background: var(--over); }
+button.link, button.link:hover:enabled { border: none; background: none; color: var(--accent); padding: 0; text-decoration: underline; }
+a:focus-visible, button:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 button:disabled { opacity: 0.6; cursor: default; }
 form button { margin-top: 10px; }
 .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 8px 0; }
-.row a { color: var(--accent); margin-left: auto; }
-ul.today { list-style: none; margin: 0; padding: 0; max-height: 220px; overflow-y: auto; border-top: 1px solid var(--line); }
-ul.today li { display: grid; grid-template-columns: 1fr auto; gap: 0 8px; padding: 5px 0; border-bottom: 1px solid var(--line); }
-ul.today .when { grid-column: 1; color: var(--muted); font-size: 12px; }
-ul.today .what { grid-column: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-ul.today li > :last-child { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+.row a { margin-left: auto; }
+a { color: var(--accent); }
+/* No scrolling inside the popup: while it scrolls, a browser may lose the round corners around it. */
+ul.today { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+ul.today li { display: flex; align-items: baseline; gap: 8px; padding: 5px 0; border-bottom: 1px solid var(--line); }
+ul.today .when { flex: none; min-width: 92px; color: var(--muted); font-size: 13px; }
+ul.today .what { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The list of sites takes the place of the list of today, so that the popup still fits. */
+div:has(> details[open]) > :is(h2, .today, .all) { display: none; }
+p.all { margin: 8px 0 0; }
 details { margin: 10px 0; }
 summary { cursor: pointer; font-weight: 600; }
