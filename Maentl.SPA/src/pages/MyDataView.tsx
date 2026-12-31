@@ -98,7 +98,7 @@ const Captured: React.FC<{ data: MyDataResponse }> = ({ data }) => {
     <section className="mt-8">
       <h2 className="text-lg font-semibold">{tr("What was captured")}</h2>
       <p className="mb-4 text-sm text-muted-foreground">
-        {tr("Only you can see this: not your team lead, a partner, your firm's admin or Midiora. It is deleted by itself after {0} days.", data.retentionDays)}
+        {tr("Only you can see this: not your team lead, a partner, your firm's admin or Midiora. It is deleted by itself after {0} days.", data.retentionDays)}{" "}
         {data.oldest ? tr("Kept now: {0} blocks, the oldest from {1}.", data.activities, formatDay(data.oldest)) : tr("Nothing is kept right now.")}
       </p>
       <div className="mb-4 flex flex-wrap items-center gap-2">
@@ -259,7 +259,7 @@ const WhoSawMyTime: React.FC<{ data: MyDataResponse }> = ({ data }) => {
       </Table>
       <ShowMore list={shown} />
       <p className="mt-2 text-sm text-muted-foreground">
-        {tr("Midiora records decisions and exports, not who only looked. Per entry you find them in")}
+        {tr("Midiora records decisions and exports, not who only looked. Per entry you find them in")}{" "}
         <Link className="underline" to="/time">
           {tr("My time")}
         </Link>

@@ -298,7 +298,7 @@ const InboxView: React.FC = () => {
       )}
       {read?.calendar === MicrosoftRead.ReconnectNeeded && (
         <p className="mb-3 text-sm text-amber-700">
-          {tr("Your meetings and sent mail are missing: Microsoft 365 needs you to")}
+          {tr("Your meetings and sent mail are missing: Microsoft 365 needs you to")}{" "}
           <Link to="/account/data" className="underline">
             {tr("connect again")}
           </Link>
@@ -313,7 +313,7 @@ const InboxView: React.FC = () => {
         <p className="rounded-lg border border-dashed border-input bg-card p-6 text-center text-sm text-muted-foreground">
           {trNodes("Nothing to review for this day. Suggestions come from the desktop app, the browser extension (see {0}) and your calendar and sent mail (see", <Link to="/account/devices" className="underline">
             {tr("My devices")}
-          </Link>)}
+          </Link>)}{" "}
           <Link to="/account/data" className="underline">
             {tr("My data")}
           </Link>

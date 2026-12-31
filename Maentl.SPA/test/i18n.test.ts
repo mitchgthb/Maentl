@@ -6,6 +6,7 @@ import ts from "typescript"
 import { ActivitySource } from "../src/api/generated/model/activitySource.ts"
 import { ImportRowStatus } from "../src/api/generated/model/importRowStatus.ts"
 import { TimeEntryStatus } from "../src/api/generated/model/timeEntryStatus.ts"
+import { rewriteCsv } from "../src/lib/csvText.ts"
 import { reasonFromServer, toDutch, tr } from "../src/lib/i18n.ts"
 import { nl } from "../src/lib/nl.ts"
 import { nlServer } from "../src/lib/nlServer.ts"
@@ -140,4 +141,27 @@ test("outside a browser the texts are English", () => {
   assert.equal(tr("{0} of {1} shown", 3, 12), "3 of 12 shown")
   assert.equal(tr("{0}Record {1}", null, "x"), "Record x")
   assert.equal(reasonFromServer("KvK number 12345678; planned time, please check"), "KvK number 12345678; planned time, please check")
+})
+
+test("every heading of an exported file has its Dutch", () => {
+  const headings = ["../BL/Work/TimeExportService.cs", "../BL/Audit/AuditService.cs"].flatMap((path) => {
+    const list = /new Csv\(([^;]*)\);/.exec(readFileSync(path, "utf8"))
+    assert.ok(list, path)
+    return [...list[1].matchAll(/"([^"]+)"/g)].map((m) => m[1])
+  })
+  assert.equal(headings.length, 25)
+  assert.deepEqual(headings.filter((h) => !Object.hasOwn(nl, h)), [])
+})
+
+test("an exported file is translated without touching anything else", () => {
+  const file = '"date";"client";"billable";"description"\r\n"2026-12-31";"Jansen; ""Zn""";"yes";"\'=1+1"\r\n;;"no";"date\r\nyes"\r\n'
+  const dutch = '"datum";"klant";"declarabel";"omschrijving"\r\n"2026-12-31";"Jansen; ""Zn""";"ja";"\'=1+1"\r\n;;"nee";"date\r\nyes"\r\n'
+  assert.equal(rewriteCsv(file, (h) => nl[h], { billable: (v) => nl[v] }), dutch)
+  assert.equal(rewriteCsv(file, (h) => h), file)
+  assert.equal(rewriteCsv("not such a file", (h) => nl[h]), "not such a file")
+  // As large as the server makes them, in good time.
+  const start = performance.now()
+  const line = `${Array.from({ length: 15 }, () => '"some text"').join(";")}\r\n`
+  assert.equal(rewriteCsv(line.repeat(50_000), (h) => h).length, line.length * 50_000)
+  assert.ok(performance.now() - start < 5_000)
 })

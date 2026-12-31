@@ -19,7 +19,8 @@ import { ErrorText, Field, PageHeader, Select } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { useAuth } from "@/context/AuthContext"
-import { actorName, auditTypes, describeAudit, type AuditLine } from "@/lib/auditText"
+import { actionName, actorName, auditTypes, describeAudit, type AuditLine } from "@/lib/auditText"
+import { csvFromServer } from "@/lib/csvText"
 import { saveCsv } from "@/lib/download"
 import { errorMessage, formatTime, isoDate } from "@/lib/forms"
 import { can } from "@/lib/roles"
@@ -49,7 +50,7 @@ const Verification: React.FC = () => {
     <p className="flex items-center gap-2 text-sm text-green-800">
       <ShieldCheckIcon className="size-5 shrink-0" />
       <span>
-        {tr("Complete and unchanged: {0} events.", result.events)}
+        {tr("Complete and unchanged: {0} events.", result.events)}{" "}
         {result.anchoredAt
           ? tr("Last checked against the copy of {0}.", formatTime(result.anchoredAt))
           : tr("The first copy outside the database is still to be made; that happens every day.")}
@@ -122,7 +123,13 @@ const AuditView: React.FC = () => {
   const download = useExportAuditEvents({
     mutation: {
       onSuccess: (response, { data }) => {
-        saveCsv(String(response.data), `midiora-audit-log-${data.from}-${data.to}.csv`)
+        const file = csvFromServer(String(response.data), {
+          who: actorName,
+          action: actionName,
+          record: (value) => auditTypes[value] ?? value,
+          before: (value) => (value === "(hidden: someone's time)" ? tr("(hidden: someone's time)") : value),
+        })
+        saveCsv(file, `midiora-audit-log-${data.from}-${data.to}.csv`)
         return queryClient.invalidateQueries({ queryKey: getListAuditEventsQueryKey() }) // the export is in the log now
       },
     },

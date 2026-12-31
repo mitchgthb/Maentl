@@ -40,6 +40,10 @@ const automatic: Record<string, string> = {
 /** Who did it: an e-mail address, or Midiora. */
 export const actorName = (actor: string | null): string => (actor === null ? "Midiora" : (automatic[actor] ?? actor))
 
+/** The action by itself, for the exported file. */
+const actionNames: Record<string, string> = { Created: tr("created"), Updated: tr("updated"), Deleted: tr("deleted") }
+export const actionName = (action: string): string => actionNames[action] ?? action
+
 type Values = Record<string, unknown>
 
 const parse = (json: string | null): Values => {

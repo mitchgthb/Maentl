@@ -10,6 +10,9 @@ import { useShowMore } from "@/lib/showMore"
 import { ErrorText, Field, PageHeader } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import type { ChargeBasis } from "@/api/generated/model"
+import { chargeBasisLabel } from "@/lib/chargeBasis"
+import { csvFromServer } from "@/lib/csvText"
 import { saveCsv } from "@/lib/download"
 import { addDays, errorMessage, formatDay, formatMinutes, formatTime, isoDate, monthStart } from "@/lib/forms"
 import { refreshTime } from "@/lib/timeQueries"
@@ -28,7 +31,11 @@ const ExportView: React.FC = () => {
   const download = useExportTimeEntries({
     mutation: {
       onSuccess: (response, { data }) => {
-        saveCsv(String(response.data), `midiora-time-${data.from}-${data.to}.csv`)
+        const file = csvFromServer(String(response.data), {
+          billable: (value) => tr(value),
+          "charge basis": (value) => chargeBasisLabel(value as ChargeBasis),
+        })
+        saveCsv(file, `${tr("midiora-time")}-${data.from}-${data.to}.csv`)
         return refreshTime(queryClient)
       },
     },
