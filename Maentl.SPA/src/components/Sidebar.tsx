@@ -96,7 +96,7 @@ const Sidebar: React.FC = () => {
       {folded ? (
         <img src="/midiora-man-white.svg" alt="Midiora" className="mb-8 mt-2 h-20 w-auto self-center" />
       ) : (
-        <img src="/midiora-logo-white.svg" alt="Midiora" width="1700" height="835" className="mb-8 ml-1 mt-2 h-20 w-auto self-start" />
+        <img src="/midiora-logo-white.svg" alt="Midiora" width="1614" height="582" className="mb-11 ml-1 mt-5 h-14 w-auto self-start" />
       )}
       <nav aria-label={tr("Main")} className="flex flex-1 flex-col gap-1">
         <Links
